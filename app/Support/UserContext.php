@@ -7,20 +7,27 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Technician;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Identidade de leitura da conta autenticada. Papéis, permissões, empresa e
- * plano mudam pouco, mas eram consultados em toda navegação — em banco remoto
- * isso virava várias idas ao banco antes mesmo do conteúdo da página. O cache
- * curto protege essas leituras e o modelo recebe as relações já prontas, sem
+ * Identidade de leitura da conta autenticada. Papeis, permissoes, empresa e
+ * plano mudam pouco, mas eram consultados em toda navegacao - em banco remoto
+ * isso virava varias idas ao banco antes mesmo do conteudo da pagina. O cache
+ * curto protege essas leituras e o modelo recebe as relacoes ja prontas, sem
  * mudar o que as views e o TenantContext esperam encontrar.
+ *
+ * O cache guarda apenas arrays/escalares, nunca objetos Eloquent: com
+ * 'serializable_classes' => false (config/cache.php), objetos guardados
+ * voltam como __PHP_Incomplete_Class e quebravam toda pagina apos o login
+ * (500 em App\Models\Company). Os modelos sao reconstruidos dos atributos.
  */
 final class UserContext
 {
     private const TTL_SECONDS = 60;
 
-    /** Assinatura cancelada precisa barrar o login rápido, sem esperar o TTL cheio. */
+    /** Assinatura cancelada precisa barrar o login rapido, sem esperar o TTL cheio. */
     private const COMPANY_TTL_SECONDS = 15;
 
     private const VERSION_KEY = 'user-context:version';
@@ -28,7 +35,7 @@ final class UserContext
     /** @var \WeakMap<User, true>|null */
     private static ?\WeakMap $hidratados = null;
 
-    /** Anexa ao modelo tudo o que a sessão precisa para navegar sem ir ao banco. */
+    /** Anexa ao modelo tudo o que a sessao precisa para navegar sem ir ao banco. */
     public static function hydrate(User $user): void
     {
         if ($user->relationLoaded('roles') && $user->relationLoaded('company')) {
@@ -37,17 +44,27 @@ final class UserContext
 
         $data = static::data($user);
 
-        $user->setRelation('roles', $data['roles']);
-        $user->setRelation('company', $data['company']);
-        $user->setRelation('technician', $data['technician']);
+        $roles = new EloquentCollection(array_map(function (array $role): Role {
+            $model = static::modelFromAttributes(Role::class, $role['attributes'] ?? []);
+            $model->setRelation('permissions', new EloquentCollection(array_map(
+                fn (array $permission): Permission => static::modelFromAttributes(Permission::class, $permission),
+                $role['permissions'] ?? []
+            )));
 
-        $data['company']?->setRelation('plan', $data['plan']);
+            return $model;
+        }, $data['roles'] ?? []));
 
-        $user->setPermissionSlugs($data['permissions']);
+        $company = static::modelFromAttributes(Company::class, $data['company'] ?? null);
+        $company?->setRelation('plan', $data['plan'] ?? null);
+
+        $user->setRelation('roles', $roles);
+        $user->setRelation('company', $company);
+        $user->setRelation('technician', static::modelFromAttributes(Technician::class, $data['technician'] ?? null));
+        $user->setPermissionSlugs($data['permissions'] ?? []);
         static::track($user);
     }
 
-    /** No login só a assinatura importa; papéis e plano entram no primeiro clique. */
+    /** No login so a assinatura importa; papeis e plano entram no primeiro clique. */
     public static function hydrateCompany(User $user): void
     {
         if ($user->relationLoaded('company')) {
@@ -57,104 +74,109 @@ final class UserContext
         if (app()->runningUnitTests()) {
             $company = Company::query()->find($user->company_id);
         } else {
-            $company = Cache::remember(
-                'user-context:company:v'.static::version().':'.$user->id,
+            $attributes = Cache::remember(
+                'user-context:company:v2:'.static::version().':'.$user->id,
                 now()->addSeconds(self::COMPANY_TTL_SECONDS),
-                static fn (): ?Company => Company::query()->find($user->company_id),
+                static fn (): ?array => Company::query()->find($user->company_id)?->getAttributes(),
             );
+            $company = is_array($attributes) ? static::modelFromAttributes(Company::class, $attributes) : null;
         }
 
         $user->setRelation('company', $company);
         static::track($user);
     }
 
+    /** Empresa cancelada nao entra - nem com a sessao ja aberta. */
     public static function companyIsActive(User $user): bool
     {
-        static::hydrateCompany($user);
-
-        return $user->company?->isActive() ?? false;
-    }
-
-    /**
-     * Invalida a identidade de todas as contas. Papel alterado, empresa mudada
-     * ou permissão concedida precisam valer no próximo clique, não no fim do TTL.
-     */
-    public static function invalidate(): void
-    {
-        User::forgetPermissionCache();
-
-        // Uma troca de papel no meio do request não pode deixar o próprio
-        // modelo com a identidade antiga até o redirect seguinte.
-        foreach (static::$hidratados ?? [] as $usuario => $_) {
-            $usuario->unsetRelation('roles');
-            $usuario->unsetRelation('company');
-            $usuario->unsetRelation('technician');
+        if ($user->company_id === null) {
+            return true;
         }
 
-        static::$hidratados = null;
+        static::hydrateCompany($user);
 
-        if (app()->runningUnitTests()) {
-            return;
+        return $user->company !== null && $user->company->isActive();
+    }
+
+    /** Mudou papel, permissao ou assinatura: a proxima navegacao rele do banco. */
+    public static function invalidate(?User $user = null): void
+    {
+        if ($user !== null) {
+            Cache::forget('user-context:v2:'.static::version().':'.$user->id);
+            Cache::forget('user-context:company:v2:'.static::version().':'.$user->id);
         }
 
         Cache::increment(self::VERSION_KEY);
-        // O increment inicializa a chave em 1 quando ela ainda não existe; o
-        // remember só garante validade para o caso de um store sem increment.
-        Cache::remember(self::VERSION_KEY, now()->addDay(), static fn (): int => 1);
     }
 
-    private static function track(User $user): void
-    {
-        $hidratados = static::$hidratados ??= new \WeakMap();
-        $hidratados[$user] = true;
-    }
-
-    /** @return array<string, mixed> */
+    /** @return array{roles: array, permissions: array<int, string>, company: ?array, plan: mixed, technician: ?array} */
     private static function data(User $user): array
     {
         if (app()->runningUnitTests()) {
             return static::consult($user);
         }
 
-        return Cache::remember(
-            'user-context:v'.static::version().':'.$user->id,
-            now()->addSeconds(self::TTL_SECONDS),
-            static fn (): array => static::consult($user),
-        );
+        $key = 'user-context:v2:'.static::version().':'.$user->id;
+        $data = Cache::remember($key, now()->addSeconds(self::TTL_SECONDS), static fn (): array => static::consult($user));
+
+        if (! is_array($data) || ! isset($data['roles']) || ! is_array($data['roles'])) {
+            Cache::forget($key);
+            $data = static::consult($user);
+            Cache::put($key, $data, now()->addSeconds(self::TTL_SECONDS));
+        }
+
+        return $data;
     }
 
-    private static function version(): int
-    {
-        return (int) Cache::remember(self::VERSION_KEY, now()->addDay(), static fn (): int => 1);
-    }
-
-    /** @return array<string, mixed> */
+    /** @return array{roles: array, permissions: array<int, string>, company: ?array, plan: mixed, technician: ?array} */
     private static function consult(User $user): array
     {
         $roles = $user->roles()->with('permissions')->get();
-
-        $permissions = $user->isRoot()
-            ? Permission::query()->pluck('slug')->all()
-            : $roles->pluck('permissions')->flatten()->pluck('slug')->unique()->values()->all();
-
         $company = $user->relationLoaded('company')
-            ? $user->company
+            ? $user->getRelation('company')
             : Company::query()->find($user->company_id);
-
-        // No login o TenantContext ainda não foi resolvido. A ficha de campo é
-        // buscada fora do escopo, mas cravada na empresa da própria conta.
-        $technician = Technician::query()
-            ->anyCompany()
+        $plan = $company?->plan;
+        $technician = Technician::query()->anyCompany()
             ->where('user_id', $user->id)
             ->where('company_id', $user->company_id)
             ->first();
 
         return [
-            'roles' => $roles,
-            'permissions' => $permissions,
-            'company' => $company,
-            'plan' => $company?->plan,
-            'technician' => $technician,
+            'roles' => $roles->map(fn (Role $role): array => [
+                'attributes' => $role->getAttributes(),
+                'permissions' => $role->permissions->map(fn (Permission $permission): array => $permission->getAttributes())->all(),
+            ])->all(),
+            'permissions' => $user->isRoot()
+                ? Permission::query()->pluck('slug')->all()
+                : $roles->flatMap(fn (Role $role) => $role->permissions->pluck('slug'))->unique()->values()->all(),
+            'company' => $company?->getAttributes(),
+            'plan' => $plan instanceof \BackedEnum ? $plan->value : $plan,
+            'technician' => $technician?->getAttributes(),
         ];
+    }
+
+    private static function modelFromAttributes(string $class, ?array $attributes): ?Model
+    {
+        if ($attributes === null) {
+            return null;
+        }
+
+        $model = new $class;
+        $model->forceFill($attributes);
+        $model->exists = true;
+        $model->syncOriginal();
+
+        return $model;
+    }
+
+    private static function track(User $user): void
+    {
+        self::$hidratados ??= new \WeakMap;
+        self::$hidratados[$user] = true;
+    }
+
+    private static function version(): int
+    {
+        return (int) Cache::remember(self::VERSION_KEY, now()->addDay(), static fn (): int => 1);
     }
 }
