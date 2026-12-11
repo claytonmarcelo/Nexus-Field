@@ -131,6 +131,6 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    'serializable_classes' => [App\Models\ActivityLog::class, App\Models\Company::class, App\Models\Contract::class, App\Models\Document::class, App\Models\Equipment::class, App\Models\Invoice::class, App\Models\Notification::class, App\Models\Permission::class, App\Models\Plan::class, App\Models\PlanFeature::class, App\Models\Role::class, App\Models\ServiceOrder::class, App\Models\ServiceOrderItem::class, App\Models\ServiceOrderPhoto::class, App\Models\StockItem::class, App\Models\StockMovement::class, App\Models\Team::class, App\Models\Technician::class, App\Models\User::class, Illuminate\Database\Eloquent\Collection::class, Illuminate\Database\Eloquent\Relations\Pivot::class, Illuminate\Database\Eloquent\Relations\MorphPivot::class, Illuminate\Support\Collection::class, Illuminate\Support\Carbon::class, Carbon\Carbon::class, Carbon\CarbonImmutable::class, stdClass::class],
 
 ];
