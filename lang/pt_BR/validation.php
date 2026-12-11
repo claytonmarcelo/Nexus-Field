@@ -16,18 +16,13 @@ return [
         'remember' => 'manter conectado',
     ],
 
+    'array' => 'O campo :attribute deve ser uma lista de itens.',
+    'boolean' => 'O campo :attribute deve ser verdadeiro ou falso.',
     'confirmed' => 'A confirmação do campo :attribute não confere.',
     'email' => 'O campo :attribute deve conter um e-mail válido.',
     'required' => 'O campo :attribute é obrigatório.',
     'string' => 'O campo :attribute deve ser um texto.',
-
-    'array' => [
-        'array' => 'O campo :attribute deve ser uma lista de itens.',
-    ],
-
-    'boolean' => [
-        'boolean' => 'O campo :attribute deve ser verdadeiro ou falso.',
-    ],
+    'unique' => 'Este :attribute já está cadastrado. Faça login ou recupere a senha.',
 
     'min' => [
         'string' => 'O campo :attribute deve ter pelo menos :min caracteres.',
