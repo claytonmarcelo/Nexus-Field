@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Company;
 use App\Models\Permission;
+use App\Models\Plan;
 use App\Models\Role;
 use App\Models\Technician;
 use App\Models\User;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Cache;
  * O cache guarda apenas arrays/escalares, nunca objetos Eloquent: com
  * 'serializable_classes' => false (config/cache.php), objetos guardados
  * voltam como __PHP_Incomplete_Class e quebravam toda pagina apos o login
- * (500 em App\Models\Company). Os modelos sao reconstruidos dos atributos.
+ * (500 em Company e em Plan). Os modelos sao reconstruidos dos atributos.
  */
 final class UserContext
 {
@@ -55,7 +56,8 @@ final class UserContext
         }, $data['roles'] ?? []));
 
         $company = static::modelFromAttributes(Company::class, $data['company'] ?? null);
-        $company?->setRelation('plan', $data['plan'] ?? null);
+        $plan = $data['plan'] ?? null;
+        $company?->setRelation('plan', is_array($plan) ? static::modelFromAttributes(Plan::class, $plan) : $plan);
 
         $user->setRelation('roles', $roles);
         $user->setRelation('company', $company);
@@ -75,7 +77,7 @@ final class UserContext
             $company = Company::query()->find($user->company_id);
         } else {
             $attributes = Cache::remember(
-                'user-context:company:v2:'.static::version().':'.$user->id,
+                'user-context:company:v3:'.static::version().':'.$user->id,
                 now()->addSeconds(self::COMPANY_TTL_SECONDS),
                 static fn (): ?array => Company::query()->find($user->company_id)?->getAttributes(),
             );
@@ -102,8 +104,8 @@ final class UserContext
     public static function invalidate(?User $user = null): void
     {
         if ($user !== null) {
-            Cache::forget('user-context:v2:'.static::version().':'.$user->id);
-            Cache::forget('user-context:company:v2:'.static::version().':'.$user->id);
+            Cache::forget('user-context:v3:'.static::version().':'.$user->id);
+            Cache::forget('user-context:company:v3:'.static::version().':'.$user->id);
         }
 
         Cache::increment(self::VERSION_KEY);
@@ -116,7 +118,7 @@ final class UserContext
             return static::consult($user);
         }
 
-        $key = 'user-context:v2:'.static::version().':'.$user->id;
+        $key = 'user-context:v3:'.static::version().':'.$user->id;
         $data = Cache::remember($key, now()->addSeconds(self::TTL_SECONDS), static fn (): array => static::consult($user));
 
         if (! is_array($data) || ! isset($data['roles']) || ! is_array($data['roles'])) {
@@ -150,7 +152,7 @@ final class UserContext
                 ? Permission::query()->pluck('slug')->all()
                 : $roles->flatMap(fn (Role $role) => $role->permissions->pluck('slug'))->unique()->values()->all(),
             'company' => $company?->getAttributes(),
-            'plan' => $plan instanceof \BackedEnum ? $plan->value : $plan,
+            'plan' => $plan instanceof Model ? $plan->getAttributes() : ($plan instanceof \BackedEnum ? $plan->value : $plan),
             'technician' => $technician?->getAttributes(),
         ];
     }
