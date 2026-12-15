@@ -35,6 +35,10 @@ Padrão de versões: esta reconstrução parte do zero, então o baseline é `0.
   no `Dockerfile`, pipeline `.github/workflows/security.yml` + `.github/dependabot.yml`,
   `scripts/security/k6-load-test.js`, `docs/seguranca-modelo-de-ameacas.md`,
   `docs/seguranca-infra-checklist.md`, `docs/runbook-incidentes.md` e suíte `SecurityHardeningTest`.
+- **Painel Plataforma & Sidebar Admin:** adicionadas as telas exclusivas da conta raiz **Mapa de rotas do sistema**
+  (`/plataforma/rotas`) e **Status do sistema** (`/plataforma/status`) no menu lateral, indicador de cadeado (`🔒`)
+  nos módulos bloqueados pelo plano atual apontando para `/assinatura` e seção de gerenciamento **2FA (TOTP)**
+  com alerta administrativo em `/perfil`.
 
 ### Adicionado
 

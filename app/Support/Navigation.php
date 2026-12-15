@@ -152,6 +152,20 @@ class Navigation
                         'root' => true,
                         'icon' => 'fa-solid fa-building-circle-check',
                     ],
+                    [
+                        'label' => 'Mapa de rotas',
+                        'route' => 'platform.routes.index',
+                        'permission' => 'settings.manage',
+                        'root' => true,
+                        'icon' => 'fa-solid fa-diagram-project',
+                    ],
+                    [
+                        'label' => 'Status do sistema',
+                        'route' => 'platform.status.index',
+                        'permission' => 'settings.manage',
+                        'root' => true,
+                        'icon' => 'fa-solid fa-heart-pulse',
+                    ],
                 ],
             ],
             [
@@ -264,18 +278,19 @@ class Navigation
                     continue;
                 }
 
-                if (isset($item['feature']) && ! PlanCatalog::allowsFeature($user, $item['feature'])) {
-                    continue;
-                }
+                $bloqueadoPeloPlano = isset($item['feature']) && ! PlanCatalog::allowsFeature($user, $item['feature']);
 
                 $items[] = [
                     'label' => $item['label'],
-                    'url' => route($item['route']),
+                    'url' => $bloqueadoPeloPlano
+                        ? route('billing.index', ['recurso' => $item['feature']])
+                        : route($item['route']),
                     'icon' => $item['icon'],
+                    'locked' => $bloqueadoPeloPlano,
                     // Uma tela de detalhe continua dentro do módulo: o item do
                     // menu fica aceso em index, show, create e edição.
-                    'active' => request()->routeIs($item['route'])
-                        || request()->routeIs(static::familia($item['route'])),
+                    'active' => ! $bloqueadoPeloPlano && (request()->routeIs($item['route'])
+                        || request()->routeIs(static::familia($item['route']))),
                 ];
             }
 

@@ -275,6 +275,46 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame([], $semGuarda, 'Rotas autenticadas sem guarda explícita de permissão/root/assinatura.');
     }
 
+    public function test_mapa_de_rotas_e_status_do_sistema_exigem_conta_raiz(): void
+    {
+        $dados = $this->criarEmpresaComUsuario();
+        $comum = $dados['user'];
+
+        // Usuário comum (mesmo administrador da empresa) recebe 403 nas telas exclusivas da conta raiz.
+        $this->actingAs($comum)->get(route('platform.routes.index'))->assertForbidden();
+        $this->actingAs($comum)->get(route('platform.status.index'))->assertForbidden();
+
+        // Conta raiz acessa ambas as telas e vê dados reais.
+        $raiz = User::query()->create([
+            'company_id' => $dados['company']->id,
+            'name' => 'Conta Raiz',
+            'email' => 'root-'.uniqid().'@nexusfield.test',
+            'password' => 'SenhaForte123',
+            'status' => 'active',
+            'session_version' => 1,
+        ]);
+        $raiz->forceFill(['is_root' => true])->save();
+
+        $this->actingAs($raiz)
+            ->get(route('platform.routes.index'))
+            ->assertOk()
+            ->assertSee('Mapa de rotas do sistema')
+            ->assertSee('platform.routes.index');
+
+        $this->actingAs($raiz)
+            ->get(route('platform.status.index'))
+            ->assertOk()
+            ->assertSee('Status do sistema')
+            ->assertSee('Operacional');
+
+        // Perfil exibe seção de 2FA (TOTP) e aviso recomendado para contas administrativas.
+        $this->actingAs($raiz)
+            ->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('Autenticação em dois fatores (2FA)')
+            ->assertSee('Recomendado para contas administrativas');
+    }
+
     /** @return array{company: Company, user: User} */
     private function criarEmpresaComUsuario(): array
     {

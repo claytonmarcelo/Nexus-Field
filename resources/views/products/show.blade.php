@@ -73,6 +73,24 @@
                         <dt>SKU</dt>
                         <dd class="nf-mono">{{ $produto->sku }}</dd>
                     </div>
+                    @if (filled($produto->barcode))
+                        <div>
+                            <dt>Código de barras</dt>
+                            <dd class="nf-mono">
+                                <i class="fa-solid fa-barcode me-1" aria-hidden="true"></i>
+                                {{ $produto->barcode }}
+                            </dd>
+                        </div>
+                    @endif
+                    @if (filled($produto->qrcode))
+                        <div>
+                            <dt>QR Code</dt>
+                            <dd class="nf-mono">
+                                <i class="fa-solid fa-qrcode me-1" aria-hidden="true"></i>
+                                {{ $produto->qrcode }}
+                            </dd>
+                        </div>
+                    @endif
                     <div>
                         <dt>Unidade</dt>
                         <dd>{{ $unidade }} <span class="nf-text-muted-2 nf-mono">({{ $produto->unit }})</span></dd>

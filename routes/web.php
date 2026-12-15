@@ -34,6 +34,7 @@ use App\Http\Controllers\Organization\OrganizationController;
 use App\Http\Controllers\Organization\PositionController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\Platform\PlatformPlanController;
+use App\Http\Controllers\Platform\PlatformSystemController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\SettingController;
@@ -134,6 +135,9 @@ Route::middleware(['auth', 'company'])->group(function () {
 
         Route::post('webhooks/{evento}/reprocessar', [PlatformPlanController::class, 'reprocessWebhook'])
             ->name('webhooks.reprocess');
+
+        Route::get('rotas', [PlatformSystemController::class, 'routes'])->name('routes.index');
+        Route::get('status', [PlatformSystemController::class, 'status'])->name('status.index');
     });
 
     /*

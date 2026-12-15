@@ -11,6 +11,7 @@ use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -156,7 +157,15 @@ class ProductController extends Controller
             default => $query,
         };
 
-        $query = ListFilters::busca($query, $request, ['name', 'sku', 'description']);
+        $colunasBusca = ['name', 'sku', 'description'];
+        if (Schema::hasColumn('products', 'barcode')) {
+            $colunasBusca[] = 'barcode';
+        }
+        if (Schema::hasColumn('products', 'qrcode')) {
+            $colunasBusca[] = 'qrcode';
+        }
+
+        $query = ListFilters::busca($query, $request, $colunasBusca);
 
         return ListFilters::igual($query, $request, 'unidade', 'unit', array_keys(Product::UNIDADES));
     }
@@ -200,6 +209,10 @@ class ProductController extends Controller
             'sku' => ['required', 'string', 'max:60', Rule::unique('products', 'sku')
                 ->where(fn ($query) => $query->where('company_id', $empresa)->whereNull('deleted_at'))
                 ->ignore($produto?->id)],
+            'barcode' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9\-_.]+$/', Rule::unique('products', 'barcode')
+                ->where(fn ($query) => $query->where('company_id', $empresa)->whereNull('deleted_at'))
+                ->ignore($produto?->id)],
+            'qrcode' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'unit' => ['required', Rule::in(array_keys(Product::UNIDADES))],
             'cost' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
@@ -219,6 +232,8 @@ class ProductController extends Controller
     {
         return [
             'sku.unique' => 'Este SKU já está cadastrado nesta empresa.',
+            'barcode.unique' => 'Este código de barras já está cadastrado em outro produto desta empresa.',
+            'barcode.regex' => 'O código de barras deve conter apenas números, letras, traços ou pontos (sem espaços).',
             'unit.in' => 'Escolha uma das unidades do catálogo.',
         ];
     }

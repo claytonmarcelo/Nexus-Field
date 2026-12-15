@@ -114,6 +114,80 @@
                     </div>
                 </form>
             </x-ui.card>
+
+            <x-ui.card title="Autenticação em dois fatores (2FA)"
+                subtitle="Proteja sua conta com código temporário (TOTP) compatível com Google Authenticator, Authy e 1Password."
+                class="mt-3">
+                @if (($raiz || $conta->isAdministrator()) && ! $conta->hasTwoFactorEnabled())
+                    <x-ui.state tone="denied" title="Recomendado para contas administrativas"
+                        text="Sua conta possui privilégios administrativos. Ative o 2FA abaixo para proteger o acesso mesmo em caso de vazamento de senha." />
+                @endif
+
+                @if ($conta->hasTwoFactorEnabled())
+                    <p class="mb-3">
+                        <span class="nf-status nf-status-done">2FA ativo</span>
+                        <span class="nf-text-muted-2 small ms-2">
+                            Confirmado em {{ Formatters::dateTime($conta->two_factor_confirmed_at) }}.
+                        </span>
+                    </p>
+
+                    <form method="POST" action="{{ route('profile.two-factor.disable') }}" data-nf-guard novalidate>
+                        @csrf
+                        @method('DELETE')
+
+                        <div class="nf-form-grade">
+                            <x-ui.input label="Senha atual para desativar" name="senha_atual" type="password" required
+                                autocomplete="current-password" />
+                        </div>
+
+                        <div class="nf-form-acoes">
+                            <x-ui.button type="submit" variant="ghost" size="sm" icon="fa-solid fa-shield-halved">
+                                Desativar 2FA
+                            </x-ui.button>
+                        </div>
+                    </form>
+                @else
+                    @if (session('two_factor_setup_secret'))
+                        <div class="mb-3 p-3 rounded border">
+                            <p class="fw-semibold mb-1">1. Cadastre esta chave no seu aplicativo autenticador:</p>
+                            <p class="nf-mono small mb-2 user-select-all">{{ session('two_factor_setup_secret') }}</p>
+
+                            @if (is_array(session('two_factor_recovery_codes')))
+                                <p class="fw-semibold mb-1 mt-3">Códigos de recuperação (guarde em local seguro):</p>
+                                <p class="nf-mono small mb-0">{{ implode(' · ', session('two_factor_recovery_codes')) }}</p>
+                            @endif
+                        </div>
+
+                        <form method="POST" action="{{ route('profile.two-factor.confirm') }}" data-nf-guard novalidate>
+                            @csrf
+                            <div class="nf-form-grade">
+                                <x-ui.input label="2. Código de 6 dígitos gerado pelo aplicativo" name="code" type="text"
+                                    required autocomplete="one-time-code" placeholder="000000" />
+                            </div>
+
+                            <div class="nf-form-acoes">
+                                <x-ui.button type="submit" variant="primary" size="sm" icon="fa-solid fa-check">
+                                    Confirmar e ativar 2FA
+                                </x-ui.button>
+                            </div>
+                        </form>
+                    @else
+                        <form method="POST" action="{{ route('profile.two-factor.enable') }}" data-nf-guard novalidate>
+                            @csrf
+                            <div class="nf-form-grade">
+                                <x-ui.input label="Confirme sua senha atual" name="senha_atual" type="password" required
+                                    autocomplete="current-password" />
+                            </div>
+
+                            <div class="nf-form-acoes">
+                                <x-ui.button type="submit" variant="primary" size="sm" icon="fa-solid fa-shield-halved">
+                                    Gerar chave 2FA (TOTP)
+                                </x-ui.button>
+                            </div>
+                        </form>
+                    @endif
+                @endif
+            </x-ui.card>
         </div>
 
         <div class="col-12 col-xl-5">

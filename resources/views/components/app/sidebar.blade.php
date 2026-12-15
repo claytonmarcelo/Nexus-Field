@@ -34,10 +34,16 @@
 
                     @foreach ($secao['items'] as $item)
                         <li class="nav-item">
-                            <a href="{{ $item['url'] }}" class="nav-link{{ $item['active'] ? ' active' : '' }}"
-                                @if ($item['active']) aria-current="page" @endif>
+                            <a href="{{ $item['url'] }}" class="nav-link{{ $item['active'] ? ' active' : '' }}{{ ! empty($item['locked']) ? ' opacity-75' : '' }}"
+                                @if ($item['active']) aria-current="page" @endif
+                                @if (! empty($item['locked'])) title="Recurso disponível em plano superior — clique para ver planos" @endif>
                                 <i class="nav-icon {{ $item['icon'] }}" aria-hidden="true"></i>
-                                <p>{{ $item['label'] }}</p>
+                                <p class="d-flex align-items-center justify-content-between gap-2 w-100">
+                                    <span>{{ $item['label'] }}</span>
+                                    @if (! empty($item['locked']))
+                                        <i class="fa-solid fa-lock small" aria-label="Bloqueado no plano atual"></i>
+                                    @endif
+                                </p>
                             </a>
                         </li>
                     @endforeach

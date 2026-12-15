@@ -331,8 +331,19 @@
     border-radius: var(--bs-border-radius-sm);
     margin-inline: .5rem;
     padding-block: .5rem;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
     transition: background-color var(--nf-duration) var(--nf-ease),
         color var(--nf-duration) var(--nf-ease);
+}
+
+.app-sidebar .sidebar-menu .nav-link p {
+    margin: 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .app-sidebar .sidebar-menu .nav-link.active {
@@ -554,8 +565,21 @@
  * do primeiro e a tela vira uma placa só. O valor é o mesmo do `g-3`, para a casa
  * ter um só ritmo.
  */
-.nf-content > .card + .card {
-    margin-top: 1rem;
+.nf-content > .card + .card,
+.nf-content .card + .card,
+.nf-content .card + .row,
+.nf-content .row + .card,
+.nf-content .row + .row,
+.nf-content .nf-list-head + .card,
+.nf-content .nf-list-head + .row {
+    margin-top: 1.15rem;
+}
+
+.nf-list-acoes .btn,
+.nf-quick-actions .btn,
+.nf-status,
+.nf-dash-pill {
+    white-space: nowrap;
 }
 
 .card-header,

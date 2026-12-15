@@ -28,6 +28,14 @@
                         placeholder="GS-R410A-1" required
                         hint="Único dentro desta empresa. É o código que a movimentação e a etiqueta usam." />
 
+                    <x-ui.input label="Código de barras (EAN / GTIN)" name="barcode" :value="$produto->barcode"
+                        inputmode="numeric" placeholder="7891234567890"
+                        hint="Opcional. Digite ou bipe o número do código de barras (EAN‑13, EAN‑8, UPC ou Code 128)." />
+
+                    <x-ui.input label="QR Code do produto" name="qrcode" :value="$produto->qrcode"
+                        inputmode="text" placeholder="Código, série ou identificador do QR Code"
+                        hint="Opcional. Informe o conteúdo do QR Code caso o produto possua etiqueta QR." />
+
                     <x-ui.select label="Unidade de medida" name="unit" :opcoes="$unidades" :value="$produto->unit" required
                         hint="Toda quantidade do produto — estoque, carga, consumo — é contada nesta unidade." />
 
