@@ -186,6 +186,8 @@ class DashboardMetrics
             ],
             'dados' => [
                 'distribuicao' => $this->distribuicao($distribuicao, $totalDistribuido),
+                'total_distribuido' => $totalDistribuido,
+                'concluidas_por_dia' => $concluidasPorDia,
                 'pontualidade' => $pontualidade,
                 'proximas' => $this->ordensDoUsuario()
                     ->with(['client', 'technician'])
@@ -594,6 +596,8 @@ class DashboardMetrics
                 'receita_mes' => $receitaMes,
                 'receita_anterior' => $receitaAnterior,
                 'despesa_mes' => $despesaMes,
+                'serie_receita' => $receitaMensal,
+                'serie_despesa' => $despesaMensal,
                 'venceram' => FinancialRecord::query()
                     ->with('client')
                     ->revenue()

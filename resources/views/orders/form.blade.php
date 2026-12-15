@@ -96,14 +96,14 @@
                             placeholder="Rua, avenida ou estrada" />
                     </div>
 
-                    <x-ui.input label="Número" name="number_address" :value="$ordem->number_address" />
+                    <x-ui.input label="Número" name="number_address" :value="$ordem->number_address" placeholder="Ex.: 1450 ou s/n" />
 
                     <x-ui.input label="Complemento" name="complement" :value="$ordem->complement"
                         placeholder="Sala, andar, bloco" />
 
-                    <x-ui.input label="Bairro" name="neighborhood" :value="$ordem->neighborhood" />
+                    <x-ui.input label="Bairro" name="neighborhood" :value="$ordem->neighborhood" placeholder="Ex.: Centro" />
 
-                    <x-ui.input label="Cidade" name="city" :value="$ordem->city" />
+                    <x-ui.input label="Cidade" name="city" :value="$ordem->city" placeholder="Ex.: São Paulo" />
 
                     <x-ui.input label="UF" name="state" :value="$ordem->state" maxlength="2" placeholder="SP"
                         hint="Duas letras; o cadastro põe em maiúscula." />

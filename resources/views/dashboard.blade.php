@@ -1,21 +1,42 @@
 @use('App\Models\Payment')
 @use('App\Support\Formatters')
+@use('App\Support\PlanCatalog')
 @use('App\Support\StatusCatalog')
 
 <x-layouts.app
     title="Dashboard"
-    subtitle="Indicadores e filas consultados no banco desta empresa, conforme as permissões do seu papel."
+    subtitle="Painel executivo consultado em tempo real no banco desta empresa, conforme as permissões do seu papel e do plano contratado."
 >
-    {{-- A página é lida em seis grupos curtos: número, urgência, caixa, operação,
-         contexto e sessão. A ordem é a mesma em que a pessoa decide o que fazer. --}}
+    {{-- Cabeçalho executivo de boas-vindas com contexto da empresa, data e plano --}}
+    <div class="nf-dash-hero">
+        <div>
+            <p class="nf-dash-greeting mb-1">Bem‑vindo de volta, {{ $usuario->name }}</p>
+            <p class="nf-text-muted-2 small mb-0">
+                Acompanhe o desempenho operacional e financeiro de <strong>{{ $usuario->company?->name ?? 'sua empresa' }}</strong> hoje.
+            </p>
+        </div>
+
+        <div class="nf-dash-meta">
+            <span class="nf-dash-pill">
+                <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                {{ now()->format('d/m/Y') }}
+            </span>
+            @if ($usuario->company?->plan)
+                <span class="nf-dash-pill">
+                    <i class="fa-solid fa-crown" aria-hidden="true"></i>
+                    Plano {{ $usuario->company->plan->name }}
+                </span>
+            @endif
+        </div>
+    </div>
 
     @php
         $atalhos = array_values(array_filter([
-            $usuario->hasPermission('orders.create') && Route::has('orders.create')
+            $usuario->hasPermission('orders.create') && PlanCatalog::allowsFeature($usuario, 'orders') && Route::has('orders.create')
                 ? ['label' => 'Nova ordem', 'href' => route('orders.create'), 'icon' => 'fa-solid fa-plus'] : null,
-            $usuario->hasPermission('tickets.create') && Route::has('tickets.create')
+            $usuario->hasPermission('tickets.create') && PlanCatalog::allowsFeature($usuario, 'tickets') && Route::has('tickets.create')
                 ? ['label' => 'Novo chamado', 'href' => route('tickets.create'), 'icon' => 'fa-solid fa-headset'] : null,
-            $usuario->hasPermission('agenda.view') && Route::has('agenda.index')
+            $usuario->hasPermission('agenda.view') && PlanCatalog::allowsFeature($usuario, 'agenda') && Route::has('agenda.index')
                 ? ['label' => 'Agenda', 'href' => route('agenda.index'), 'icon' => 'fa-solid fa-calendar-days'] : null,
             $usuario->hasPermission('clients.create') && Route::has('clients.create')
                 ? ['label' => 'Novo cliente', 'href' => route('clients.create'), 'icon' => 'fa-solid fa-building-user'] : null,
@@ -75,6 +96,159 @@
                         </div>
                     </div>
                 @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($painel['financeiro'] !== [] || $painel['ordens'] !== [])
+        <section class="nf-dashboard-section" aria-labelledby="nf-dashboard-analise">
+            <div class="nf-dashboard-section-head">
+                <h2 class="nf-dashboard-section-title" id="nf-dashboard-analise">Desempenho analítico</h2>
+                <p class="nf-dashboard-section-note">Evolução financeira, distribuição das ordens e ritmo de entregas</p>
+            </div>
+
+            <div class="row g-3">
+                @if ($painel['financeiro'] !== [])
+                    @php
+                        $serieRec = $painel['financeiro']['serie_receita']['valores'] ?? [];
+                        $serieDesp = $painel['financeiro']['serie_despesa']['valores'] ?? [];
+                        $rotulosMes = $painel['financeiro']['serie_receita']['rotulos'] ?? [];
+                        $maxFin = max(1, (float) max(array_merge([0], $serieRec, $serieDesp)));
+                        $temMovimentoFin = array_sum($serieRec) > 0 || array_sum($serieDesp) > 0;
+                        $pontosArea = [];
+                        $nMes = count($serieRec);
+                        if ($temMovimentoFin && $nMes > 1) {
+                            foreach ($serieRec as $idx => $val) {
+                                $x = round(16 + ($idx * (328 / ($nMes - 1))), 1);
+                                $y = round(112 - (((float) $val / $maxFin) * 92), 1);
+                                $pontosArea[] = ['x' => $x, 'y' => $y, 'val' => (float) $val, 'mes' => $rotulosMes[$idx] ?? ''];
+                            }
+                            $linhaPath = implode(' ', array_map(fn ($p, $i) => ($i === 0 ? 'M' : 'L')." {$p['x']} {$p['y']}", $pontosArea, array_keys($pontosArea)));
+                            $areaPath = $linhaPath.' L '.end($pontosArea)['x'].' 118 L '.$pontosArea[0]['x'].' 118 Z';
+                        }
+                    @endphp
+                    <div class="col-12 col-xl-5">
+                        <x-ui.card title="Evolução de receita (6 meses)" subtitle="Pagamentos recebidos mês a mês no caixa desta empresa.">
+                            @if (! $temMovimentoFin)
+                                <x-ui.state tone="empty" title="Sem movimentação financeira registrada"
+                                    text="O gráfico de evolução aparece automaticamente assim que houver pagamentos recebidos ou pagos." />
+                            @else
+                                <div class="nf-exec-chart">
+                                    <svg viewBox="0 0 360 138" class="nf-exec-svg" role="img" aria-label="Evolução mensal de receita recebida nos últimos 6 meses">
+                                        <defs>
+                                            <linearGradient id="nfAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="0%" stop-color="var(--nf-primary)" stop-opacity="0.34" />
+                                                <stop offset="100%" stop-color="var(--nf-primary)" stop-opacity="0.02" />
+                                            </linearGradient>
+                                        </defs>
+                                        <g class="nf-exec-grid">
+                                            <line x1="16" y1="24" x2="344" y2="24" />
+                                            <line x1="16" y1="71" x2="344" y2="71" />
+                                            <line x1="16" y1="118" x2="344" y2="118" />
+                                        </g>
+                                        <path d="{{ $areaPath }}" fill="url(#nfAreaGrad)" />
+                                        <path d="{{ $linhaPath }}" class="nf-exec-line" />
+                                        @foreach ($pontosArea as $ponto)
+                                            <circle cx="{{ $ponto['x'] }}" cy="{{ $ponto['y'] }}" r="3.5" class="nf-exec-dot">
+                                                <title>{{ $ponto['mes'] }}: {{ Formatters::money($ponto['val']) }}</title>
+                                            </circle>
+                                            <text x="{{ $ponto['x'] }}" y="133" text-anchor="middle" class="nf-exec-axis">{{ $ponto['mes'] }}</text>
+                                        @endforeach
+                                    </svg>
+                                </div>
+                            @endif
+
+                            <x-slot:tools>
+                                <a class="nf-text-muted-2" href="{{ route('financial.index') }}">Ver carteira</a>
+                            </x-slot:tools>
+                        </x-ui.card>
+                    </div>
+                @endif
+
+                @if ($painel['ordens'] !== [])
+                    @php
+                        $dist = $painel['ordens']['distribuicao'] ?? [];
+                        $totalOrd = (int) ($painel['ordens']['total_distribuido'] ?? 0);
+                        $concValores = $painel['ordens']['concluidas_por_dia']['valores'] ?? [];
+                        $concRotulos = $painel['ordens']['concluidas_por_dia']['rotulos'] ?? [];
+                        $maxConc = max(1, (int) max(array_merge([0], $concValores)));
+                        $temConc = array_sum($concValores) > 0;
+                        $circ = 2 * pi() * 40;
+                        $offsetAtual = 0.0;
+                    @endphp
+
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <x-ui.card title="Distribuição das ordens" subtitle="Proporção real por situação atual.">
+                            @if ($dist === [])
+                                <x-ui.state tone="empty" title="Sem ordens registradas"
+                                    text="O gráfico de distribuição aparece a partir da primeira ordem." />
+                            @else
+                                <div class="nf-donut-wrap">
+                                    <svg viewBox="0 0 110 110" class="nf-donut-svg" role="img" aria-label="Distribuição de {{ $totalOrd }} ordens por situação">
+                                        <circle cx="55" cy="55" r="40" class="nf-donut-track" />
+                                        @foreach ($dist as $fatia)
+                                            @php
+                                                $comprimento = $totalOrd > 0 ? ($fatia['total'] / $totalOrd) * $circ : 0;
+                                                $dashOffset = -$offsetAtual;
+                                                $offsetAtual += $comprimento;
+                                            @endphp
+                                            <circle
+                                                cx="55"
+                                                cy="55"
+                                                r="40"
+                                                class="nf-donut-seg tone-{{ $fatia['tone'] }}"
+                                                stroke-dasharray="{{ round($comprimento, 2) }} {{ round($circ, 2) }}"
+                                                stroke-dashoffset="{{ round($dashOffset, 2) }}"
+                                            >
+                                                <title>{{ $fatia['label'] }}: {{ $fatia['total'] }} ({{ $fatia['porcentagem'] }}%)</title>
+                                            </circle>
+                                        @endforeach
+                                    </svg>
+                                    <div class="nf-donut-center">
+                                        <strong>{{ $totalOrd }}</strong>
+                                        <span>ordens</span>
+                                    </div>
+                                </div>
+                            @endif
+
+                            <x-slot:tools>
+                                <a class="nf-text-muted-2" href="{{ route('orders.index') }}">Ver todas</a>
+                            </x-slot:tools>
+                        </x-ui.card>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <x-ui.card title="Conclusões diárias (14 dias)" subtitle="Volume de ordens finalizadas por dia.">
+                            @if (! $temConc)
+                                <x-ui.state tone="empty" title="Sem conclusões no período"
+                                    text="As barras diárias aparecem assim que ordens forem concluídas nos últimos 14 dias." />
+                            @else
+                                <div class="nf-exec-chart">
+                                    <svg viewBox="0 0 320 138" class="nf-exec-svg" role="img" aria-label="Ordens concluídas por dia nos últimos 14 dias">
+                                        <g class="nf-exec-grid">
+                                            <line x1="8" y1="24" x2="312" y2="24" />
+                                            <line x1="8" y1="71" x2="312" y2="71" />
+                                            <line x1="8" y1="118" x2="312" y2="118" />
+                                        </g>
+                                        @foreach ($concValores as $idx => $qtd)
+                                            @php
+                                                $barH = $qtd > 0 ? max(4, round(($qtd / $maxConc) * 90, 1)) : 2;
+                                                $barX = 12 + ($idx * 21.5);
+                                                $barY = 118 - $barH;
+                                            @endphp
+                                            <rect x="{{ $barX }}" y="{{ $barY }}" width="13" height="{{ $barH }}" rx="3" class="nf-exec-bar{{ $qtd === 0 ? ' is-zero' : '' }}">
+                                                <title>{{ $concRotulos[$idx] ?? '' }}: {{ $qtd }} concluída(s)</title>
+                                            </rect>
+                                            @if ($idx === 0 || $idx === 6 || $idx === 13)
+                                                <text x="{{ $barX + 6.5 }}" y="133" text-anchor="middle" class="nf-exec-axis">{{ $concRotulos[$idx] ?? '' }}</text>
+                                            @endif
+                                        @endforeach
+                                    </svg>
+                                </div>
+                            @endif
+                        </x-ui.card>
+                    </div>
+                @endif
             </div>
         </section>
     @endif
