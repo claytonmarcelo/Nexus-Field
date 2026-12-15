@@ -65,9 +65,13 @@ if (document.querySelector('[data-nf-agenda]')) {
  * O mapa é o outro peso sob demanda: Leaflet e a base do OSM entram só na tela
  * de GPS. As outras páginas continuam com o pacote enxuto de sempre.
  */
+import { init as initCommandPalette } from './nexusfield/command-palette';
+
 if (document.querySelector('[data-nf-gps]')) {
     import('./nexusfield/gps').then((modulo) => modulo.init());
 }
+
+initCommandPalette();
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

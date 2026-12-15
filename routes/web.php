@@ -33,6 +33,7 @@ use App\Http\Controllers\Organization\EmploymentController;
 use App\Http\Controllers\Organization\OrganizationController;
 use App\Http\Controllers\Organization\PositionController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\Platform\CmsController;
 use App\Http\Controllers\Platform\PlatformPlanController;
 use App\Http\Controllers\Platform\PlatformSystemController;
 use App\Http\Controllers\Reports\ReportController;
@@ -139,6 +140,12 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::get('rotas', [PlatformSystemController::class, 'routes'])->name('routes.index');
         Route::get('status', [PlatformSystemController::class, 'status'])->name('status.index');
         Route::get('seguranca', [PlatformSystemController::class, 'security'])->name('security.index');
+    });
+
+    // CMS & Preloader (compatível com /cms?aba=preloader, exclusivo da conta raiz).
+    Route::middleware('root')->group(function () {
+        Route::get('cms', [CmsController::class, 'index'])->name('platform.cms.index');
+        Route::put('cms/preloader', [CmsController::class, 'updatePreloader'])->name('platform.cms.preloader.update');
     });
 
     /*

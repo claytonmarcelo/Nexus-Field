@@ -7,9 +7,10 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
- * Mapa do menu lateral. Uma entrada só aparece quando a rota dela existe e o
- * usuário tem a permissão correspondente: link para tela que não existe é
- * funcionalidade falsa, e item que o papel não pode abrir vira um 403.
+ * Mapa unificado do menu lateral em 3 grupos:
+ * 1. Visão Geral
+ * 2. Comercial & Operação (com cadeado nos módulos fora do plano contratado)
+ * 3. Administração & Sistema (incluindo CMS & Preloader e telas da conta raiz)
  */
 class Navigation
 {
@@ -20,7 +21,7 @@ class Navigation
     {
         return [
             [
-                'label' => 'Operação',
+                'label' => 'Visão Geral',
                 'items' => [
                     [
                         'label' => 'Dashboard',
@@ -28,6 +29,17 @@ class Navigation
                         'permission' => 'dashboard.view',
                         'icon' => 'fa-solid fa-gauge-high',
                     ],
+                    [
+                        'label' => 'Notificações',
+                        'route' => 'notifications.index',
+                        'permission' => 'notifications.view',
+                        'icon' => 'fa-regular fa-bell',
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Comercial & Operação',
+                'items' => [
                     [
                         'label' => 'Ordens de serviço',
                         'route' => 'orders.index',
@@ -84,11 +96,6 @@ class Navigation
                         'feature' => 'financial',
                         'icon' => 'fa-solid fa-sack-dollar',
                     ],
-                ],
-            ],
-            [
-                'label' => 'Gestão',
-                'items' => [
                     [
                         'label' => 'Relatórios',
                         'route' => 'reports.index',
@@ -97,11 +104,58 @@ class Navigation
                         'icon' => 'fa-solid fa-chart-column',
                     ],
                     [
-                        'label' => 'Notificações',
-                        'route' => 'notifications.index',
-                        'permission' => 'notifications.view',
-                        'icon' => 'fa-regular fa-bell',
+                        'label' => 'Clientes',
+                        'route' => 'clients.index',
+                        'permission' => 'clients.view',
+                        'icon' => 'fa-solid fa-building-user',
                     ],
+                    [
+                        'label' => 'Técnicos',
+                        'route' => 'technicians.index',
+                        'permission' => 'technicians.view',
+                        'icon' => 'fa-solid fa-user-gear',
+                    ],
+                    [
+                        'label' => 'Equipes',
+                        'route' => 'teams.index',
+                        'permission' => 'teams.view',
+                        'icon' => 'fa-solid fa-users-rectangle',
+                    ],
+                    [
+                        'label' => 'Especialidades',
+                        'route' => 'specialties.index',
+                        'permission' => 'technicians.view',
+                        'icon' => 'fa-solid fa-certificate',
+                    ],
+                    [
+                        'label' => 'Serviços',
+                        'route' => 'services.index',
+                        'permission' => 'services.view',
+                        'icon' => 'fa-solid fa-screwdriver-wrench',
+                    ],
+                    [
+                        'label' => 'Produtos',
+                        'route' => 'products.index',
+                        'permission' => 'products.view',
+                        'icon' => 'fa-solid fa-boxes-stacked',
+                    ],
+                    [
+                        'label' => 'Categorias de serviço',
+                        'route' => 'categories.index',
+                        'permission' => 'services.view',
+                        'icon' => 'fa-solid fa-layer-group',
+                    ],
+                    [
+                        'label' => 'Assinatura & Planos',
+                        'route' => 'billing.index',
+                        'permission' => 'settings.view',
+                        'icon' => 'fa-solid fa-crown',
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Administração & Sistema',
+                'items' => [
                     [
                         'label' => 'Usuários',
                         'route' => 'users.index',
@@ -122,16 +176,16 @@ class Navigation
                         'icon' => 'fa-solid fa-sitemap',
                     ],
                     [
+                        'label' => 'Empresas',
+                        'route' => 'cadastro.create',
+                        'permission' => 'organization.create',
+                        'icon' => 'fa-solid fa-building-columns',
+                    ],
+                    [
                         'label' => 'Configurações',
                         'route' => 'settings.index',
                         'permission' => 'settings.view',
                         'icon' => 'fa-solid fa-sliders',
-                    ],
-                    [
-                        'label' => 'Assinatura & Planos',
-                        'route' => 'billing.index',
-                        'permission' => 'settings.view',
-                        'icon' => 'fa-solid fa-crown',
                     ],
                     [
                         'label' => 'Auditoria',
@@ -140,11 +194,13 @@ class Navigation
                         'feature' => 'audit',
                         'icon' => 'fa-solid fa-shield-halved',
                     ],
-                ],
-            ],
-            [
-                'label' => 'Plataforma',
-                'items' => [
+                    [
+                        'label' => 'CMS & Preloader',
+                        'route' => 'platform.cms.index',
+                        'permission' => 'settings.manage',
+                        'root' => true,
+                        'icon' => 'fa-solid fa-wand-magic-sparkles',
+                    ],
                     [
                         'label' => 'Gerenciar planos',
                         'route' => 'platform.plans.index',
@@ -182,69 +238,11 @@ class Navigation
                     ],
                 ],
             ],
-            [
-                'label' => 'Cadastros',
-                'items' => [
-                    [
-                        'label' => 'Empresas',
-                        'route' => 'cadastro.create',
-                        'permission' => 'organization.create',
-                        'icon' => 'fa-solid fa-building-columns',
-                    ],
-                    [
-                        'label' => 'Clientes',
-                        'route' => 'clients.index',
-                        'permission' => 'clients.view',
-                        'icon' => 'fa-solid fa-building-user',
-                    ],
-                    [
-                        'label' => 'Técnicos',
-                        'route' => 'technicians.index',
-                        'permission' => 'technicians.view',
-                        'icon' => 'fa-solid fa-user-gear',
-                    ],
-                    [
-                        'label' => 'Equipes',
-                        'route' => 'teams.index',
-                        'permission' => 'teams.view',
-                        'icon' => 'fa-solid fa-users-rectangle',
-                    ],
-                    [
-                        'label' => 'Especialidades',
-                        'route' => 'specialties.index',
-                        'permission' => 'technicians.view',
-                        'icon' => 'fa-solid fa-certificate',
-                    ],
-                ],
-            ],
-            [
-                'label' => 'Catálogo',
-                'items' => [
-                    [
-                        'label' => 'Serviços',
-                        'route' => 'services.index',
-                        'permission' => 'services.view',
-                        'icon' => 'fa-solid fa-screwdriver-wrench',
-                    ],
-                    [
-                        'label' => 'Produtos',
-                        'route' => 'products.index',
-                        'permission' => 'products.view',
-                        'icon' => 'fa-solid fa-boxes-stacked',
-                    ],
-                    [
-                        'label' => 'Categorias de serviço',
-                        'route' => 'categories.index',
-                        'permission' => 'services.view',
-                        'icon' => 'fa-solid fa-layer-group',
-                    ],
-                ],
-            ],
         ];
     }
 
     /**
-     * @return array<int, array{label: string, items: array<int, array{label: string, url: string, icon: string, active: bool}>}>
+     * @return array<int, array{label: string, items: array<int, array{label: string, url: string, icon: string, active: bool, locked?: bool}>}>
      */
     public static function for(User $user): array
     {
@@ -301,8 +299,6 @@ class Navigation
                         : route($item['route']),
                     'icon' => $item['icon'],
                     'locked' => $bloqueadoPeloPlano,
-                    // Uma tela de detalhe continua dentro do módulo: o item do
-                    // menu fica aceso em index, show, create e edição.
                     'active' => ! $bloqueadoPeloPlano && (request()->routeIs($item['route'])
                         || request()->routeIs(static::familia($item['route']))),
                 ];

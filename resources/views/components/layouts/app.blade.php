@@ -34,6 +34,7 @@
         <x-app.footer />
     </div>
 
+    <x-ui.loading-screen />
     <x-flash-messages />
 </body>
 </html>
