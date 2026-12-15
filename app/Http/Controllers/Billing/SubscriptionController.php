@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\Plan;
+use App\Models\ServiceOrder;
 use App\Models\SubscriptionPayment;
+use App\Models\Technician;
 use App\Services\Billing\SubscriptionService;
+use App\Support\Auditor;
 use App\Support\PlanCatalog;
+use App\Support\UserContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,13 +30,61 @@ class SubscriptionController extends Controller
             ? $empresa->subscriptionPayments()->with('plan')->latest()->limit(10)->get()
             : collect();
 
+        $acessoLiberado = PlanCatalog::hasOperationalAccess($usuario);
+        $uso = [];
+
+        if ($empresa !== null && $empresa->plan !== null) {
+            $plano = $empresa->plan;
+            $uso = [
+                [
+                    'label' => 'Usuários ativos',
+                    'atual' => $empresa->users()->whereNull('deleted_at')->count(),
+                    'limite' => $plano->max_users,
+                ],
+                [
+                    'label' => 'Técnicos cadastrados',
+                    'atual' => Technician::query()->count(),
+                    'limite' => $plano->max_technicians,
+                ],
+                [
+                    'label' => 'Clientes cadastrados',
+                    'atual' => Client::query()->count(),
+                    'limite' => $plano->max_clients,
+                ],
+                [
+                    'label' => 'Ordens de serviço (mês)',
+                    'atual' => ServiceOrder::query()->where('created_at', '>=', now()->startOfMonth())->count(),
+                    'limite' => $plano->max_service_orders_per_month,
+                ],
+            ];
+        }
+
         return view('billing.index', [
             'empresa' => $empresa,
             'planos' => $planos,
             'pagamentos' => $pagamentos,
-            'acessoLiberado' => PlanCatalog::hasOperationalAccess($usuario),
+            'uso' => $uso,
+            'acessoLiberado' => $acessoLiberado,
             'gateway' => $this->service->gatewayAtivo(),
         ]);
+    }
+
+    public function cancel(Request $request): RedirectResponse
+    {
+        $empresa = $request->user()->company;
+
+        if ($empresa === null || $empresa->subscription_status !== 'active') {
+            return back()->with('aviso', 'Não há assinatura ativa para cancelar.');
+        }
+
+        $empresa->forceFill(['subscription_status' => 'canceled'])->save();
+        UserContext::invalidate();
+
+        Auditor::gravar('assinatura cancelada', $empresa, [], 'Cancelamento solicitado pelo administrador da empresa.');
+
+        return redirect()
+            ->route('billing.index')
+            ->with('aviso', 'Assinatura cancelada. Você pode contratar um novo plano a qualquer momento abaixo.');
     }
 
     public function checkout(Request $request): RedirectResponse

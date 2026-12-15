@@ -38,6 +38,46 @@
                     <dd class="nf-mono">{{ $empresa?->expires_at ? Formatters::date($empresa->expires_at) : 'Sem termo' }}</dd>
                 </div>
             </dl>
+
+            @if ($uso !== [])
+                <div class="mt-4 pt-3 border-top">
+                    <p class="nf-kpi-label mb-2">Uso em relação aos limites do plano</p>
+                    <ul class="nf-bar-list mb-0">
+                        @foreach ($uso as $medidor)
+                            @php
+                                $limite = $medidor['limite'];
+                                $pct = ($limite !== null && $limite > 0) ? min(100, (int) round(($medidor['atual'] / $limite) * 100)) : 0;
+                                $tom = $pct >= 90 ? 'canceled' : ($pct >= 75 ? 'waiting' : 'done');
+                            @endphp
+                            <li>
+                                <div class="nf-bar-head">
+                                    <span>{{ $medidor['label'] }}</span>
+                                    <span class="nf-mono">{{ $medidor['atual'] }} / {{ $limite ?? '∞' }}</span>
+                                </div>
+                                <div class="nf-bar-track" role="img" aria-label="{{ $medidor['label'] }}: {{ $medidor['atual'] }} de {{ $limite ?? 'ilimitado' }}">
+                                    <div class="nf-bar-fill tone-{{ $tom }}" style="--nf-bar-width: {{ $pct }}%"></div>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @if ($empresa?->subscription_status === 'active' && ! auth()->user()->isRoot())
+                <x-slot:footer>
+                    <form method="POST" action="{{ route('billing.cancel') }}"
+                        data-nf-confirm
+                        data-confirm-titulo="Cancelar assinatura?"
+                        data-confirm-texto="Ao cancelar, os módulos operacionais serão bloqueados até a contratação de um novo plano."
+                        data-confirm-rotulo="Cancelar assinatura"
+                        data-confirm-perigo="true">
+                        @csrf
+                        <x-ui.button type="submit" size="sm" variant="danger" icon="fa-solid fa-ban">
+                            Cancelar assinatura
+                        </x-ui.button>
+                    </form>
+                </x-slot:footer>
+            @endif
         </x-ui.card>
     @endunless
 

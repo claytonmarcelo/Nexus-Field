@@ -187,6 +187,14 @@ class PlansAndCacheSerializationTest extends TestCase
             'accent_tone' => 'vivid',
             'stars' => 5,
         ]);
+
+        // Painel de assinaturas exibe KPIs de MRR, filtros e webhooks.
+        $this->actingAs($root)
+            ->get(route('platform.subscriptions.index'))
+            ->assertOk()
+            ->assertSee('MRR estimado')
+            ->assertSee('Receita (30 dias)')
+            ->assertSee('Webhooks de pagamento');
     }
 
     public function test_allowlist_de_cache_inclui_todos_os_modelos_do_painel(): void

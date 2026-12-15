@@ -107,6 +107,9 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::post('pagamento/{pagamento}/confirmar', [SubscriptionController::class, 'confirmSandbox'])
             ->middleware('throttle:10,1')
             ->name('sandbox.confirm');
+        Route::post('cancelar', [SubscriptionController::class, 'cancel'])
+            ->middleware('throttle:5,1')
+            ->name('cancel');
     });
 
     // Painel exclusivo da conta raiz: gestão de planos comerciais e assinaturas.
@@ -123,6 +126,9 @@ Route::middleware(['auth', 'company'])->group(function () {
             Route::get('/', [PlatformPlanController::class, 'subscriptions'])->name('index');
             Route::put('{empresa}', [PlatformPlanController::class, 'updateSubscription'])->name('update');
         });
+
+        Route::post('webhooks/{evento}/reprocessar', [PlatformPlanController::class, 'reprocessWebhook'])
+            ->name('webhooks.reprocess');
     });
 
     /*
