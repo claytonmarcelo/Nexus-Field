@@ -4,7 +4,9 @@ namespace App\Support;
 
 use App\Models\Plan;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Catálogo central dos módulos controlados por plano e dos planos comerciais
@@ -102,8 +104,34 @@ final class PlanCatalog
         ];
     }
 
-    /** Garante que os 3 planos comerciais padrão existam quando a base só tem o plano legado ou nenhum. */
+    public const CACHE_KEY = 'plans:commercial:v1';
+
+    /** Garante que os 3 planos comerciais padrão existam e usa cache curto para evitar idas ao TiDB em cada página. */
     public static function ensureCommercialPlans(): Collection
+    {
+        if (app()->runningUnitTests()) {
+            return self::loadOrSeedCommercialPlans();
+        }
+
+        $atributos = Cache::remember(
+            self::CACHE_KEY,
+            now()->addMinutes(10),
+            static fn (): array => self::loadOrSeedCommercialPlans()
+                ->map(static fn (Plan $plano): array => $plano->getAttributes())
+                ->all(),
+        );
+
+        return new EloquentCollection(array_map(static function (array $attrs): Plan {
+            $modelo = new Plan;
+            $modelo->forceFill($attrs);
+            $modelo->exists = true;
+            $modelo->syncOriginal();
+
+            return $modelo;
+        }, $atributos));
+    }
+
+    private static function loadOrSeedCommercialPlans(): Collection
     {
         $comerciais = Plan::query()
             ->where('is_active', true)

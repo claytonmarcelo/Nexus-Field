@@ -26,10 +26,10 @@ use Illuminate\Support\Facades\Cache;
  */
 final class UserContext
 {
-    private const TTL_SECONDS = 60;
+    private const TTL_SECONDS = 300;
 
     /** Assinatura cancelada precisa barrar o login rapido, sem esperar o TTL cheio. */
-    private const COMPANY_TTL_SECONDS = 15;
+    private const COMPANY_TTL_SECONDS = 30;
 
     private const VERSION_KEY = 'user-context:version';
 
@@ -43,7 +43,7 @@ final class UserContext
             return;
         }
 
-        $data = static::data($user);
+        $data = self::data($user);
 
         $roles = new EloquentCollection(array_map(function (array $role): Role {
             $model = static::modelFromAttributes(Role::class, $role['attributes'] ?? []);
@@ -55,15 +55,15 @@ final class UserContext
             return $model;
         }, $data['roles'] ?? []));
 
-        $company = static::modelFromAttributes(Company::class, $data['company'] ?? null);
+        $company = self::modelFromAttributes(Company::class, $data['company'] ?? null);
         $plan = $data['plan'] ?? null;
-        $company?->setRelation('plan', is_array($plan) ? static::modelFromAttributes(Plan::class, $plan) : $plan);
+        $company?->setRelation('plan', is_array($plan) ? self::modelFromAttributes(Plan::class, $plan) : $plan);
 
         $user->setRelation('roles', $roles);
         $user->setRelation('company', $company);
-        $user->setRelation('technician', static::modelFromAttributes(Technician::class, $data['technician'] ?? null));
+        $user->setRelation('technician', self::modelFromAttributes(Technician::class, $data['technician'] ?? null));
         $user->setPermissionSlugs($data['permissions'] ?? []);
-        static::track($user);
+        self::track($user);
     }
 
     /** No login so a assinatura importa; papeis e plano entram no primeiro clique. */
@@ -77,15 +77,15 @@ final class UserContext
             $company = Company::query()->find($user->company_id);
         } else {
             $attributes = Cache::remember(
-                'user-context:company:v3:'.static::version().':'.$user->id,
+                'user-context:company:v3:'.self::version().':'.$user->id,
                 now()->addSeconds(self::COMPANY_TTL_SECONDS),
                 static fn (): ?array => Company::query()->find($user->company_id)?->getAttributes(),
             );
-            $company = is_array($attributes) ? static::modelFromAttributes(Company::class, $attributes) : null;
+            $company = is_array($attributes) ? self::modelFromAttributes(Company::class, $attributes) : null;
         }
 
         $user->setRelation('company', $company);
-        static::track($user);
+        self::track($user);
     }
 
     /** Empresa cancelada nao entra - nem com a sessao ja aberta. */
@@ -95,7 +95,7 @@ final class UserContext
             return true;
         }
 
-        static::hydrateCompany($user);
+        self::hydrateCompany($user);
 
         return $user->company !== null && $user->company->isActive();
     }
@@ -103,9 +103,23 @@ final class UserContext
     /** Mudou papel, permissao ou assinatura: a proxima navegacao rele do banco. */
     public static function invalidate(?User $user = null): void
     {
+        User::forgetPermissionCache();
+
+        foreach (self::$hidratados ?? [] as $hidratado => $_) {
+            $hidratado->unsetRelation('roles');
+            $hidratado->unsetRelation('company');
+            $hidratado->unsetRelation('technician');
+        }
+
+        self::$hidratados = null;
+
         if ($user !== null) {
-            Cache::forget('user-context:v3:'.static::version().':'.$user->id);
-            Cache::forget('user-context:company:v3:'.static::version().':'.$user->id);
+            Cache::forget('user-context:v3:'.self::version().':'.$user->id);
+            Cache::forget('user-context:company:v3:'.self::version().':'.$user->id);
+        }
+
+        if (app()->runningUnitTests()) {
+            return;
         }
 
         Cache::increment(self::VERSION_KEY);
@@ -115,15 +129,15 @@ final class UserContext
     private static function data(User $user): array
     {
         if (app()->runningUnitTests()) {
-            return static::consult($user);
+            return self::consult($user);
         }
 
-        $key = 'user-context:v3:'.static::version().':'.$user->id;
-        $data = Cache::remember($key, now()->addSeconds(self::TTL_SECONDS), static fn (): array => static::consult($user));
+        $key = 'user-context:v3:'.self::version().':'.$user->id;
+        $data = Cache::remember($key, now()->addSeconds(self::TTL_SECONDS), static fn (): array => self::consult($user));
 
         if (! is_array($data) || ! isset($data['roles']) || ! is_array($data['roles'])) {
             Cache::forget($key);
-            $data = static::consult($user);
+            $data = self::consult($user);
             Cache::put($key, $data, now()->addSeconds(self::TTL_SECONDS));
         }
 

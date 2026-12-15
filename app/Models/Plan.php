@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\PlanCatalog;
 use App\Support\UserContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Plan extends Model
 {
@@ -16,8 +18,16 @@ class Plan extends Model
 
     protected static function booted(): void
     {
-        static::saved(static fn (): mixed => UserContext::invalidate());
-        static::deleted(static fn (): mixed => UserContext::invalidate());
+        static::saved(static function (): void {
+            Cache::forget(PlanCatalog::CACHE_KEY);
+            Cache::forget('plans:public:v1');
+            UserContext::invalidate();
+        });
+        static::deleted(static function (): void {
+            Cache::forget(PlanCatalog::CACHE_KEY);
+            Cache::forget('plans:public:v1');
+            UserContext::invalidate();
+        });
     }
 
     protected function casts(): array

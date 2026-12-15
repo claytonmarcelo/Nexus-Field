@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class NotificationBadge
 {
-    private const TTL_SECONDS = 30;
+    private const TTL_SECONDS = 60;
 
     private const VERSION_KEY = 'notification-badge:version';
 
@@ -45,17 +45,21 @@ final class NotificationBadge
     /** @return array{pendentes: int, recentes: Collection} */
     private static function consult(User $user): array
     {
+        $recentes = Notification::query()
+            ->where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get();
+
+        // Se não há nenhuma notificação recente, não há pendentes: economiza 1 query no banco remoto.
+        $pendentes = $recentes->isEmpty()
+            ? 0
+            : Notification::query()->where('user_id', $user->id)->unread()->count();
+
         return [
-            'pendentes' => Notification::query()
-                ->where('user_id', $user->id)
-                ->unread()
-                ->count(),
-            'recentes' => Notification::query()
-                ->where('user_id', $user->id)
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')
-                ->limit(6)
-                ->get(),
+            'pendentes' => $pendentes,
+            'recentes' => $recentes,
         ];
     }
 
