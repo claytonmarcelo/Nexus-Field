@@ -13,3 +13,9 @@ forms.init();
 passwords.init();
 sessao.init();
 initFlash();
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}

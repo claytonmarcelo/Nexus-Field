@@ -3,32 +3,149 @@
 namespace App\Http\Controllers\Field;
 
 use App\Http\Controllers\Controller;
+use App\Models\ServiceOrder;
 use App\Models\ServiceOrderCheckin;
 use App\Models\Technician;
+use App\Models\TechnicianLocation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 /**
- * O mapa do campo: quem está na rua e por onde passou.
- *
- * As duas camadas vêm do banco da empresa, nunca do navegador. A posição atual
- * é a última que a ficha do técnico recebeu; a rota é a sequência de chegadas e
- * saídas já registradas nas ordens. O mapa só desenha — ele não inventa traçado
- * e não recebe coordenada de outro usuário.
- *
- * O alcance é o mesmo das visitas de campo: o técnico vê a própria escala, a
- * conta de cliente vê quem passou pelas ordens da carteira dela, e o escritório
- * vê a empresa. O compartilhamento de posição é voluntário e só escreve na
- * ficha de quem está logado: não existe parâmetro de técnico no request.
+ * O mapa do campo e o aplicativo mobile (PWA): quem está na rua, em tempo real,
+ * e todo o percurso realizado até cada local de atendimento.
  */
 class GpsController extends Controller
 {
     public function index(Request $request): View
     {
         $usuario = $request->user();
+        $tecnicos = $this->carregarTecnicos($usuario);
+
+        return view('gps.index', [
+            'tecnicos' => $tecnicos,
+            'comPartilhar' => $usuario->technician !== null,
+            'rotaCompartilhamento' => route('gps.localizacao'),
+            'rotaAoVivo' => route('gps.live'),
+            'totalRotas' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
+        ]);
+    }
+
+    /**
+     * Feed JSON em tempo real para atualização automática do mapa da empresa.
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $tecnicos = $this->carregarTecnicos($request->user());
+
+        return response()->json([
+            'atualizado_em' => now()->toIso8601String(),
+            'tecnicos' => $tecnicos,
+            'total_pontos' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
+        ]);
+    }
+
+    /**
+     * Aplicativo de Campo (PWA) para celulares de técnicos e funcionários externos.
+     * Utiliza o mesmo login e senha do sistema, permite instalar na tela inicial
+     * e transmite a localização GPS em tempo real para a empresa.
+     */
+    public function app(Request $request): View
+    {
+        $usuario = $request->user();
+        $tecnico = $usuario->technician;
+
+        $ordensQuery = ServiceOrder::query()
+            ->with(['client:id,name', 'address'])
+            ->whereIn('status', ['open', 'scheduled', 'in_progress'])
+            ->latest('scheduled_at')
+            ->latest('id')
+            ->limit(15);
+
+        if ($tecnico !== null) {
+            $ordensQuery->whereHas('technicians', fn (Builder $q) => $q->where('technicians.id', $tecnico->id));
+        }
+
+        $ordens = $ordensQuery->get();
+
+        $pontosHoje = 0;
+        if ($tecnico !== null && Schema::hasTable('technician_locations')) {
+            $pontosHoje = TechnicianLocation::query()
+                ->where('technician_id', $tecnico->id)
+                ->where('recorded_at', '>=', now()->startOfDay())
+                ->count();
+        }
+
+        return view('field.app', [
+            'usuario' => $usuario,
+            'tecnico' => $tecnico,
+            'ordens' => $ordens,
+            'pontosHoje' => $pontosHoje,
+            'rotaCompartilhamento' => route('gps.localizacao'),
+        ]);
+    }
+
+    /**
+     * Recebe a posição GPS do celular do técnico, atualiza a posição atual e
+     * registra o ponto no histórico de percurso (`technician_locations`).
+     */
+    public function localizacao(Request $request): JsonResponse
+    {
+        $validado = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90', 'decimal:0,7'],
+            'longitude' => ['required', 'numeric', 'between:-180,180', 'decimal:0,7'],
+            'accuracy' => ['nullable', 'integer', 'min:0', 'max:50000'],
+            'speed' => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'service_order_id' => ['nullable', 'integer'],
+        ]);
+
+        $tecnico = $request->user()->technician;
+
+        abort_unless($tecnico !== null, 403, 'Somente quem tem ficha de campo compartilha posição.');
+
+        $agora = now();
+
+        $tecnico->forceFill([
+            'latitude' => $validado['latitude'],
+            'longitude' => $validado['longitude'],
+            'last_location_at' => $agora,
+        ])->save();
+
+        $ordemId = null;
+        if (! empty($validado['service_order_id'])) {
+            $ordemId = ServiceOrder::query()
+                ->whereKey((int) $validado['service_order_id'])
+                ->value('id');
+        }
+
+        if (Schema::hasTable('technician_locations')) {
+            TechnicianLocation::query()->create([
+                'company_id' => $tecnico->company_id,
+                'technician_id' => $tecnico->id,
+                'service_order_id' => $ordemId,
+                'latitude' => $validado['latitude'],
+                'longitude' => $validado['longitude'],
+                'accuracy' => $validado['accuracy'] ?? null,
+                'speed' => $validado['speed'] ?? null,
+                'recorded_at' => $agora,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'atualizado_em' => $agora->toIso8601String(),
+        ]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function carregarTecnicos(User $usuario): array
+    {
+        $temHistorico = Schema::hasTable('technician_locations');
+
         $tecnicos = $this->tecnicos($usuario)
             ->with([
                 'checkins' => function ($q) {
@@ -40,45 +157,24 @@ class GpsController extends Controller
                 },
             ])
             ->orderBy('name')
-            ->get()
-            ->map(fn (Technician $tecnico) => $this->cartao($tecnico))
+            ->get();
+
+        $trilhasPorTecnico = collect();
+        if ($temHistorico && $tecnicos->isNotEmpty()) {
+            $trilhasPorTecnico = TechnicianLocation::query()
+                ->whereIn('technician_id', $tecnicos->pluck('id'))
+                ->where('recorded_at', '>=', now()->subHours(24))
+                ->with('serviceOrder:id,number')
+                ->orderBy('recorded_at')
+                ->limit(800)
+                ->get()
+                ->groupBy('technician_id');
+        }
+
+        return $tecnicos
+            ->map(fn (Technician $tecnico) => $this->cartao($tecnico, $trilhasPorTecnico->get($tecnico->id, collect())))
             ->values()
             ->all();
-
-        return view('gps.index', [
-            'tecnicos' => $tecnicos,
-            'comPartilhar' => $usuario->technician !== null,
-            'rotaCompartilhamento' => route('gps.localizacao'),
-            'totalRotas' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
-        ]);
-    }
-
-    /**
-     * Última posição informada pelo próprio técnico. O navegador pede permissão
-     * antes de chamar; aqui a porta é a ficha ligada à conta logada, então um
-     * técnico não consegue mudar a localização do colega chutando outro id.
-     */
-    public function localizacao(Request $request): JsonResponse
-    {
-        $validado = $request->validate([
-            'latitude' => ['required', 'numeric', 'between:-90,90', 'decimal:0,7'],
-            'longitude' => ['required', 'numeric', 'between:-180,180', 'decimal:0,7'],
-        ]);
-
-        $tecnico = $request->user()->technician;
-
-        abort_unless($tecnico !== null, 403, 'Somente quem tem ficha de campo compartilha posição.');
-
-        $tecnico->forceFill([
-            'latitude' => $validado['latitude'],
-            'longitude' => $validado['longitude'],
-            'last_location_at' => now(),
-        ])->save();
-
-        return response()->json([
-            'status' => 'ok',
-            'atualizado_em' => $tecnico->last_location_at->toIso8601String(),
-        ]);
     }
 
     /** Quem aparece no mapa, com o mesmo recorte da listagem de visitas. */
@@ -100,11 +196,25 @@ class GpsController extends Controller
         return $query;
     }
 
-    /** @return array<string, mixed> */
-    private function cartao(Technician $tecnico): array
+    /**
+     * @param  Collection<int, TechnicianLocation>  $trilha
+     * @return array<string, mixed>
+     */
+    private function cartao(Technician $tecnico, $trilha): array
     {
-        $rota = $tecnico->checkins
-            ->flatMap(fn (ServiceOrderCheckin $visita) => $this->pontos($visita))
+        $pontosCheckin = $tecnico->checkins
+            ->flatMap(fn (ServiceOrderCheckin $visita) => $this->pontos($visita));
+
+        $pontosPercurso = $trilha->map(static fn (TechnicianLocation $p): array => [
+            'lat' => (float) $p->latitude,
+            'lng' => (float) $p->longitude,
+            'hora' => $p->recorded_at?->toIso8601String(),
+            'ordem' => $p->serviceOrder?->number ?? 'Em deslocamento',
+            'tipo' => 'Percurso GPS',
+        ]);
+
+        $rota = $pontosCheckin
+            ->concat($pontosPercurso)
             ->sortBy('hora')
             ->values()
             ->all();

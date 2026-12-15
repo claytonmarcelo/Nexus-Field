@@ -10,6 +10,7 @@
     <div class="nf-gps" data-nf-gps
         data-nf-gps-dados="{{ $dados }}"
         data-nf-gps-url="{{ $rotaCompartilhamento }}"
+        data-nf-gps-live="{{ $rotaAoVivo }}"
         data-nf-gps-token="{{ csrf_token() }}"
     >
         <div class="row g-3">
@@ -34,6 +35,12 @@
 
             <div class="col-xl-4">
                 <x-ui.card title="Equipe de campo">
+                    <div class="mb-3">
+                        <x-ui.button :href="route('field.app')" variant="soft-primary" size="sm" icon="fa-solid fa-mobile-screen-button">
+                            Abrir Aplicativo de Campo (PWA)
+                        </x-ui.button>
+                    </div>
+
                     @if ($comPartilhar)
                         <div class="nf-gps-compartilhar">
                             <x-ui.button type="button" variant="ghost" size="sm" icon="fa-solid fa-location-dot"

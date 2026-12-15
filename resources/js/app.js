@@ -68,3 +68,9 @@ if (document.querySelector('[data-nf-agenda]')) {
 if (document.querySelector('[data-nf-gps]')) {
     import('./nexusfield/gps').then((modulo) => modulo.init());
 }
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}

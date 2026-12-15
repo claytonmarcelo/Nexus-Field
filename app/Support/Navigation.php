@@ -64,6 +64,13 @@ class Navigation
                         'icon' => 'fa-solid fa-map-location-dot',
                     ],
                     [
+                        'label' => 'Aplicativo de Campo',
+                        'route' => 'field.app',
+                        'permission' => 'orders.view',
+                        'feature' => 'gps',
+                        'icon' => 'fa-solid fa-mobile-screen-button',
+                    ],
+                    [
                         'label' => 'Estoque',
                         'route' => 'movements.index',
                         'permission' => 'stock.view',
@@ -165,6 +172,13 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-heart-pulse',
+                    ],
+                    [
+                        'label' => 'Segurança & Proteção',
+                        'route' => 'platform.security.index',
+                        'permission' => 'settings.manage',
+                        'root' => true,
+                        'icon' => 'fa-solid fa-user-lock',
                     ],
                 ],
             ],

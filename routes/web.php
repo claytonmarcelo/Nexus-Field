@@ -138,6 +138,7 @@ Route::middleware(['auth', 'company'])->group(function () {
 
         Route::get('rotas', [PlatformSystemController::class, 'routes'])->name('routes.index');
         Route::get('status', [PlatformSystemController::class, 'status'])->name('status.index');
+        Route::get('seguranca', [PlatformSystemController::class, 'security'])->name('security.index');
     });
 
     /*
@@ -271,10 +272,20 @@ Route::middleware(['auth', 'company'])->group(function () {
                 ->middleware('permission:orders.view')
                 ->name('index');
 
+            Route::get('ao-vivo', [GpsController::class, 'live'])
+                ->middleware(['permission:orders.view', 'throttle:60,1'])
+                ->name('live');
+
             Route::post('localizacao', [GpsController::class, 'localizacao'])
                 ->middleware('throttle:30,1')
                 ->name('localizacao');
         });
+
+        // Aplicativo mobile (PWA) para técnicos externos: mesmo login e senha,
+        // instalação direta no celular e envio do percurso GPS em tempo real.
+        Route::get('campo', [GpsController::class, 'app'])
+            ->middleware(['plan.feature:gps', 'permission:orders.view'])
+            ->name('field.app');
 
         /*
          * O estoque se escreve por movimentação, não por campo de quantidade: a tela

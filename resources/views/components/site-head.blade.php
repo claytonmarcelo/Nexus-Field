@@ -2,7 +2,11 @@
 @props(['title', 'description' => null, 'leve' => false])
 
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16a34a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NEXUS-FIELD">
 
 @if ($description)
     <meta name="description" content="{{ $description }}">
@@ -10,9 +14,8 @@
 
 <title>{{ $title }}</title>
 
-{{-- Ícones do navegador: o PNG manda nos modernos, o .ico cobre os que só
-     pedem a raiz, e o apple-touch-icon é chato sobre fundo porque a Maçã não
-     aceita transparência. A cor da barra vem do x-script.theme, por tema. --}}
+{{-- Ícones do navegador e Manifesto PWA para instalação no celular. --}}
+<link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/marca-nexus-32.png') }}">
 <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('img/marca-nexus-192.png') }}">
 <link rel="icon" href="{{ asset('favicon.ico') }}">

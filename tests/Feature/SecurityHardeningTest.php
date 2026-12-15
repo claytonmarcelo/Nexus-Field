@@ -307,6 +307,12 @@ class SecurityHardeningTest extends TestCase
             ->assertSee('Status do sistema')
             ->assertSee('Operacional');
 
+        $this->actingAs($raiz)
+            ->get(route('platform.security.index'))
+            ->assertOk()
+            ->assertSee('Segurança & Proteção')
+            ->assertSee('Blindagem ativa');
+
         // Perfil exibe seção de 2FA (TOTP) e aviso recomendado para contas administrativas.
         $this->actingAs($raiz)
             ->get(route('profile.show'))

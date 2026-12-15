@@ -36,9 +36,14 @@ Padrão de versões: esta reconstrução parte do zero, então o baseline é `0.
   `scripts/security/k6-load-test.js`, `docs/seguranca-modelo-de-ameacas.md`,
   `docs/seguranca-infra-checklist.md`, `docs/runbook-incidentes.md` e suíte `SecurityHardeningTest`.
 - **Painel Plataforma & Sidebar Admin:** adicionadas as telas exclusivas da conta raiz **Mapa de rotas do sistema**
-  (`/plataforma/rotas`) e **Status do sistema** (`/plataforma/status`) no menu lateral, indicador de cadeado (`🔒`)
-  nos módulos bloqueados pelo plano atual apontando para `/assinatura` e seção de gerenciamento **2FA (TOTP)**
-  com alerta administrativo em `/perfil`.
+  (`/plataforma/rotas`), **Status do sistema** (`/plataforma/status`) e **Segurança & Proteção** (`/plataforma/seguranca`)
+  no menu lateral, indicador de cadeado (`🔒`) nos módulos bloqueados pelo plano atual apontando para `/assinatura`
+  e seção de gerenciamento **2FA (TOTP)** com alerta administrativo em `/perfil`.
+- **Aplicativo de Campo (PWA) & Percurso GPS ao Vivo:** manifesto `manifest.webmanifest`, Service Worker `/sw.js`,
+  tela mobile instalável `/campo` com o mesmo login e senha do funcionário, histórico real de percurso em
+  `technician_locations` e atualização automática a cada 15s no Mapa GPS da empresa (`GET /gps/ao-vivo`).
+- **Produtos com Código de Barras e QR Code:** campos `barcode` e `qrcode` no cadastro/ficha de produtos com busca
+  integrada pelo leitor e unicidade por empresa.
 
 ### Adicionado
 

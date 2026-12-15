@@ -34,6 +34,11 @@
                 @endif
 
                 {{ $slot }}
+
+                <p class="nf-text-muted-2 small text-center mt-4 mb-0">
+                    <i class="fa-solid fa-mobile-screen-button me-1" aria-hidden="true"></i>
+                    Equipe externa: instale o aplicativo NEXUS-FIELD no celular e acesse com o mesmo e‑mail e senha.
+                </p>
             </div>
         </main>
     </div>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Plan;
 use App\Models\User;
@@ -156,6 +157,31 @@ class PlatformSystemController extends Controller
             'latenciaMs' => $latenciaMs,
             'metricas' => $metricas,
             'ambiente' => $ambiente,
+        ]);
+    }
+
+    public function security(): View
+    {
+        $defesas = [
+            ['nome' => 'Headers HTTP (DENY, CSP, HSTS, Permissions‑Policy)', 'estado' => 'Ativo'],
+            ['nome' => 'Isolamento multiempresa (CompanyScope + ResolveCompany)', 'estado' => 'Ativo'],
+            ['nome' => 'Revogação global de sessões (session_version)', 'estado' => 'Ativo'],
+            ['nome' => 'Criptografia versionada (AES‑256‑GCM / CryptoVault)', 'estado' => (string) config('security.crypto.key_version', 'v1')],
+            ['nome' => 'Webhook HMAC + Anti‑replay + Limite de payload', 'estado' => ((int) config('security.webhook.max_payload_bytes', 262144) / 1024).' KB'],
+            ['nome' => 'Proteção anti‑SSRF (SafeUrl) e EXIF‑strip em logos', 'estado' => 'Ativo'],
+            ['nome' => 'Backoff exponencial no login e 2FA (TOTP)', 'estado' => 'Ativo'],
+            ['nome' => 'Auditoria imutável (append‑only) com máscara LGPD', 'estado' => 'Ativo'],
+        ];
+
+        $auditorias = AuditLog::query()
+            ->withoutGlobalScopes()
+            ->latest('created_at')
+            ->limit(12)
+            ->get();
+
+        return view('platform.security.index', [
+            'defesas' => $defesas,
+            'auditorias' => $auditorias,
         ]);
     }
 }

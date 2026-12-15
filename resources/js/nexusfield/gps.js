@@ -78,47 +78,75 @@ export function init() {
         maxZoom: 19,
     }).addTo(mapa);
 
+    const camada = L.layerGroup().addTo(mapa);
     const alvos = new Map();
 
-    equipe.forEach((pessoa, indice) => {
-        const cor = CORES[indice % CORES.length];
-        const pontos = pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]);
+    function renderizarEquipe(lista) {
+        camada.clearLayers();
+        alvos.clear();
 
-        if (pontos.length > 1) {
-            L.polyline(pontos, { color: cor, weight: 3, opacity: 0.75 }).addTo(mapa);
-        }
+        lista.forEach((pessoa, indice) => {
+            const cor = CORES[indice % CORES.length];
+            const pontos = pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]);
 
-        pessoa.rota.forEach((ponto) => {
-            L.circleMarker([ponto.lat, ponto.lng], {
-                radius: 5,
-                color: cor,
-                weight: 2,
-                fillColor: cor,
-                fillOpacity: 0.3,
-            })
-                .bindPopup(popup(pessoa.nome, ponto))
-                .addTo(mapa);
+            if (pontos.length > 1) {
+                L.polyline(pontos, { color: cor, weight: 3, opacity: 0.8 }).addTo(camada);
+            }
+
+            pessoa.rota.forEach((ponto) => {
+                L.circleMarker([ponto.lat, ponto.lng], {
+                    radius: ponto.tipo === 'Percurso GPS' ? 3.5 : 5.5,
+                    color: cor,
+                    weight: 2,
+                    fillColor: cor,
+                    fillOpacity: 0.35,
+                })
+                    .bindPopup(popup(pessoa.nome, ponto))
+                    .addTo(camada);
+            });
+
+            const posicao = pessoa.posicao
+                ?? (pessoa.rota.length > 0
+                    ? { lat: pessoa.rota[pessoa.rota.length - 1].lat, lng: pessoa.rota[pessoa.rota.length - 1].lng }
+                    : null);
+
+            if (!posicao) {
+                return;
+            }
+
+            const marcador = L.marker([posicao.lat, posicao.lng], { icon: iconeDePessoa() })
+                .bindPopup(popup(pessoa.nome, {
+                    ordem: 'Posição em tempo real',
+                    tipo: pessoa.funcao,
+                    hora: pessoa.atualizado_em,
+                }))
+                .addTo(camada);
+
+            alvos.set(String(pessoa.id), { posicao, marcador });
         });
+    }
 
-        const posicao = pessoa.posicao
-            ?? (pessoa.rota.length > 0
-                ? { lat: pessoa.rota[pessoa.rota.length - 1].lat, lng: pessoa.rota[pessoa.rota.length - 1].lng }
-                : null);
+    renderizarEquipe(equipe);
 
-        if (!posicao) {
-            return;
-        }
-
-        const marcador = L.marker([posicao.lat, posicao.lng], { icon: iconeDePessoa() })
-            .bindPopup(popup(pessoa.nome, {
-                ordem: 'Posição informada',
-                tipo: pessoa.funcao,
-                hora: pessoa.atualizado_em,
-            }))
-            .addTo(mapa);
-
-        alvos.set(String(pessoa.id), { posicao, marcador });
-    });
+    // Atualização automática a cada 15s para a empresa acompanhar em tempo real.
+    const urlAoVivo = raiz.dataset.nfGpsLive;
+    if (urlAoVivo) {
+        window.setInterval(async () => {
+            if (document.hidden) return;
+            try {
+                const resp = await fetch(urlAoVivo, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                });
+                if (!resp.ok) return;
+                const payload = await resp.json();
+                if (Array.isArray(payload.tecnicos)) {
+                    renderizarEquipe(payload.tecnicos);
+                }
+            } catch {
+                // Silencioso em oscilação de rede.
+            }
+        }, 15000);
+    }
 
     if (centros.length > 1) {
         mapa.fitBounds(L.latLngBounds(centros).pad(0.2));

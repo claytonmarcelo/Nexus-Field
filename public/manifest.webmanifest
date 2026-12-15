@@ -1,0 +1,26 @@
+{
+  "name": "NEXUS-FIELD — Aplicativo de Campo",
+  "short_name": "NEXUS-FIELD",
+  "description": "Aplicativo oficial de campo do NEXUS-FIELD para técnicos e equipes externas com ordens de serviço, check-in e rastreamento GPS em tempo real.",
+  "start_url": "/campo",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090b0a",
+  "theme_color": "#16a34a",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/img/marca-nexus-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
