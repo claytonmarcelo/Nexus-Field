@@ -39,4 +39,67 @@ export function init() {
             setState(form.querySelector('button[type="submit"], input[type="submit"]'), false);
         });
     });
+
+    // Drag-and-drop com pré-visualização imediata e dimensões para upload de marca.
+    document.querySelectorAll('[data-nf-dropzone]').forEach((zona) => {
+        const input = zona.querySelector('input[type="file"]');
+        const caixa = zona.querySelector('[data-nf-dropzone-preview]');
+        const img = zona.querySelector('[data-nf-dropzone-img]');
+        const meta = zona.querySelector('[data-nf-dropzone-meta]');
+
+        if (!input || !caixa || !img || !meta) {
+            return;
+        }
+
+        let objectUrl = null;
+
+        const atualizar = (arquivo) => {
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = null;
+            }
+
+            if (!arquivo || !arquivo.type.startsWith('image/')) {
+                caixa.hidden = true;
+                return;
+            }
+
+            objectUrl = URL.createObjectURL(arquivo);
+            const kb = (arquivo.size / 1024).toFixed(1).replace('.', ',');
+
+            img.onload = () => {
+                meta.textContent = `${img.naturalWidth}×${img.naturalHeight} px · ${kb} KB`;
+                caixa.hidden = false;
+            };
+            img.src = objectUrl;
+        };
+
+        input.addEventListener('change', () => atualizar(input.files?.[0] ?? null));
+
+        ['dragenter', 'dragover'].forEach((ev) => {
+            zona.addEventListener(ev, (e) => {
+                e.preventDefault();
+                zona.classList.add('is-dragging');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach((ev) => {
+            zona.addEventListener(ev, (e) => {
+                e.preventDefault();
+                zona.classList.remove('is-dragging');
+            });
+        });
+
+        zona.addEventListener('drop', (e) => {
+            const arquivo = e.dataTransfer?.files?.[0];
+            if (!arquivo) {
+                return;
+            }
+
+            const dt = new DataTransfer();
+            dt.items.add(arquivo);
+            input.files = dt.files;
+            atualizar(arquivo);
+        });
+    });
 }

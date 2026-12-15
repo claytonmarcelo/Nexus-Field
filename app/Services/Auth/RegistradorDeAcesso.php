@@ -50,15 +50,16 @@ final class RegistradorDeAcesso
                 Permission::query()->pluck('id', 'slug')->all(),
             );
 
-            $usuario = User::create([
+            $usuario = new User([
                 'company_id' => $empresa->id,
                 'name' => trim((string) $dados['name']),
                 'email' => $email,
                 'password' => (string) $dados['password'],
                 'status' => 'active',
             ]);
-            $usuario->forceFill(['email_verified_at' => now()])->save();
-            $usuario->roles()->sync([$papeis['administrator']->id]);
+            $usuario->email_verified_at = now();
+            $usuario->save();
+            $usuario->roles()->attach($papeis['administrator']->id);
             UserContext::invalidate();
 
             $totais = ['empresas' => 0, 'filiais' => 0, 'setores' => 0, 'cargos' => 0, 'vinculos' => 0, 'alcances' => 0];

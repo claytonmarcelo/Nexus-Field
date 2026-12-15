@@ -62,7 +62,7 @@ final class BackfillOrganizacional
      * Estrutura mínima de uma única empresa. Público para que a aprovação de um
      * cadastro use a mesma rotina, na mesma transação, sem segunda fonte de verdade.
      *
-     * @param array<string, int> $totais
+     * @param  array<string, int>  $totais
      */
     public function paraEmpresa(Company $empresa, array &$totais): void
     {
@@ -76,40 +76,91 @@ final class BackfillOrganizacional
             ->where('company_id', $empresa->id)
             ->pluck('id', 'slug');
 
+        $setoresExistentes = Department::query()
+            ->where('company_id', $empresa->id)
+            ->pluck('id', 'slug');
+
         $setoresPorSlug = [];
 
         foreach (self::DEPARTAMENTOS as $setor) {
+            if (isset($setoresExistentes[$setor['slug']])) {
+                $setoresPorSlug[$setor['slug']] = $setoresExistentes[$setor['slug']];
+                $totais['setores']++;
+
+                continue;
+            }
+
             $pai = $setor['parent'] === null ? null : ($setoresPorSlug[$setor['parent']] ?? null);
 
-            $registro = Department::query()->firstOrCreate(
-                ['company_id' => $empresa->id, 'slug' => $setor['slug']],
-                [
-                    'branch_id' => $filial->id,
-                    'parent_id' => $pai,
-                    'name' => $setor['name'],
-                    'type' => $setor['type'],
-                    'active' => true,
-                ],
-            );
+            $registro = Department::query()->create([
+                'company_id' => $empresa->id,
+                'slug' => $setor['slug'],
+                'branch_id' => $filial->id,
+                'parent_id' => $pai,
+                'name' => $setor['name'],
+                'type' => $setor['type'],
+                'active' => true,
+            ]);
 
             $setoresPorSlug[$setor['slug']] = $registro->id;
             $totais['setores']++;
         }
 
+        $cargosExistentes = Position::query()
+            ->where('company_id', $empresa->id)
+            ->whereNull('department_id')
+            ->pluck('id', 'name');
+
         $cargoPorRole = [];
 
-        foreach (self::CARGOS as $cargo) {
-            $registro = Position::query()->firstOrCreate(
-                ['company_id' => $empresa->id, 'department_id' => null, 'name' => $cargo['name']],
-                [
+        if ($cargosExistentes->isEmpty()) {
+            $agora = now();
+            $linhasCargos = [];
+
+            foreach (self::CARGOS as $cargo) {
+                $linhasCargos[] = [
+                    'company_id' => $empresa->id,
+                    'department_id' => null,
+                    'name' => $cargo['name'],
                     'level' => $cargo['level'],
                     'suggested_role_id' => $papelPorSlug[$cargo['role']] ?? null,
                     'active' => true,
-                ],
-            );
+                    'created_at' => $agora,
+                    'updated_at' => $agora,
+                ];
+            }
 
-            $cargoPorRole[$cargo['role']] = $registro->id;
-            $totais['cargos']++;
+            Position::query()->insert($linhasCargos);
+            $cargosInseridos = Position::query()
+                ->where('company_id', $empresa->id)
+                ->whereNull('department_id')
+                ->pluck('id', 'name');
+
+            foreach (self::CARGOS as $cargo) {
+                $cargoPorRole[$cargo['role']] = $cargosInseridos[$cargo['name']] ?? null;
+                $totais['cargos']++;
+            }
+        } else {
+            foreach (self::CARGOS as $cargo) {
+                if (isset($cargosExistentes[$cargo['name']])) {
+                    $cargoPorRole[$cargo['role']] = $cargosExistentes[$cargo['name']];
+                    $totais['cargos']++;
+
+                    continue;
+                }
+
+                $registro = Position::query()->create([
+                    'company_id' => $empresa->id,
+                    'department_id' => null,
+                    'name' => $cargo['name'],
+                    'level' => $cargo['level'],
+                    'suggested_role_id' => $papelPorSlug[$cargo['role']] ?? null,
+                    'active' => true,
+                ]);
+
+                $cargoPorRole[$cargo['role']] = $registro->id;
+                $totais['cargos']++;
+            }
         }
 
         foreach (User::query()->where('company_id', $empresa->id)->orderBy('id')->cursor() as $usuario) {

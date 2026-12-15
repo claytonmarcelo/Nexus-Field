@@ -2553,3 +2553,67 @@
     font-size: .82rem;
     color: var(--nf-text-muted);
 }
+
+/* ------------------------------------------------------------------ *
+ * Ações rápidas no painel e área arrasta-e-solta da marca
+ * ------------------------------------------------------------------ */
+.nf-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1.25rem;
+}
+
+.nf-dropzone {
+    padding: .9rem 1rem;
+    border: 1px dashed var(--nf-line-strong);
+    border-radius: var(--bs-border-radius-lg);
+    background: var(--nf-surface);
+    transition: border-color var(--nf-duration) var(--nf-ease),
+        background-color var(--nf-duration) var(--nf-ease);
+}
+
+.nf-dropzone.is-dragging {
+    border-color: var(--nf-primary);
+    background: var(--nf-primary-soft);
+}
+
+.nf-dropzone-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--nf-line);
+}
+
+.nf-dropzone-preview[hidden] {
+    display: none;
+}
+
+.nf-dropzone-preview img {
+    max-width: 7rem;
+    max-height: 4rem;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: var(--bs-border-radius-sm);
+    background: var(--nf-elevated);
+    padding: .25rem;
+    border: 1px solid var(--nf-line);
+}
+
+.nf-dropzone-meta {
+    font-size: .78rem;
+    color: var(--nf-text-muted);
+}
+
+/* Proteção de área segura (safe-area-inset) para celulares com barra inferior */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .app-footer,
+    .nf-public-footer {
+        padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+    }
+}

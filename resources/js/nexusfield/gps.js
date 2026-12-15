@@ -6,6 +6,7 @@
  * O compartilhamento de posição usa a permissão do navegador como consentimento
  * e só escreve na ficha de quem está logado: o endpoint não aceita id alheio.
  */
+import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
 const CORES = ['#2563eb', '#0f9d8a', '#b45309', '#7c3aed', '#be123c', '#0891b2'];

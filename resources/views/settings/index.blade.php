@@ -71,8 +71,14 @@
 
                     @if ($editando)
                         <div class="nf-marca-envio">
-                            <x-ui.input label="Enviar nova marca" name="logo" type="file" accept=".png,.jpg,.jpeg,.webp"
-                                hint="PNG, JPG ou WEBP, até 2 MB, entre 64 e 1200 pixels de cada lado. A marca antiga sai do arquivo junto com a troca." />
+                            <div class="nf-dropzone" data-nf-dropzone>
+                                <x-ui.input label="Enviar nova marca" name="logo" type="file" accept=".png,.jpg,.jpeg,.webp"
+                                    hint="Arraste e solte ou selecione PNG, JPG ou WEBP (até 2 MB, entre 64×64 e 1200×1200 px). A marca antiga sai do arquivo junto com a troca." />
+                                <div class="nf-dropzone-preview" data-nf-dropzone-preview hidden>
+                                    <img alt="Pré-visualização da nova marca" data-nf-dropzone-img />
+                                    <span class="nf-dropzone-meta nf-mono" data-nf-dropzone-meta></span>
+                                </div>
+                            </div>
                         </div>
                     @endif
                 </div>
@@ -203,7 +209,7 @@
             </form>
         @endif
 
-        @forelse ($backups as $copia)
+        @if ($backups->isNotEmpty())
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
                     <thead>
@@ -256,10 +262,10 @@
                     </tbody>
                 </table>
             </div>
-        @empty
+        @else
             <x-ui.state title="Nenhuma cópia ainda"
                 text="A primeira cópia é gravada quando a empresa é aprovada. Você também pode criar uma agora." />
-        @endforelse
+        @endif
     </x-ui.card>
 
     <x-ui.card title="O plano, que não se mexe aqui"

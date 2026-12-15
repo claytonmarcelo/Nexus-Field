@@ -23,7 +23,7 @@ class DashboardController extends Controller
         // de gravar; o memo de produção esconderia essa mudança.
         $painel = app()->runningUnitTests()
             ? (new DashboardMetrics($usuario))->toArray()
-            : Cache::remember($chave, now()->addSeconds(15), fn () => (new DashboardMetrics($usuario))->toArray());
+            : Cache::remember($chave, now()->addSeconds(45), fn () => (new DashboardMetrics($usuario))->toArray());
 
         return view('dashboard', [
             'usuario' => $usuario,

@@ -16,9 +16,7 @@ use App\Models\StockMovement;
 use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Indicadores do painel, todos consultados no MySQL da empresa do contexto.
@@ -97,24 +95,53 @@ class DashboardMetrics
             return [];
         }
 
-        $abertas = $this->ordensDoUsuario()->open()->count();
-        $execucao = $this->ordensDoUsuario()->inProgress()->count();
-        $atrasadas = $this->ordensDoUsuario()->overdue()->count();
+        $agora = now();
+        $inicioSete = $agora->copy()->startOfDay()->subDays(6);
+        $inicioAnteriores = $agora->copy()->startOfDay()->subDays(13);
+        $fimAnteriores = $agora->copy()->startOfDay()->subDays(7)->endOfDay();
+        $inicioTrinta = $agora->copy()->startOfDay()->subDays(29);
+        $fimHoje = $agora->copy()->endOfDay();
 
-        // Janela em dias de calendário, não em voltas de relógio: é o que deixa o
-        // número do cartão igual à soma dos últimos sete pontos do traço. Com [7×24h]
-        // a conta cortaria o dia pela metade e o desenho contaria o dia inteiro.
-        $concluidasSete = $this->ordensDoUsuario()
-            ->completed()
-            ->whereBetween('completed_at', [now()->startOfDay()->subDays(6), now()])
-            ->count();
-        $concluidasAnteriores = $this->ordensDoUsuario()
-            ->completed()
-            ->whereBetween('completed_at', [
-                now()->startOfDay()->subDays(13),
-                now()->startOfDay()->subDays(7)->endOfDay(),
-            ])
-            ->count();
+        // Consolida as sete contagens de ordens em uma única ida ao banco, evitando
+        // múltiplos round-trips em conexões remotas (TiDB Cloud).
+        $resumo = $this->ordensDoUsuario()
+            ->selectRaw(
+                "sum(case when status in ('open', 'in_progress', 'on_hold') then 1 else 0 end) as abertas, "
+                ."sum(case when status = 'in_progress' then 1 else 0 end) as execucao, "
+                ."sum(case when status in ('open', 'in_progress') and scheduled_ends_at is not null and scheduled_ends_at < ? then 1 else 0 end) as atrasadas, "
+                ."sum(case when status = 'completed' and completed_at between ? and ? then 1 else 0 end) as concluidas_sete, "
+                ."sum(case when status = 'completed' and completed_at between ? and ? then 1 else 0 end) as concluidas_anteriores, "
+                ."sum(case when status = 'completed' and completed_at is not null and scheduled_ends_at is not null and completed_at between ? and ? then 1 else 0 end) as pontualidade_total, "
+                ."sum(case when status = 'completed' and completed_at is not null and scheduled_ends_at is not null and completed_at between ? and ? and completed_at <= scheduled_ends_at then 1 else 0 end) as pontualidade_no_prazo",
+                [
+                    $agora,
+                    $inicioSete, $agora,
+                    $inicioAnteriores, $fimAnteriores,
+                    $inicioTrinta, $fimHoje,
+                    $inicioTrinta, $fimHoje,
+                ],
+            )
+            ->first();
+
+        $abertas = (int) ($resumo->abertas ?? 0);
+        $execucao = (int) ($resumo->execucao ?? 0);
+        $atrasadas = (int) ($resumo->atrasadas ?? 0);
+        $concluidasSete = (int) ($resumo->concluidas_sete ?? 0);
+        $concluidasAnteriores = (int) ($resumo->concluidas_anteriores ?? 0);
+
+        $pontualidadeTotal = (int) ($resumo->pontualidade_total ?? 0);
+        $pontualidadeNoPrazo = (int) ($resumo->pontualidade_no_prazo ?? 0);
+        $pontualidade = null;
+
+        if ($pontualidadeTotal > 0) {
+            $percentual = (int) round($pontualidadeNoPrazo / $pontualidadeTotal * 100);
+            $pontualidade = [
+                'percentual' => $percentual,
+                'no_prazo' => $pontualidadeNoPrazo,
+                'total' => $pontualidadeTotal,
+                'tom' => $percentual >= 80 ? 'done' : ($percentual >= 50 ? 'waiting' : 'canceled'),
+            ];
+        }
 
         // O traço embaixo do KPI é a mesma consulta do número, aberta dia a dia:
         // série e indicador têm de bater com o que o banco respondeu, nunca um
@@ -124,7 +151,6 @@ class DashboardMetrics
             'completed_at',
             14,
         );
-        $pontualidade = $this->pontualidade();
 
         $distribuicao = $this->ordensDoUsuario()
             ->selectRaw('status, count(*) total')
@@ -252,19 +278,25 @@ class DashboardMetrics
             return [];
         }
 
-        $abertos = $this->chamadosDoUsuario()->open()->count();
-        $criticos = $this->chamadosDoUsuario()->open()->urgent()->count();
+        $agora = now();
+        $seteDias = $agora->copy()->subDays(7);
+        $trintaDias = $agora->copy()->subDays(30);
+        $diffHoras = SqlCompat::diferencaHoras('opened_at', 'resolved_at');
 
-        $resolvidos = $this->chamadosDoUsuario()
-            ->resolvedBetween(now()->subDays(7), now())
-            ->count();
+        $resumo = $this->chamadosDoUsuario()
+            ->selectRaw(
+                "sum(case when status in ('open', 'in_progress', 'waiting') then 1 else 0 end) as abertos, "
+                ."sum(case when status in ('open', 'in_progress', 'waiting') and priority in ('high', 'urgent') then 1 else 0 end) as criticos, "
+                .'sum(case when resolved_at between ? and ? then 1 else 0 end) as resolvidos, '
+                ."avg(case when resolved_at is not null and resolved_at between ? and ? then {$diffHoras} else null end) as tempo_medio",
+                [$seteDias, $agora, $trintaDias, $agora],
+            )
+            ->first();
 
-        // Média aritmética das resoluções da janela; sem resolução no período o
-        // painel diz "sem resolução registrada" em vez de mostrar zero.
-        $tempoMedio = $this->chamadosDoUsuario()
-            ->whereNotNull('resolved_at')
-            ->whereBetween('resolved_at', [now()->subDays(30), now()])
-            ->avg(DB::raw(SqlCompat::diferencaHoras('opened_at', 'resolved_at')));
+        $abertos = (int) ($resumo->abertos ?? 0);
+        $criticos = (int) ($resumo->criticos ?? 0);
+        $resolvidos = (int) ($resumo->resolvidos ?? 0);
+        $tempoMedio = $resumo->tempo_medio ?? null;
 
         return [
             'kpis' => [
@@ -297,8 +329,14 @@ class DashboardMetrics
             return [];
         }
 
-        $total = Technician::query()->active()->count();
-        $disponiveis = Technician::query()->available()->count();
+        $totaisEquipe = Technician::query()
+            ->selectRaw(
+                "sum(case when status <> 'inactive' then 1 else 0 end) as total, "
+                ."sum(case when status = 'available' then 1 else 0 end) as disponiveis"
+            )
+            ->first();
+        $total = (int) ($totaisEquipe->total ?? 0);
+        $disponiveis = (int) ($totaisEquipe->disponiveis ?? 0);
         // O mesmo alcance da tela de visitas: quem lê a própria escala conta a
         // própria presença em campo, não a empresa inteira num cartão que parece
         // ser dele.
@@ -339,8 +377,15 @@ class DashboardMetrics
             return [];
         }
 
-        $ativos = Client::query()->where('status', 'active')->count();
-        $novos = Client::query()->where('created_at', '>=', now()->subDays(30))->count();
+        $resumoClientes = Client::query()
+            ->selectRaw(
+                "sum(case when status = 'active' then 1 else 0 end) as ativos, "
+                .'sum(case when created_at >= ? then 1 else 0 end) as novos',
+                [now()->subDays(30)],
+            )
+            ->first();
+        $ativos = (int) ($resumoClientes->ativos ?? 0);
+        $novos = (int) ($resumoClientes->novos ?? 0);
 
         return [
             'kpis' => [
@@ -416,31 +461,91 @@ class DashboardMetrics
             return [];
         }
 
-        // "A receber" e "a pagar" são o que falta, não o valor previsto: numa conta
-        // meio paga o dinheiro que já mudou de mão não pode ser contado de novo. A
-        // soma é a mesma expressão SQL da carteira — o painel e a listagem respondem
-        // pelo mesmo número.
-        $receitaEmAberto = FinancialRecord::totais(
-            FinancialRecord::query()->revenue()->emAberto()
-        );
-        $despesaEmAberto = FinancialRecord::totais(
-            FinancialRecord::query()->expense()->emAberto()
-        );
+        // Consolida em aberto e vencidos de receita/despesa em uma única ida ao banco.
+        $pagoSql = FinancialRecord::pagoSql();
+        $hojeData = today()->toDateString();
+
+        $totaisPorTipo = FinancialRecord::query()
+            ->emAberto()
+            ->selectRaw(
+                'type, '
+                .'coalesce(sum(financial_records.amount), 0) as bruto, '
+                ."coalesce(sum({$pagoSql}), 0) as pago, "
+                .'sum(case when date(due_date) < ? then 1 else 0 end) as vencido_qtd, '
+                .'coalesce(sum(case when date(due_date) < ? then financial_records.amount else 0 end), 0) as vencido_bruto, '
+                ."coalesce(sum(case when date(due_date) < ? then {$pagoSql} else 0 end), 0) as vencido_pago",
+                [$hojeData, $hojeData, $hojeData],
+            )
+            ->groupBy('type')
+            ->get()
+            ->keyBy('type');
+
+        $extrairAberto = static function (?object $linha): array {
+            if ($linha === null) {
+                return ['em_aberto' => 0.0, 'vencido' => 0, 'vencido_valor' => 0.0];
+            }
+
+            $emAberto = round(max(0, (float) $linha->bruto - (float) $linha->pago), 2);
+            $vencidoValor = round(max(0, (float) $linha->vencido_bruto - (float) $linha->vencido_pago), 2);
+
+            return [
+                'em_aberto' => $emAberto,
+                'vencido' => (int) $linha->vencido_qtd,
+                'vencido_valor' => $vencidoValor,
+            ];
+        };
+
+        $receitaEmAberto = $extrairAberto($totaisPorTipo->get(FinancialRecord::REVENUE));
+        $despesaEmAberto = $extrairAberto($totaisPorTipo->get(FinancialRecord::EXPENSE));
 
         $aReceber = $receitaEmAberto['em_aberto'];
         $aPagar = $despesaEmAberto['em_aberto'];
         $vencido = $receitaEmAberto['vencido_valor'];
 
-        $receitaMes = $this->dinheiroRealizado(FinancialRecord::REVENUE, now()->startOfMonth(), now()->endOfMonth());
-        $receitaAnterior = $this->dinheiroRealizado(
-            FinancialRecord::REVENUE,
-            now()->subMonthNoOverflow()->startOfMonth(),
-            now()->subMonthNoOverflow()->endOfMonth(),
-        );
-        $despesaMes = $this->dinheiroRealizado(FinancialRecord::EXPENSE, now()->startOfMonth(), now()->endOfMonth());
+        // Uma única agregação mensal dos últimos 6 meses responde receita/despesa
+        // do mês atual, mês anterior e as duas séries do sparkline.
+        $inicioSeisMeses = now()->startOfMonth()->subMonthsNoOverflow(5);
+        $anoMesExpr = SqlCompat::anoMes('payments.paid_at');
 
-        $receitaMensal = $this->serieMensal(FinancialRecord::REVENUE, 6);
-        $despesaMensal = $this->serieMensal(FinancialRecord::EXPENSE, 6);
+        $pagamentosPorMes = Payment::query()
+            ->join('financial_records', 'financial_records.id', '=', 'payments.financial_record_id')
+            ->whereNull('financial_records.deleted_at')
+            ->where('financial_records.company_id', TenantContext::id())
+            ->where('payments.paid_at', '>=', $inicioSeisMeses->copy()->startOfDay())
+            ->selectRaw("financial_records.type as tipo, {$anoMesExpr} as mes, sum(payments.amount) as total")
+            ->groupBy('tipo', 'mes')
+            ->get();
+
+        $mapaMensal = [
+            FinancialRecord::REVENUE => [],
+            FinancialRecord::EXPENSE => [],
+        ];
+
+        foreach ($pagamentosPorMes as $linha) {
+            $mapaMensal[$linha->tipo][$linha->mes] = round((float) $linha->total, 2);
+        }
+
+        $mesAtualKey = now()->format('Y-m');
+        $mesAnteriorKey = now()->subMonthNoOverflow()->format('Y-m');
+
+        $receitaMes = (float) ($mapaMensal[FinancialRecord::REVENUE][$mesAtualKey] ?? 0.0);
+        $receitaAnterior = (float) ($mapaMensal[FinancialRecord::REVENUE][$mesAnteriorKey] ?? 0.0);
+        $despesaMes = (float) ($mapaMensal[FinancialRecord::EXPENSE][$mesAtualKey] ?? 0.0);
+
+        $rotulosMeses = [];
+        $valoresReceita = [];
+        $valoresDespesa = [];
+
+        for ($i = 0; $i < 6; $i++) {
+            $mes = $inicioSeisMeses->copy()->addMonthsNoOverflow($i);
+            $chaveMes = $mes->format('Y-m');
+            $rotulosMeses[] = $mes->format('m/y');
+            $valoresReceita[] = (float) ($mapaMensal[FinancialRecord::REVENUE][$chaveMes] ?? 0.0);
+            $valoresDespesa[] = (float) ($mapaMensal[FinancialRecord::EXPENSE][$chaveMes] ?? 0.0);
+        }
+
+        $receitaMensal = ['valores' => $valoresReceita, 'rotulos' => $rotulosMeses];
+        $despesaMensal = ['valores' => $valoresDespesa, 'rotulos' => $rotulosMeses];
 
         return [
             'kpis' => [
@@ -618,21 +723,6 @@ class DashboardMetrics
     }
 
     /**
-     * Dinheiro que efetivamente mudou de mão no período, do lado que se pergunta.
-     * É o pagamento que responde, nunca a coluna `amount` do lançamento: o valor
-     * previsto entra na carteira no vencimento, e o que aconteceu no caixa é a soma
-     * das linhas de pagamento — receita de despesa não se mistura porque o tipo está
-     * no lançamento.
-     */
-    private function dinheiroRealizado(string $tipo, $inicio, $fim): float
-    {
-        return (float) Payment::query()
-            ->whereHas('financialRecord', fn ($q) => $q->where('type', $tipo))
-            ->whereBetween('paid_at', [$inicio, $fim])
-            ->sum('amount');
-    }
-
-    /**
      * Um ponto por dia, do mais antigo ao mais recente, contado no banco com o
      * alcance de quem olha. Dia sem fato é zero, e zero é o que o traço mostra:
      * buraco no meio da linha seria mentira, assim como linha desenhada quando o
@@ -699,72 +789,6 @@ class DashboardMetrics
         }
 
         return ['valores' => $valores, 'rotulos' => $rotulos];
-    }
-
-    /**
-     * Dinheiro que mudou de mão por mês, do lado que se pergunta. É a mesma fonte
-     * do KPI — `Payment`, nunca a coluna prevista do lançamento — só aberta em
-     * janelas mensais para o traço ter o que contar.
-     *
-     * @return array{valores: array<int, float>, rotulos: array<int, string>}
-     */
-    private function serieMensal(string $tipo, int $meses): array
-    {
-        $inicio = now()->startOfMonth()->subMonthsNoOverflow($meses - 1);
-
-        $contados = Payment::query()
-            ->whereHas('financialRecord', fn (Builder $q) => $q->where('type', $tipo))
-            ->where('paid_at', '>=', (clone $inicio)->startOfDay())
-            ->selectRaw(SqlCompat::anoMes('paid_at').' as mes, sum(amount) as total')
-            ->groupBy('mes')
-            ->pluck('total', 'mes')
-            ->all();
-
-        $valores = [];
-        $rotulos = [];
-
-        for ($i = 0; $i < $meses; $i++) {
-            $mes = (clone $inicio)->addMonthsNoOverflow($i);
-            $valores[] = round((float) ($contados[$mes->format('Y-m')] ?? 0), 2);
-            $rotulos[] = $mes->format('m/y');
-        }
-
-        return ['valores' => $valores, 'rotulos' => $rotulos];
-    }
-
-    /**
-     * Dos serviços que terminaram nos últimos trinta dias de calendário — a mesma
-     * régua dos cartões de cima —, quantos terminaram dentro do fim que a própria
-     * ordem carregou. Ordem sem prazo previsto fica fora da
-     * conta: sem prazo não há atraso a medir, e contá-la como pontual encheria o
-     * anel de proporção emprestada. Sem conclusão na janela não há anel nenhum —
-     * proporção de quê?
-     *
-     * @return array{percentual: int, no_prazo: int, total: int, tom: string}|null
-     */
-    private function pontualidade(): ?array
-    {
-        $base = fn () => $this->ordensDoUsuario()
-            ->completed()
-            ->whereNotNull('completed_at')
-            ->whereNotNull('scheduled_ends_at')
-            ->whereBetween('completed_at', [now()->startOfDay()->subDays(29), now()->endOfDay()]);
-
-        $total = $base()->count();
-
-        if ($total === 0) {
-            return null;
-        }
-
-        $noPrazo = $base()->whereColumn('completed_at', '<=', 'scheduled_ends_at')->count();
-        $percentual = (int) round($noPrazo / $total * 100);
-
-        return [
-            'percentual' => $percentual,
-            'no_prazo' => $noPrazo,
-            'total' => $total,
-            'tom' => $percentual >= 80 ? 'done' : ($percentual >= 50 ? 'waiting' : 'canceled'),
-        ];
     }
 
     private function pode(string $permissao): bool

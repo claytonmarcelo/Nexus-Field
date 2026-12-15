@@ -9,6 +9,7 @@
  * servidor recebe o texto do mesmo jeito.
  */
 import $ from 'jquery';
+import 'summernote/dist/summernote-bs5.min.css';
 import 'summernote/dist/summernote-bs5.min.js';
 
 // Só o que o sanitizador do servidor preserva. Cor, tamanho de letra, imagem e

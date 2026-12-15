@@ -4,6 +4,7 @@
     <x-site-head
         :title="config('app.name', 'NEXUS-FIELD').' — Gestão de operações em campo'"
         description="Gestão de campo em uma única base: ordens, chamados, agenda, check-in, estoque e financeiro, com acesso por papel e auditoria."
+        :leve="true"
     />
 </head>
 <body>

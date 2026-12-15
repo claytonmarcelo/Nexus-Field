@@ -9,6 +9,31 @@
     {{-- A página é lida em seis grupos curtos: número, urgência, caixa, operação,
          contexto e sessão. A ordem é a mesma em que a pessoa decide o que fazer. --}}
 
+    @php
+        $atalhos = array_values(array_filter([
+            $usuario->hasPermission('orders.create') && Route::has('orders.create')
+                ? ['label' => 'Nova ordem', 'href' => route('orders.create'), 'icon' => 'fa-solid fa-plus'] : null,
+            $usuario->hasPermission('tickets.create') && Route::has('tickets.create')
+                ? ['label' => 'Novo chamado', 'href' => route('tickets.create'), 'icon' => 'fa-solid fa-headset'] : null,
+            $usuario->hasPermission('agenda.view') && Route::has('agenda.index')
+                ? ['label' => 'Agenda', 'href' => route('agenda.index'), 'icon' => 'fa-solid fa-calendar-days'] : null,
+            $usuario->hasPermission('clients.create') && Route::has('clients.create')
+                ? ['label' => 'Novo cliente', 'href' => route('clients.create'), 'icon' => 'fa-solid fa-building-user'] : null,
+            $usuario->hasPermission('settings.view') && Route::has('settings.index')
+                ? ['label' => 'Configurações', 'href' => route('settings.index'), 'icon' => 'fa-solid fa-sliders'] : null,
+        ]));
+    @endphp
+
+    @if ($atalhos !== [])
+        <nav class="nf-quick-actions" aria-label="Ações rápidas">
+            @foreach ($atalhos as $atalho)
+                <x-ui.button :href="$atalho['href']" variant="{{ $loop->first ? 'primary' : 'ghost' }}" size="sm" :icon="$atalho['icon']">
+                    {{ $atalho['label'] }}
+                </x-ui.button>
+            @endforeach
+        </nav>
+    @endif
+
     @if ($painel['kpis'] !== [])
         <section class="nf-dashboard-section" aria-labelledby="nf-dashboard-visao">
             <div class="nf-dashboard-section-head">

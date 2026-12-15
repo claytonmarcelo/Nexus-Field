@@ -20,7 +20,6 @@ import * as passwords from './nexusfield/passwords';
 import * as sessao from './nexusfield/session';
 import * as confirmacao from './nexusfield/confirm';
 import * as listas from './nexusfield/listas';
-import * as editor from './nexusfield/editor';
 import * as checkin from './nexusfield/checkin';
 import * as menu from './nexusfield/menu';
 
@@ -39,9 +38,16 @@ passwords.init();
 sessao.init();
 confirmacao.init();
 listas.init();
-editor.init();
 checkin.init();
 menu.init();
+
+/*
+ * O editor rico (Summernote) só entra nas telas que têm campo de texto longo
+ * marcado com `data-nf-editor`: o restante do painel não baixa o pacote.
+ */
+if (document.querySelector('textarea[data-nf-editor]')) {
+    import('./nexusfield/editor').then((modulo) => modulo.init());
+}
 
 /*
  * O calendário é o único peso da tela que nenhuma outra página usa. Ele entra sob
