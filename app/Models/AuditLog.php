@@ -31,6 +31,21 @@ class AuditLog extends Model
     }
 
     /**
+     * Trilha de auditoria é estritamente append-only: nenhum fluxo de aplicação
+     * pode alterar ou apagar registros já gravados.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (): never {
+            throw new \RuntimeException('Registros de auditoria são imutáveis e não podem ser alterados.');
+        });
+
+        static::deleting(function (): never {
+            throw new \RuntimeException('Registros de auditoria são imutáveis e não podem ser excluídos.');
+        });
+    }
+
+    /**
      * Nome de modelo não é palavra da casa. O `class_basename` gravado por
      * `Auditor` vira aqui o substantivo que a gestão reconhece; o que não
      * estiver na lista é devolvido legível pelo `Str::headline`, nunca em

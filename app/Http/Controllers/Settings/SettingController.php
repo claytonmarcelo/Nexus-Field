@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Services\Backup\GerenciadorDeBackups;
 use App\Support\Auditor;
+use App\Support\SafeUrl;
 use App\Support\Settings;
 use App\Support\SettingsCatalog;
 use App\Support\TenantContext;
@@ -101,7 +102,16 @@ class SettingController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email:rfc', 'max:150', Rule::unique('companies', 'email')
                 ->ignore($this->empresa()->id)],
-            'website' => ['nullable', 'url:http,https', 'max:150'],
+            'website' => [
+                'nullable',
+                'url:http,https',
+                'max:150',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && trim($value) !== '' && ! SafeUrl::isSafe($value)) {
+                        $fail('O endereço informado aponta para uma rede privada ou não permitida.');
+                    }
+                },
+            ],
             // SVG fica do lado de fora da casa: é texto, e texto alheio
             // renderizado dentro do layout autenticado é vetor de script. O
             // aceite é bitmap medido — nem retrato de celular nem ícone torto.
@@ -189,17 +199,70 @@ class SettingController extends Controller
     private function guardarLogo(Company $empresa, UploadedFile $arquivo): void
     {
         $antigo = $empresa->logo_path;
+        $realPath = $arquivo->getRealPath();
 
-        $extensao = Str::lower($arquivo->extension() ?: 'png');
+        // Verifica MIME real pelos magic bytes (não confia apenas na extensão enviada).
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo !== false ? (string) finfo_file($finfo, $realPath) : '';
+        if ($finfo !== false) {
+            finfo_close($finfo);
+        }
+
+        $mapaMime = [
+            'image/png' => 'png',
+            'image/jpeg' => 'jpg',
+            'image/webp' => 'webp',
+        ];
+
+        $extensao = $mapaMime[$mime] ?? Str::lower($arquivo->extension() ?: 'png');
+        $bytesLimpos = $this->reencodarImagemLimpa($realPath, $mime) ?? (string) file_get_contents($realPath);
         $caminho = "empresas/{$empresa->id}/logo-".Str::random(20).".{$extensao}";
 
-        Storage::disk('public')->put($caminho, file_get_contents($arquivo->getRealPath()));
+        Storage::disk('public')->put($caminho, $bytesLimpos);
         $empresa->newQuery()->withoutGlobalScopes()->whereKey($empresa->id)
             ->update(['logo_path' => 'storage/'.$caminho]);
 
         if (filled($antigo) && str_starts_with($antigo, 'storage/empresas/')) {
             Storage::disk('public')->delete(mb_substr($antigo, strlen('storage/')));
         }
+    }
+
+    /**
+     * Re-codifica a imagem via GD para remover metadados EXIF e eventuais payloads
+     * anexados (polyglots) antes de gravar no disco público.
+     */
+    private function reencodarImagemLimpa(string $caminho, string $mime): ?string
+    {
+        if (! extension_loaded('gd')) {
+            return null;
+        }
+
+        $imagem = match ($mime) {
+            'image/png' => @imagecreatefrompng($caminho),
+            'image/jpeg' => @imagecreatefromjpeg($caminho),
+            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($caminho) : false,
+            default => false,
+        };
+
+        if ($imagem === false) {
+            return null;
+        }
+
+        ob_start();
+        match ($mime) {
+            'image/png' => (function () use ($imagem): void {
+                imagealphablending($imagem, false);
+                imagesavealpha($imagem, true);
+                imagepng($imagem, null, 6);
+            })(),
+            'image/jpeg' => imagejpeg($imagem, null, 90),
+            'image/webp' => function_exists('imagewebp') ? imagewebp($imagem, null, 90) : imagepng($imagem, null, 6),
+            default => null,
+        };
+        $conteudo = ob_get_clean();
+        imagedestroy($imagem);
+
+        return is_string($conteudo) && $conteudo !== '' ? $conteudo : null;
     }
 
     private function empresa(): Company

@@ -58,6 +58,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            'require_tls' => filter_var(env('DB_REQUIRE_TLS', false), FILTER_VALIDATE_BOOLEAN),
             // O MySQL deste servidor usa MyISAM como engine padrão, o que desativa
             // FK e transações; InnoDB é obrigatório para a integridade referencial.
             'engine' => env('DB_ENGINE', 'InnoDB'),

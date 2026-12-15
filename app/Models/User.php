@@ -17,7 +17,7 @@ class User extends Authenticatable
         'company_id', 'name', 'email', 'password', 'phone', 'status', 'last_login_at', 'client_id',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     protected function casts(): array
     {
@@ -26,6 +26,8 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_root' => 'boolean',
+            'session_version' => 'integer',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -104,6 +106,23 @@ class User extends Authenticatable
     public function isRoot(): bool
     {
         return (bool) $this->is_root;
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return filled($this->two_factor_secret) && $this->two_factor_confirmed_at !== null;
+    }
+
+    /**
+     * Incrementa a versão de sessão da conta, revogando imediatamente cookies e
+     * sessões antigas em outros dispositivos (inclusive com SESSION_DRIVER=cookie).
+     */
+    public function bumpSessionVersion(): int
+    {
+        $novaVersao = max(1, (int) ($this->session_version ?? 1)) + 1;
+        $this->forceFill(['session_version' => $novaVersao])->save();
+
+        return $novaVersao;
     }
 
     /** @throws \RuntimeException sempre: é chamado só quando a conta raiz seria alterada */

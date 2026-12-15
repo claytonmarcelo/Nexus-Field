@@ -25,6 +25,9 @@ export default defineConfig({
             ],
         }),
     ],
+    build: {
+        sourcemap: false,
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

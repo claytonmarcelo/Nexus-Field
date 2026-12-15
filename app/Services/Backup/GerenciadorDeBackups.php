@@ -7,6 +7,7 @@ use App\Models\CompanyBackup;
 use App\Models\User;
 use App\Services\Recusa;
 use App\Support\Auditor;
+use App\Support\CryptoVault;
 use App\Support\Settings;
 use App\Support\SettingsCatalog;
 use Illuminate\Support\Arr;
@@ -47,18 +48,19 @@ final class GerenciadorDeBackups
         $dados = $this->retrato($empresa);
         $json = json_encode($dados, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_THROW_ON_ERROR);
+        $armazenado = CryptoVault::encrypt($json);
 
-        $this->garantirEspaco($empresa, strlen($json));
+        $this->garantirEspaco($empresa, strlen($armazenado));
 
         $disco = (string) config('backup.disk', 'local');
         $diretorio = (string) config('backup.diretorio', 'empresas');
         $caminho = $diretorio.'/'.$empresa->id.'/configuracao-'.now()->format('Ymd-His')
-            .'-'.Str::lower(Str::random(8)).'.json';
+            .'-'.Str::lower(Str::random(8)).'.json.enc';
         $storage = Storage::disk($disco);
         $temporario = $caminho.'.tmp';
 
         try {
-            if (! $storage->put($temporario, $json)) {
+            if (! $storage->put($temporario, $armazenado)) {
                 throw new RuntimeException('O disco de back‑up recusou a gravação da empresa '.$empresa->id.'.');
             }
 
@@ -76,8 +78,8 @@ final class GerenciadorDeBackups
             'disk' => $disco,
             'path' => $caminho,
             'nome_arquivo' => basename($caminho),
-            'checksum' => hash('sha256', $json),
-            'size_bytes' => strlen($json),
+            'checksum' => hash('sha256', $armazenado),
+            'size_bytes' => strlen($armazenado),
             'total_configuracoes' => (int) $dados['resumo']['total'],
             'resumo' => json_encode($dados['resumo'], JSON_THROW_ON_ERROR),
             'created_by' => $ator?->id,
@@ -171,8 +173,11 @@ final class GerenciadorDeBackups
         }
 
         try {
-            $dados = json_decode($conteudo, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
+            $jsonLimpo = CryptoVault::isEncrypted($conteudo)
+                ? CryptoVault::decrypt($conteudo)
+                : $conteudo;
+            $dados = json_decode($jsonLimpo, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException|RuntimeException) {
             throw new Recusa('O arquivo deste back‑up não pôde ser lido.');
         }
 

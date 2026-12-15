@@ -21,6 +21,12 @@ class Auditor
     /** @var array<int, string> Colunas que jamais entram no diff de mudanças. */
     private const NUNCA_AUDITADO = [
         'password', 'remember_token', 'created_at', 'updated_at', 'deleted_at', 'last_login_at',
+        'two_factor_secret', 'two_factor_recovery_codes', 'session_version',
+    ];
+
+    /** @var array<int, string> Colunas sensíveis mascaradas antes de gravar o diff (LGPD). */
+    private const CAMPOS_MASCARADOS = [
+        'document', 'cpf', 'cnpj', 'phone', 'gateway_payment_id', 'webhook_secret',
     ];
 
     private static bool $silenciado = false;
@@ -107,10 +113,15 @@ class Auditor
                 continue;
             }
 
-            $saida[$campo] = [
-                static::escalar($par[0] ?? null),
-                static::escalar($par[1] ?? null),
-            ];
+            $antes = static::escalar($par[0] ?? null);
+            $depois = static::escalar($par[1] ?? null);
+
+            if (in_array(strtolower((string) $campo), self::CAMPOS_MASCARADOS, true)) {
+                $antes = CryptoVault::maskField((string) $campo, $antes);
+                $depois = CryptoVault::maskField((string) $campo, $depois);
+            }
+
+            $saida[$campo] = [$antes, $depois];
         }
 
         return $saida;

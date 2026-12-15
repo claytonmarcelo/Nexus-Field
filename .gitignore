@@ -27,3 +27,12 @@ Homestead.yaml
 Thumbs.db
 
 .vercel
+*.sql
+*.dump
+*.gpg
+*.age
+*.pem
+*.key
+/backups/
+.vercel
+.env*

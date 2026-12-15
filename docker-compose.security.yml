@@ -1,0 +1,70 @@
+# =============================================================================
+# NEXUS-FIELD — Docker Compose Endurecido (Rede Interna Isolada para o Banco)
+# =============================================================================
+# O banco MySQL NÃO publica a porta 3306 para o host/internet.
+# Apenas o container da aplicação alcança o banco pela rede interna `nexus_internal`.
+# =============================================================================
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+      - /run/nginx:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-nexusfield}
+      DB_USERNAME: ${DB_APP_USER:-nexus_app}
+      DB_PASSWORD: ${DB_APP_PASSWORD}
+      DB_REQUIRE_TLS: ${DB_REQUIRE_TLS:-true}
+      MYSQL_ATTR_SSL_CA: ${MYSQL_ATTR_SSL_CA:-/etc/ssl/certs/ca-certificates.crt}
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - nexus_edge
+      - nexus_internal
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-nexusfield}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_USER: ${DB_APP_USER:-nexus_app}
+      MYSQL_PASSWORD: ${DB_APP_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/security/my.cnf.example:/etc/mysql/conf.d/99-hardening.cnf:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    # NENHUMA porta exposta externamente
+    networks:
+      - nexus_internal
+
+networks:
+  nexus_edge:
+    driver: bridge
+  nexus_internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  mysql_data:

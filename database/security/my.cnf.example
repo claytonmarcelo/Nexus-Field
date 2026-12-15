@@ -1,0 +1,41 @@
+# =============================================================================
+# NEXUS-FIELD — Exemplo de Hardening para Servidor MySQL 8 (my.cnf)
+# =============================================================================
+# Aplique em servidores MySQL gerenciados próprios (VPS/Docker).
+# Em TiDB Cloud Serverless, TLS e isolamento de rede são configurados no console.
+# =============================================================================
+
+[mysqld]
+# Isolamento de rede: escute apenas na interface privada ou loopback (nunca 0.0.0.0 público)
+bind-address = 127.0.0.1
+
+# Exige transporte criptografado (TLS) em todas as conexões
+require_secure_transport = ON
+tls_version = TLSv1.2,TLSv1.3
+
+# Desabilita vetores clássicos de leitura/escrita de arquivos no host
+local_infile = 0
+symbolic-links = 0
+secure_file_priv = NULL
+
+# Integridade referencial e modo estrito
+default_storage_engine = InnoDB
+sql_mode = STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+
+# Proteção contra exaustão de conexões e consultas abusivas (anti-DoS)
+max_connections = 150
+max_user_connections = 40
+wait_timeout = 60
+interactive_timeout = 120
+connect_timeout = 10
+max_execution_time = 15000
+
+# Logs de auditoria operacional e consultas lentas
+log_error_verbosity = 3
+slow_query_log = 1
+long_query_time = 1.0
+log_queries_not_using_indexes = 0
+
+# Política de senha forte (quando o componente validate_password estiver ativo)
+# validate_password.policy = STRONG
+# validate_password.length = 16

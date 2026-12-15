@@ -1,0 +1,319 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\ValidateSessionVersion;
+use App\Models\AuditLog;
+use App\Models\Company;
+use App\Models\Plan;
+use App\Models\Role;
+use App\Models\User;
+use App\Support\Auditor;
+use App\Support\CryptoVault;
+use App\Support\Export;
+use App\Support\SafeUrl;
+use App\Support\Totp;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use Tests\TestCase;
+
+class SecurityHardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_nenhuma_consulta_sql_bruta_em_app_interpola_entrada_de_request(): void
+    {
+        $diretorio = app_path();
+        $iterador = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($diretorio));
+        $violacoes = [];
+
+        foreach ($iterador as $arquivo) {
+            if (! $arquivo->isFile() || $arquivo->getExtension() !== 'php') {
+                continue;
+            }
+
+            $conteudo = (string) file_get_contents($arquivo->getPathname());
+
+            // Proíbe passar $request->... ou $_GET/$_POST diretamente em métodos raw SQL.
+            if (preg_match('/(selectRaw|whereRaw|orderByRaw|havingRaw|DB::raw|DB::statement|DB::select)\s*\([^;]*(\$request|\$_GET|\$_POST|\$_REQUEST)/i', $conteudo)) {
+                $violacoes[] = $arquivo->getPathname();
+            }
+        }
+
+        $this->assertSame([], $violacoes, 'Encontrada interpolação insegura de entrada de usuário em SQL bruto.');
+    }
+
+    public function test_audit_log_e_estritamente_append_only(): void
+    {
+        $empresa = $this->criarEmpresaComUsuario();
+        $this->actingAs($empresa['user']);
+
+        Auditor::gravar('teste.imutavel', $empresa['company'], ['document' => ['12345678901', '98765432100']]);
+        $log = AuditLog::query()->withoutGlobalScopes()->latest('id')->firstOrFail();
+
+        // PII deve ter sido mascarada no diff da auditoria.
+        $changes = AuditLog::mudancas($log);
+        $this->assertSame('*******8901', $changes['document'][0]);
+        $this->assertSame('*******2100', $changes['document'][1]);
+
+        // Tentativa de update deve lançar exceção.
+        $this->expectException(RuntimeException::class);
+        $log->forceFill(['description' => 'adulterado'])->save();
+    }
+
+    public function test_audit_log_recusa_exclusao(): void
+    {
+        $empresa = $this->criarEmpresaComUsuario();
+        $this->actingAs($empresa['user']);
+
+        Auditor::gravar('teste.sem_delete', $empresa['company']);
+        $log = AuditLog::query()->withoutGlobalScopes()->latest('id')->firstOrFail();
+
+        $this->expectException(RuntimeException::class);
+        $log->delete();
+    }
+
+    public function test_crypto_vault_criptografa_descriptografa_e_suporta_rotacao_de_chaves(): void
+    {
+        $chaveV1 = 'base64:'.base64_encode(random_bytes(32));
+        $chaveV2 = 'base64:'.base64_encode(random_bytes(32));
+
+        config()->set('security.crypto.key_version', 'v1');
+        config()->set('security.crypto.key', $chaveV1);
+        config()->set('security.crypto.previous_keys', []);
+
+        $cifradoV1 = CryptoVault::encrypt('CPF-123.456.789-00');
+        $this->assertTrue(CryptoVault::isEncrypted($cifradoV1));
+        $this->assertStringStartsWith('NFENC:v1:', $cifradoV1);
+        $this->assertSame('CPF-123.456.789-00', CryptoVault::decrypt($cifradoV1));
+
+        // Rotaciona para v2 mantendo v1 em previous_keys: registro antigo continua legível.
+        config()->set('security.crypto.key_version', 'v2');
+        config()->set('security.crypto.key', $chaveV2);
+        config()->set('security.crypto.previous_keys', ['v1:'.$chaveV1]);
+
+        $this->assertSame('CPF-123.456.789-00', CryptoVault::decrypt($cifradoV1));
+
+        $cifradoV2 = CryptoVault::encrypt('novo-segredo');
+        $this->assertStringStartsWith('NFENC:v2:', $cifradoV2);
+        $this->assertSame('novo-segredo', CryptoVault::decrypt($cifradoV2));
+    }
+
+    public function test_session_version_revoga_sessao_antiga_mesmo_com_cookie_driver(): void
+    {
+        $dados = $this->criarEmpresaComUsuario();
+        $user = $dados['user'];
+
+        // Simula sessão aberta com versão 1 enquanto o banco já avançou para versão 2.
+        $user->bumpSessionVersion();
+
+        $resposta = $this->actingAs($user)
+            ->withSession([ValidateSessionVersion::SESSION_KEY => 1])
+            ->get(route('profile.show'));
+
+        $resposta->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_fluxo_2fa_totp_bloqueia_acesso_sem_codigo_e_libera_com_codigo_valido(): void
+    {
+        $dados = $this->criarEmpresaComUsuario();
+        $user = $dados['user'];
+        $secret = Totp::generateSecret();
+        $recovery = Totp::generateRecoveryCodes(2);
+
+        $user->forceFill([
+            'password' => bcrypt('SenhaForte123'),
+            'two_factor_secret' => CryptoVault::encrypt($secret),
+            'two_factor_recovery_codes' => CryptoVault::encrypt(json_encode($recovery, JSON_THROW_ON_ERROR)),
+            'two_factor_confirmed_at' => now(),
+        ])->save();
+
+        // Login com senha correta redireciona para o desafio 2FA (não autentica ainda).
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'SenhaForte123',
+        ])->assertRedirect(route('two-factor.challenge'));
+
+        $this->assertGuest();
+
+        // Código inválido é recusado.
+        $this->post(route('two-factor.verify'), ['code' => '000000'])
+            ->assertSessionHasErrors('code');
+
+        // Código TOTP válido conclui a autenticação.
+        $codigoValido = Totp::codeAt($secret);
+        $this->post(route('two-factor.verify'), ['code' => $codigoValido])
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_webhook_rejeita_assinatura_invalida_replay_payload_gigante_e_ip_bloqueado(): void
+    {
+        config()->set('services.payments.webhook_secret', 'segredo-super-forte-teste');
+
+        $payload = json_encode(['event_id' => 'evt_1', 'external_reference' => 'ref_1', 'status' => 'approved'], JSON_THROW_ON_ERROR);
+        $assinatura = hash_hmac('sha256', $payload, 'segredo-super-forte-teste');
+
+        // 1. Assinatura inválida -> 401
+        $this->call('POST', '/webhooks/payments/sandbox', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => 'assinatura-falsa',
+        ], $payload)->assertStatus(401);
+
+        // 2. Timestamp antigo (replay > 5 min) -> 401
+        $this->call('POST', '/webhooks/payments/sandbox', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => $assinatura,
+            'HTTP_X_WEBHOOK_TIMESTAMP' => (string) (time() - 600),
+        ], $payload)->assertStatus(401);
+
+        // 3. Payload acima do limite -> 413
+        config()->set('security.webhook.max_payload_bytes', 32);
+        $this->call('POST', '/webhooks/payments/sandbox', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => $assinatura,
+        ], $payload)->assertStatus(413);
+        config()->set('security.webhook.max_payload_bytes', 262144);
+
+        // 4. IP fora da allowlist -> 403
+        config()->set('security.webhook.allowed_ips', ['203.0.113.10']);
+        $this->call('POST', '/webhooks/payments/sandbox', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => $assinatura,
+        ], $payload)->assertStatus(403);
+    }
+
+    public function test_safe_url_bloqueia_ssrf_em_redes_privadas_e_esquemas_perigosos(): void
+    {
+        $this->assertFalse(SafeUrl::isSafe('http://127.0.0.1/admin'));
+        $this->assertFalse(SafeUrl::isSafe('http://localhost:3306'));
+        $this->assertFalse(SafeUrl::isSafe('http://169.254.169.254/latest/meta-data/'));
+        $this->assertFalse(SafeUrl::isSafe('http://10.0.0.5/interno'));
+        $this->assertFalse(SafeUrl::isSafe('http://192.168.1.1/'));
+        $this->assertFalse(SafeUrl::isSafe('file:///etc/passwd'));
+        $this->assertFalse(SafeUrl::isSafe('javascript:alert(1)'));
+
+        $this->assertTrue(SafeUrl::isSafe('https://nexusfield.com.br'));
+        $this->assertTrue(SafeUrl::isSafe('http://8.8.8.8'));
+    }
+
+    public function test_exportacao_csv_neutraliza_formulas_e_bordas_de_injecao(): void
+    {
+        $resposta = Export::csv('teste', ['Coluna'], [
+            ['=CMD|\' /C calc\'!A0'],
+            ['+1+1'],
+            ['-2+3'],
+            ['@SUM(1+1)'],
+            ["\t=1+1"],
+        ]);
+
+        ob_start();
+        $resposta->sendContent();
+        $saida = (string) ob_get_clean();
+
+        $this->assertStringContainsString("'=CMD", $saida);
+        $this->assertStringContainsString("'+1+1", $saida);
+        $this->assertStringContainsString("'-2+3", $saida);
+        $this->assertStringContainsString("'@SUM(1+1)", $saida);
+        $this->assertStringContainsString("'=1+1", $saida);
+    }
+
+    public function test_endpoint_readiness_responde_200_sem_vazar_credenciais(): void
+    {
+        $this->getJson('/health/readiness')
+            ->assertOk()
+            ->assertJson(['status' => 'ready'])
+            ->assertJsonMissing(['password', 'username', 'host']);
+    }
+
+    public function test_rbac_negar_por_padrao_toda_rota_autenticada_tem_guarda_explicita(): void
+    {
+        $rotasAutoatendimento = [
+            'logout',
+            'profile.show',
+            'profile.update',
+            'profile.email',
+            'profile.password',
+            'profile.two-factor.enable',
+            'profile.two-factor.confirm',
+            'profile.two-factor.disable',
+            'billing.index',
+            'billing.checkout',
+            'billing.payment',
+            'billing.sandbox.confirm',
+            'billing.cancel',
+        ];
+
+        $semGuarda = [];
+
+        foreach (Route::getRoutes() as $rota) {
+            $middlewares = $rota->gatherMiddleware();
+
+            if (! in_array('auth', $middlewares, true)) {
+                continue;
+            }
+
+            $nome = (string) $rota->getName();
+            if (in_array($nome, $rotasAutoatendimento, true)) {
+                continue;
+            }
+
+            $temGuarda = collect($middlewares)->contains(static fn (string $mw): bool => str_starts_with($mw, 'permission:')
+                || $mw === 'root'
+                || $mw === 'subscribed');
+
+            if (! $temGuarda) {
+                $semGuarda[] = $rota->uri().' ('.$nome.')';
+            }
+        }
+
+        $this->assertSame([], $semGuarda, 'Rotas autenticadas sem guarda explícita de permissão/root/assinatura.');
+    }
+
+    /** @return array{company: Company, user: User} */
+    private function criarEmpresaComUsuario(): array
+    {
+        $plano = Plan::query()->create([
+            'name' => 'Enterprise',
+            'slug' => 'enterprise-sec',
+            'price' => 399,
+            'max_users' => 50,
+            'max_technicians' => 50,
+            'max_orders_month' => 5000,
+            'features' => ['orders' => true, 'audit' => true],
+            'active' => true,
+        ]);
+
+        $empresa = Company::query()->create([
+            'name' => 'Empresa Blindada LTDA',
+            'slug' => 'empresa-blindada-'.uniqid(),
+            'plan_id' => $plano->id,
+            'status' => 'active',
+        ]);
+
+        $user = User::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Admin Seguro',
+            'email' => 'admin-'.uniqid().'@empresa.test',
+            'password' => 'SenhaForte123',
+            'status' => 'active',
+            'session_version' => 1,
+        ]);
+
+        $role = Role::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Administrador',
+            'slug' => 'administrator',
+            'is_system' => true,
+        ]);
+
+        $user->roles()->attach($role->id);
+
+        return ['company' => $empresa, 'user' => $user];
+    }
+}

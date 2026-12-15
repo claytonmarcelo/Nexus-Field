@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\Billing\PaymentWebhookController;
 use App\Http\Controllers\Billing\SubscriptionController;
 use App\Http\Controllers\Catalog\ProductController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Clients\ClientContactController;
 use App\Http\Controllers\Clients\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Deploy\CronController;
+use App\Http\Controllers\Deploy\ReadinessController;
 use App\Http\Controllers\Field\GpsController;
 use App\Http\Controllers\Finance\FinancialRecordController;
 use App\Http\Controllers\Finance\PaymentController;
@@ -50,10 +52,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
 Route::get('planos', [PlanController::class, 'index'])->name('plans.index');
+Route::get('health/readiness', ReadinessController::class)->middleware('throttle:30,1')->name('health.readiness');
 
 // Webhook público de confirmação de pagamento (autenticado por HMAC, sem CSRF/JWT).
 Route::post('webhooks/payments/{gateway}', PaymentWebhookController::class)
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:webhooks')
     ->name('webhooks.payments');
 
 // Vercel Cron -> GET /cron/schedule com Authorization: Bearer $CRON_SECRET.
@@ -73,6 +76,8 @@ Route::middleware('guest')->group(function () {
     // não volta do bfcache com o que a sessão anterior tinha digitado.
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store'])->middleware('throttle:10,1');
+    Route::get('login/2fa', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
+    Route::post('login/2fa', [TwoFactorController::class, 'verify'])->middleware('throttle:10,1')->name('two-factor.verify');
 
     // Cadastro de acesso de site comum: separado do cadastro de empresas, que
     // só existe dentro do painel em Cadastros › Empresas.
@@ -140,6 +145,9 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::put('/', [ProfileController::class, 'update'])->name('update');
         Route::put('chave', [ProfileController::class, 'email'])->name('email');
         Route::put('senha', [ProfileController::class, 'password'])->name('password');
+        Route::post('2fa/ativar', [TwoFactorController::class, 'enable'])->middleware('throttle:5,1')->name('two-factor.enable');
+        Route::post('2fa/confirmar', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
+        Route::delete('2fa', [TwoFactorController::class, 'disable'])->middleware('throttle:5,1')->name('two-factor.disable');
     });
 
     // Tudo abaixo exige assinatura ativa (contas novas sem pagamento são redirecionadas para /assinatura).
@@ -411,7 +419,7 @@ Route::middleware(['auth', 'company'])->group(function () {
          * catálogo: `relatorios/{qualquer-coisa}/exportar` responde 404 em vez de
          * montar uma agregação que não existe.
          */
-        Route::prefix('relatorios')->name('reports.')->middleware(['plan.feature:reports', 'permission:reports.view'])->group(function () {
+        Route::prefix('relatorios')->name('reports.')->middleware(['plan.feature:reports', 'permission:reports.view', 'throttle:reports'])->group(function () {
             Route::get('/', [ReportController::class, 'index'])->name('index');
 
             Route::get('financeiro', [ReportController::class, 'financeiro'])->name('financeiro');
@@ -421,7 +429,7 @@ Route::middleware(['auth', 'company'])->group(function () {
 
             Route::get('{relatorio}/exportar', [ReportController::class, 'export'])
                 ->where('relatorio', 'financeiro|operacao|chamados|estoque')
-                ->middleware('permission:reports.export')
+                ->middleware(['permission:reports.export', 'throttle:exports'])
                 ->name('export');
         });
 
@@ -695,7 +703,7 @@ Route::middleware(['auth', 'company'])->group(function () {
                 ->name('index');
 
             Route::put('/', [SettingController::class, 'update'])
-                ->middleware('permission:settings.manage')
+                ->middleware(['permission:settings.manage', 'throttle:uploads'])
                 ->name('update');
 
             /*
@@ -704,15 +712,15 @@ Route::middleware(['auth', 'company'])->group(function () {
              * degrau que altera a configuração que está sendo protegida.
              */
             Route::post('backups', [BackupController::class, 'store'])
-                ->middleware('permission:settings.manage')
+                ->middleware(['permission:settings.manage', 'throttle:backups'])
                 ->name('backups.store');
 
             Route::get('backups/{backup}/download', [BackupController::class, 'download'])
-                ->middleware('permission:settings.view')
+                ->middleware(['permission:settings.view', 'throttle:exports'])
                 ->name('backups.download');
 
             Route::post('backups/{backup}/restore', [BackupController::class, 'restore'])
-                ->middleware('permission:settings.manage')
+                ->middleware(['permission:settings.manage', 'throttle:backups'])
                 ->name('backups.restore');
         });
 

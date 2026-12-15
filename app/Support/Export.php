@@ -52,13 +52,12 @@ class Export
             return Formatters::dateTime($valor);
         }
 
-        $texto = str_replace(["\r\n", "\r"], "\n", trim((string) $valor));
+        $bruto = (string) $valor;
+        $texto = str_replace(["\r\n", "\r"], "\n", trim($bruto));
 
-        // Injeção de CSV: uma célula de texto que começa com =, +, - ou @ é lida
-        // como fórmula pelo Excel. O apóstrofo devolve o conteúdo como texto, que
-        // é o que um relatório sempre quis ser. Só o texto entra na conta: um
-        // número negativo é saldo, não fórmula, e perderia a aritmética da coluna.
-        if (is_string($valor) && $texto !== '' && preg_match('/^[=+\-@]/', $texto)) {
+        // Injeção de CSV/Excel: células que começam com =, +, -, @, tabulação ou
+        // quebra de linha podem ser interpretadas como fórmula em planilhas.
+        if (is_string($valor) && $bruto !== '' && (preg_match('/^[\t\r\n=+\-@]/', $bruto) || preg_match('/^[=+\-@]/', $texto))) {
             return "'".$texto;
         }
 

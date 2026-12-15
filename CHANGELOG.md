@@ -8,6 +8,34 @@ Padrão de versões: esta reconstrução parte do zero, então o baseline é `0.
 
 ## [Unreleased]
 
+### Segurança e Blindagem (Fases 0 a 9)
+
+- **Banco e Menor Privilégio:** scripts SQL para usuários `nexus_app`, `nexus_migrator` e `nexus_backup`
+  (`database/security/01-usuarios-menor-privilegio.sql`), exemplo de hardening `my.cnf`,
+  `docker-compose.security.yml` com rede interna isolada e enforcement opcional de TLS no boot (`DB_REQUIRE_TLS=true`).
+- **Auditoria Imutável e Anti-SQLi:** `AuditLog` travado como `append-only` (bloqueia `updating` e `deleting`),
+  mascaramento automático de PII (CPF/CNPJ, telefone, segredos) no diff da auditoria e teste automatizado
+  contra interpolação insegura em SQL bruto.
+- **Criptografia Versionada (AES-256-GCM):** novo `CryptoVault` com suporte a rotação de chaves
+  (`NEXUS_CRYPTO_KEY_VERSION` + `NEXUS_CRYPTO_PREVIOUS_KEYS`) e criptografia dos backups lógicos em disco
+  no `GerenciadorDeBackups` (com compatibilidade retroativa na restauração).
+- **Sessões, 2FA e Força Bruta:** revogação global de sessões via `users.session_version` e middleware
+  `ValidateSessionVersion` (funciona inclusive com `SESSION_DRIVER=cookie` na Vercel), backoff exponencial
+  em falhas de login e autenticação em dois fatores (2FA TOTP RFC 6238 com códigos de recuperação) em
+  `/login/2fa` e `/perfil/2fa/*`.
+- **Anti-DoS, Webhooks e Readiness:** rate limiters nomeados em camadas (`exports`, `reports`, `backups`,
+  `uploads`, `webhooks`), hardening de `PaymentWebhookController` (limite de payload 256 KB, janela
+  anti-replay por `X-Webhook-Timestamp` e allowlist opcional de IPs) e endpoint `/health/readiness`.
+- **Hardening HTTP, Uploads, SSRF, CSV e Frontend:** alinhamento de `X-Frame-Options: DENY` e
+  `Permissions-Policy` no Laravel e Nginx, `server_tokens off` e timeouts anti-slowloris no Nginx,
+  re-encode via GD (remoção de EXIF) + verificação `finfo` no upload de logo, `SafeUrl` anti-SSRF,
+  endurecimento de `Export::celula()` contra CSV injection, `npm audit fix` (0 vulnerabilidades) e
+  `build.sourcemap = false` no Vite.
+- **Backups, DevSecOps e Runbook:** scripts `scripts/security/backup-db.sh` e `restore-db.sh`, `HEALTHCHECK`
+  no `Dockerfile`, pipeline `.github/workflows/security.yml` + `.github/dependabot.yml`,
+  `scripts/security/k6-load-test.js`, `docs/seguranca-modelo-de-ameacas.md`,
+  `docs/seguranca-infra-checklist.md`, `docs/runbook-incidentes.md` e suíte `SecurityHardeningTest`.
+
 ### Adicionado
 
 - Regra de pré-pagamento e isolamento estrito por plano no backend: contas recém-cadastradas nascem

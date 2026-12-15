@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ValidateSessionVersion;
 use App\Models\Appointment;
 use App\Models\User;
 use App\Support\Auditor;
+use App\Support\SecurityLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -147,6 +149,8 @@ class ProfileController extends Controller
         ]);
 
         $conta->update(['password' => $validado['password']]);
+        $novaVersao = $conta->bumpSessionVersion();
+        $request->session()->put(ValidateSessionVersion::SESSION_KEY, $novaVersao);
 
         if (config('session.driver') === 'database') {
             DB::table('sessions')
@@ -154,6 +158,8 @@ class ProfileController extends Controller
                 ->where('id', '!=', $request->session()->getId())
                 ->delete();
         }
+
+        SecurityLogger::event('auth.password.changed', ['session_version' => $novaVersao], 'info', $request);
 
         Auditor::gravar(
             'senha alterada',

@@ -8,6 +8,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\ResolveCompany;
 use App\Http\Middleware\SanitizeReferer;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ValidateSessionVersion;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -46,6 +47,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
 
         $middleware->web(append: [
+            ValidateSessionVersion::class,
             ResolveCompany::class,
             // Toda resposta da web carrega os cabeçalhos de não guardar: o
             // formulário de entrada e as telas autenticadas não podem voltar do
