@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'payments' => [
+        'gateway' => env('PAYMENT_GATEWAY', 'sandbox'),
+        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET', env('MP_WEBHOOK_SECRET')),
+        'mp_access_token' => env('MP_ACCESS_TOKEN'),
+        'stripe_secret_key' => env('STRIPE_SECRET_KEY'),
+    ],
+
 ];

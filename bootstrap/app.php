@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsurePlanFeature;
 use App\Http\Middleware\EnsureRoot;
+use App\Http\Middleware\EnsureSubscriptionAccess;
 use App\Http\Middleware\NoStore;
 use App\Http\Middleware\ResolveCompany;
 use App\Http\Middleware\SanitizeReferer;
@@ -40,6 +42,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // O cron da Vercel precisa funcionar mesmo durante manutenção.
         $middleware->preventRequestsDuringMaintenance(except: ['cron/schedule']);
 
+        // Webhooks de pagamento são autenticados por assinatura HMAC, nunca por cookie CSRF.
+        $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
+
         $middleware->web(append: [
             ResolveCompany::class,
             // Toda resposta da web carrega os cabeçalhos de não guardar: o
@@ -66,7 +71,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'permission' => EnsurePermission::class,
+            'plan.feature' => EnsurePlanFeature::class,
             'root' => EnsureRoot::class,
+            'subscribed' => EnsureSubscriptionAccess::class,
             'company' => ResolveCompany::class,
         ]);
 

@@ -58,6 +58,10 @@ class LoginController extends Controller
 
         TenantContext::resolveFromUser($user);
 
+        if (! $user->isRoot() && $user->company?->isPendingPayment()) {
+            return redirect()->route('billing.index');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 

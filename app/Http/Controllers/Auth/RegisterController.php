@@ -39,9 +39,9 @@ class RegisterController extends Controller
         $request->session()->regenerate();
         TenantContext::resolveFromUser($usuario);
 
-        Auditor::gravar('conta criada', $usuario, [], 'Cadastro público de acesso.');
+        Auditor::gravar('conta criada', $usuario, [], 'Cadastro público de acesso (aguardando escolha e pagamento de plano).');
 
-        return redirect()->route('dashboard')
-            ->with('status', 'Conta criada. Agora você pode cadastrar sua empresa em Cadastros › Empresas.');
+        return redirect()->route('billing.index')
+            ->with('status', 'Conta criada! Escolha e pague um plano abaixo para liberar o acesso completo à plataforma.');
     }
 }

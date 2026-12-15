@@ -10,7 +10,8 @@ class Plan extends Model
 {
     protected $fillable = [
         'name', 'slug', 'description', 'max_users', 'max_technicians', 'max_clients',
-        'max_service_orders_per_month', 'price_monthly', 'features', 'is_active',
+        'max_service_orders_per_month', 'price_monthly', 'stars', 'icon', 'accent_tone',
+        'sort_order', 'features', 'is_active',
     ];
 
     protected static function booted(): void
@@ -25,7 +26,30 @@ class Plan extends Model
             'features' => 'array',
             'is_active' => 'boolean',
             'price_monthly' => 'decimal:2',
+            'stars' => 'integer',
+            'sort_order' => 'integer',
         ];
+    }
+
+    public function hasFeature(string $feature): bool
+    {
+        $features = $this->features;
+
+        if (is_string($features)) {
+            $decoded = json_decode($features, true);
+            $features = is_array($decoded) ? $decoded : null;
+        }
+
+        // Plano legado da instalação raiz ou plano de fixture sem lista explícita.
+        if ($this->slug === 'operacao' || ! is_array($features)) {
+            return true;
+        }
+
+        if (in_array('*', $features, true)) {
+            return true;
+        }
+
+        return in_array($feature, $features, true);
     }
 
     public function companies(): HasMany

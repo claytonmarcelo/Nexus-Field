@@ -3,7 +3,7 @@
 <head>
     <x-site-head
         :title="config('app.name', 'NEXUS-FIELD').' — Gestão de operações em campo'"
-        description="Gestão de campo em uma única base: ordens, chamados, agenda, check-in, estoque e financeiro, com acesso por papel e auditoria."
+        description="Gestão de campo em uma única base: ordens, chamados, agenda, check‑in, estoque e financeiro, com controle por plano e auditoria."
         :leve="true"
     />
 </head>
@@ -16,30 +16,23 @@
         <main id="conteudo">
             <section class="nf-hero">
                 <div class="container">
-                    {{-- `gx-4` e não `g-5`: a margem negativa de um row g-5 (-24px)
-                         é maior que o respiro do container (12px) e abre barra de
-                         rolagem horizontal no celular. --}}
+                    {{-- `gx-4` e não `g-5`: evita rolagem horizontal no celular. --}}
                     <div class="row align-items-center gx-4 gy-5">
                         <div class="col-12 col-lg-7">
-                            <p class="nf-label">Gestão de operações em campo</p>
+                            <p class="nf-label">Plataforma operacional de campo</p>
                             <h1 class="nf-display nf-hero-title">
                                 Gestão de campo sem planilhas paralelas
                             </h1>
                             <p class="nf-hero-text">
-                                Ordens, chamados, agenda, check‑in, estoque e financeiro em uma
-                                única fonte de verdade.
+                                Centralize ordens de serviço, chamados, agenda técnica, check‑in com GPS,
+                                movimentação de estoque e carteira financeira em uma única fonte de verdade.
                             </p>
                             <p class="nf-hero-text">
-                                Quem está na rua registra uma vez; quem acompanha de dentro vê o
-                                mesmo dado na hora, com acesso por papel e histórico de cada ação.
+                                A equipe externa registra cada atendimento em tempo real e a gestão acompanha
+                                indicadores, prazos e histórico auditável sem retrabalho.
                             </p>
-                            {{-- Nenhuma porta de entrada no meio da página. Ela já está
-                                 no cabeçalho e no fecho final: repetir aqui só dividiria
-                                 a atenção de quem decidiu entrar. --}}
                         </div>
                         <div class="col-12 col-lg-5">
-                            {{-- O medalhão assenta nivelado no próprio eixo, como a
-                                 operação que a plataforma ajuda a manter em ordem. --}}
                             <div class="nf-brand-stage">
                                 <img
                                     class="nf-brand-stage-logo"
@@ -53,26 +46,23 @@
                         </div>
                     </div>
 
-                    {{-- A esteira fecha a abertura em faixa larga e mostra o caminho
-                         do dado, do chamado à cobrança. --}}
                     <div class="nf-flow-panel nf-hero-ciclo">
-                        <p class="nf-label">Ciclo do serviço</p>
+                        <p class="nf-label">Fluxo ponta a ponta</p>
                         <ol class="nf-flow">
                             @foreach ([
-                                'Chamado registrado com prazo',
-                                'Ordem emitida e sequenciada',
-                                'Técnico designado na agenda',
-                                'Check‑in no local',
-                                'Peça baixada do estoque',
-                                'Assinatura e cobrança fechadas',
+                                'Chamado aberto com prioridade e SLA',
+                                'Ordem emitida e priorizada na fila',
+                                'Técnico escalado na janela certa',
+                                'Check‑in validado no endereço',
+                                'Peças baixadas do estoque',
+                                'Fechamento e lançamento financeiro',
                             ] as $passo)
                                 <li>{{ $passo }}</li>
                             @endforeach
                         </ol>
 
                         <p class="nf-text-muted-2 mt-3 mb-0">
-                            Cada etapa alimenta a seguinte: a ordem assinada gera a cobrança com
-                            o valor das linhas do próprio serviço.
+                            Cada etapa alimenta automaticamente a seguinte, reduzindo atrasos e divergências entre campo e escritório.
                         </p>
                     </div>
                 </div>
@@ -84,19 +74,18 @@
                         <p class="nf-label">Módulos integrados</p>
                         <h2 class="nf-display nf-section-title">Um sistema, ponta a ponta</h2>
                         <p class="nf-section-text">
-                            Clientes, técnicos, ordens e estoque vivem na mesma base. Cada módulo
-                            tem tela, regra de acesso e indicadores próprios — sem planilhas paralelas.
+                            Operação, estoque, financeiro e governança compartilham a mesma base, com permissões por papel e limites conforme o plano contratado.
                         </p>
                     </header>
 
                     <div class="row g-4">
                         @foreach ([
-                            ['fa-solid fa-clipboard-list', 'Ordens de serviço', 'Abertura, execução e aceite com estados controlados e histórico completo.'],
-                            ['fa-solid fa-headset', 'Chamados', 'Fila por urgência e prazo, ligada à ordem que resolve.'],
-                            ['fa-solid fa-calendar-days', 'Agenda', 'Cada técnico na janela certa, sem conflito de horários.'],
-                            ['fa-solid fa-location-crosshairs', 'Check‑in em campo', 'Presença registrada no local, com posição e assinatura.'],
-                            ['fa-solid fa-boxes-stacked', 'Estoque', 'Saldo, carga do técnico e consumo na mesma ordem.'],
-                            ['fa-solid fa-chart-line', 'Relatórios', 'SLA, custo e produtividade calculados sobre dados reais.'],
+                            ['fa-solid fa-clipboard-list', 'Ordens de serviço', 'Abertura, execução e encerramento com transições controladas e histórico completo.'],
+                            ['fa-solid fa-headset', 'Chamados', 'Fila organizada por urgência e prazo de resposta, vinculada diretamente à ordem.'],
+                            ['fa-solid fa-calendar-days', 'Agenda', 'Distribuição visual de compromissos por técnico sem conflito de janelas.'],
+                            ['fa-solid fa-location-crosshairs', 'Check‑in e GPS', 'Registro de chegada e saída no local com verificação de raio e trajeto.'],
+                            ['fa-solid fa-boxes-stacked', 'Estoque', 'Controle do saldo central, carga do técnico e consumo direto na ordem.'],
+                            ['fa-solid fa-chart-line', 'Financeiro e relatórios', 'Contas a receber, pagamentos parciais e indicadores reais de SLA e caixa.'],
                         ] as [$icone, $titulo, $texto])
                             <div class="col-12 col-md-6 col-xl-4">
                                 <article class="card h-100">
@@ -114,10 +103,26 @@
                 </div>
             </section>
 
-            <section class="nf-section nf-section-alt">
+            @if (isset($planos) && $planos->isNotEmpty())
+                <section class="nf-section nf-section-alt" id="planos">
+                    <div class="container">
+                        <header class="nf-section-head">
+                            <p class="nf-label">Planos e capacidade</p>
+                            <h2 class="nf-display nf-section-title">Escolha o nível certo para a sua equipe</h2>
+                            <p class="nf-section-text">
+                                Os módulos são liberados conforme o plano contratado após a confirmação do pagamento, com transparência total sobre limites e recursos.
+                            </p>
+                        </header>
+
+                        <x-pricing-table :planos="$planos" modo="vitrine" />
+                    </div>
+                </section>
+            @endif
+
+            <section class="nf-section">
                 <div class="container">
                     <header class="nf-section-head">
-                        <p class="nf-label">Segurança</p>
+                        <p class="nf-label">Governança e proteção</p>
                         <h2 class="nf-display nf-section-title">Regras que acompanham a operação</h2>
                     </header>
 
@@ -125,11 +130,10 @@
                         <div class="col-12 col-lg-6">
                             <article class="card h-100">
                                 <div class="card-body">
-                                    <p class="nf-label">Acesso</p>
-                                    <h2 class="nf-section-title">Permissão por papel</h2>
+                                    <p class="nf-label">Autorização</p>
+                                    <h3 class="nf-section-title">Permissão por papel e por plano</h3>
                                     <p class="card-text">
-                                        Cada ação passa pelo servidor. Papéis definem o que cada pessoa
-                                        vê e faz; fora do escopo, a resposta é 403.
+                                        Toda requisição passa por validação dupla no servidor: papel do usuário e módulos incluídos na assinatura ativa.
                                     </p>
                                 </div>
                             </article>
@@ -137,11 +141,10 @@
                         <div class="col-12 col-lg-6">
                             <article class="card h-100">
                                 <div class="card-body">
-                                    <p class="nf-label">Multiempresa</p>
-                                    <h2 class="nf-section-title">Cada empresa no seu contexto</h2>
+                                    <p class="nf-label">Isolamento</p>
+                                    <h3 class="nf-section-title">Cada empresa no seu contexto</h3>
                                     <p class="card-text">
-                                        O tenant é resolvido na entrada da requisição e aplicado em
-                                        todas as consultas. Dados de outra empresa não aparecem.
+                                        O escopo da empresa é aplicado automaticamente em todas as consultas, garantindo separação estrita de dados.
                                     </p>
                                 </div>
                             </article>
@@ -150,10 +153,9 @@
                             <article class="card h-100">
                                 <div class="card-body">
                                     <p class="nf-label">Sessão</p>
-                                    <h2 class="nf-section-title">Sessão protegida</h2>
+                                    <h3 class="nf-section-title">Acesso protegido</h3>
                                     <p class="card-text">
-                                        Identificador trocado no login, tentativas limitadas por
-                                        e‑mail e endereço, e senha armazenada somente com hash.
+                                        Troca de identificador no login, proteção contra força bruta, cabeçalhos de segurança e senhas somente com hash.
                                     </p>
                                 </div>
                             </article>
@@ -161,11 +163,10 @@
                         <div class="col-12 col-lg-6">
                             <article class="card h-100">
                                 <div class="card-body">
-                                    <p class="nf-label">Auditoria</p>
-                                    <h2 class="nf-section-title">Histórico verificável</h2>
+                                    <p class="nf-label">Rastreabilidade</p>
+                                    <h3 class="nf-section-title">Auditoria e back‑up individual</h3>
                                     <p class="card-text">
-                                        Alterações relevantes registram autor, empresa e instante —
-                                        sem depender da memória de ninguém.
+                                        Alterações críticas registram autor e instante, com cópias automáticas de configuração e restauração verificada.
                                     </p>
                                 </div>
                             </article>

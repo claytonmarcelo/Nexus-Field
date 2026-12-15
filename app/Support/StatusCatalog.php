@@ -79,6 +79,7 @@ class StatusCatalog
             'suspended' => ['Suspensa', 'canceled'],
         ],
         'subscription' => [
+            'pending_payment' => ['Aguardando pagamento', 'waiting'],
             'trial' => ['Período de teste', 'open'],
             'active' => ['Assinatura ativa', 'done'],
             'past_due' => ['Pagamento atrasado', 'progress'],

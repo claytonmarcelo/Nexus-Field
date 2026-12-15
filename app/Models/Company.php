@@ -62,6 +62,16 @@ class Company extends Model
         return $this->hasMany(CompanySetting::class);
     }
 
+    public function subscriptionPayments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+
+    public function isPendingPayment(): bool
+    {
+        return $this->subscription_status === 'pending_payment';
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active'

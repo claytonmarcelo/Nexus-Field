@@ -8,8 +8,33 @@ Padrão de versões: esta reconstrução parte do zero, então o baseline é `0.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Regra de pré-pagamento e isolamento estrito por plano no backend: contas recém-cadastradas nascem
+  em `pending_payment` com navegação restrita a `/assinatura` e `/perfil`, só liberando os módulos
+  contratados após confirmação de pagamento via webhook HMAC idempotente (`POST /webhooks/payments/{gateway}`)
+  ou confirmação sandbox em desenvolvimento.
+- Tabela de preços em colunas responsivas (`x-pricing-table`) com cabeçalho na paleta verde original
+  do NEXUS-FIELD, estrelas de nível, medalhão circular de preço, lista zebrada de recursos incluídos/excluídos
+  e suporte completo a modo claro e escuro, exibida na vitrine (`/`), em `/planos` e em `/assinatura`.
+- Painel exclusivo da conta raiz (`/plataforma/planos` e `/plataforma/assinaturas`) para criar/editar
+  planos comerciais (preço, estrelas, ícone, tom da paleta, limites e módulos liberados) e gerenciar
+  assinaturas das empresas.
+- Upload drag-and-drop com pré-visualização e dimensões em tempo real para a marca da empresa em
+  `/configuracoes`, além de faixa de Ações Rápidas no Dashboard filtrada por permissão.
+
 ### Alterado
 
+- Otimização de performance para TiDB Cloud e Vercel: conexões PDO persistentes e prepared statements
+  emulados no container, consolidação de ~42 para ~16 consultas agregadas no `DashboardMetrics`,
+  inserção em lote no `Roles::provision` e `BackfillOrganizacional`, bundle leve (`:leve="true"`)
+  na página inicial, carregamento sob demanda de Summernote e Leaflet CSS/JS, e cache edge para `/img/`
+  no `vercel.json`.
+- Allowlist `config/cache.php` (`serializable_classes`) atualizada com todos os models serializados
+  pelo Dashboard e pelo sino de notificações, evitando erro 500 em cache hit em produção.
+- Corrigido loop duplicado na listagem de back-ups em `resources/views/settings/index.blade.php`.
+- Textos da página de boas-vindas (`welcome.blade.php`) atualizados sem repetição de informações
+  nem botões de acesso adicionais.
 - Telas de acesso no padrão das imagens de referência: a barra enxuta agora mostra a marca
   NEXUS-FIELD ao lado do voltar, e o cartão abre com o medalhão centralizado acima do título —
   antes, largava o título direto. Voltar, seletor de tema, botões principais em bloco largo e

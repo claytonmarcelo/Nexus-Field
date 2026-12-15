@@ -34,13 +34,15 @@ final class RegistradorDeAcesso
         }
 
         return DB::transaction(function () use ($dados, $email): User {
+            // Regra máxima: toda conta recém-cadastrada nasce sem plano ativo
+            // (`pending_payment`) e com navegação restrita até confirmar o pagamento.
             $empresa = Company::create([
                 'name' => 'Ambiente de '.(string) $dados['name'],
                 'slug' => $this->slugLivre((string) $dados['name']),
                 'email' => $email,
-                'plan_id' => $this->planoInicial()->id,
-                'subscription_status' => 'trial',
-                'trial_ends_at' => now()->addDays(30),
+                'plan_id' => null,
+                'subscription_status' => 'pending_payment',
+                'trial_ends_at' => null,
                 'status' => 'active',
                 'lifecycle_status' => 'active',
             ]);

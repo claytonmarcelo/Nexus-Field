@@ -33,12 +33,12 @@ class RegistroUsuarioTest extends TestCase
             ->assertDontSee('cadastros/empresas', false);
     }
 
-    public function test_cadastro_cria_conta_ambiente_inicial_e_entra_no_painel(): void
+    public function test_cadastro_novo_nasce_sem_acesso_operacional_e_redireciona_para_assinatura(): void
     {
         $this->seedPermissions();
 
         $this->post(route('register.store'), $this->dados())
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('billing.index'))
             ->assertSessionHas('status');
 
         $this->assertAuthenticated();
@@ -47,27 +47,26 @@ class RegistroUsuarioTest extends TestCase
         $this->assertTrue(Hash::check('Senha-Forte-123', $usuario->password));
         $this->assertNotNull($usuario->email_verified_at);
         $this->assertSame('active', $usuario->status);
-        $this->assertSame('active', $usuario->company->status);
-        $this->assertTrue($usuario->company->isActive());
+        $this->assertSame('pending_payment', $usuario->company->subscription_status);
+        $this->assertNull($usuario->company->plan_id);
         $this->assertTrue($usuario->hasRole('administrator'));
-        $this->assertTrue($usuario->hasPermission('organization.create'));
 
-        $this->get(route('dashboard'))->assertOk();
-    }
+        // Nenhuma área operacional pode ser acessada antes do pagamento do plano.
+        $this->get(route('dashboard'))->assertRedirect(route('billing.index'));
+        $this->get(route('orders.index'))->assertRedirect(route('billing.index'));
+        $this->get(route('financial.index'))->assertRedirect(route('billing.index'));
+        $this->get(route('clients.index'))->assertRedirect(route('billing.index'));
+        $this->get(route('cadastro.create'))->assertRedirect(route('billing.index'));
 
-    public function test_usuario_criado_ve_empresas_no_menu_de_cadastros(): void
-    {
-        $this->seedPermissions();
-        $this->post(route('register.store'), $this->dados());
-
-        $this->get(route('dashboard'))
+        // Somente assinatura e perfil ficam acessíveis.
+        $this->get(route('billing.index'))
             ->assertOk()
-            ->assertSee('Cadastros')
-            ->assertSee('Empresas')
-            ->assertSee(route('cadastro.create'), false);
+            ->assertSee('Acesso restrito até a confirmação do pagamento')
+            ->assertDontSee(route('orders.index'), false);
+        $this->get(route('profile.show'))->assertOk();
     }
 
-    public function test_login_com_a_conta_recem_criada(): void
+    public function test_login_com_a_conta_recem_criada_direciona_para_assinatura_enquanto_nao_paga(): void
     {
         $this->seedPermissions();
         $this->post(route('register.store'), $this->dados());
@@ -76,7 +75,7 @@ class RegistroUsuarioTest extends TestCase
         $this->post(route('login'), [
             'email' => 'cliente@exemplo.local',
             'password' => 'Senha-Forte-123',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('billing.index'));
 
         $this->assertAuthenticatedAs(User::where('email', 'cliente@exemplo.local')->firstOrFail());
     }

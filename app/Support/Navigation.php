@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 class Navigation
 {
     /**
-     * @return array<int, array{label: string, items: array<int, array{label: string, route: string, permission: string, icon: string}>}>
+     * @return array<int, array{label: string, items: array<int, array{label: string, route: string, permission: string|null, icon: string, feature?: string, root?: bool}>}>
      */
     public static function sections(): array
     {
@@ -32,42 +32,49 @@ class Navigation
                         'label' => 'Ordens de serviço',
                         'route' => 'orders.index',
                         'permission' => 'orders.view',
+                        'feature' => 'orders',
                         'icon' => 'fa-solid fa-clipboard-list',
                     ],
                     [
                         'label' => 'Chamados',
                         'route' => 'tickets.index',
                         'permission' => 'tickets.view',
+                        'feature' => 'tickets',
                         'icon' => 'fa-solid fa-headset',
                     ],
                     [
                         'label' => 'Agenda',
                         'route' => 'agenda.index',
                         'permission' => 'agenda.view',
+                        'feature' => 'agenda',
                         'icon' => 'fa-solid fa-calendar-days',
                     ],
                     [
                         'label' => 'Visitas de campo',
                         'route' => 'checkins.index',
                         'permission' => 'orders.view',
+                        'feature' => 'orders',
                         'icon' => 'fa-solid fa-route',
                     ],
                     [
                         'label' => 'Mapa GPS',
                         'route' => 'gps.index',
                         'permission' => 'orders.view',
+                        'feature' => 'gps',
                         'icon' => 'fa-solid fa-map-location-dot',
                     ],
                     [
                         'label' => 'Estoque',
                         'route' => 'movements.index',
                         'permission' => 'stock.view',
+                        'feature' => 'stock',
                         'icon' => 'fa-solid fa-right-left',
                     ],
                     [
                         'label' => 'Financeiro',
                         'route' => 'financial.index',
                         'permission' => 'financial.view',
+                        'feature' => 'financial',
                         'icon' => 'fa-solid fa-sack-dollar',
                     ],
                 ],
@@ -79,6 +86,7 @@ class Navigation
                         'label' => 'Relatórios',
                         'route' => 'reports.index',
                         'permission' => 'reports.view',
+                        'feature' => 'reports',
                         'icon' => 'fa-solid fa-chart-column',
                     ],
                     [
@@ -103,6 +111,7 @@ class Navigation
                         'label' => 'Organização',
                         'route' => 'organization.index',
                         'permission' => 'organization.view',
+                        'feature' => 'organization',
                         'icon' => 'fa-solid fa-sitemap',
                     ],
                     [
@@ -112,10 +121,36 @@ class Navigation
                         'icon' => 'fa-solid fa-sliders',
                     ],
                     [
+                        'label' => 'Assinatura & Planos',
+                        'route' => 'billing.index',
+                        'permission' => 'settings.view',
+                        'icon' => 'fa-solid fa-crown',
+                    ],
+                    [
                         'label' => 'Auditoria',
                         'route' => 'audit.index',
                         'permission' => 'audit.view',
+                        'feature' => 'audit',
                         'icon' => 'fa-solid fa-shield-halved',
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Plataforma',
+                'items' => [
+                    [
+                        'label' => 'Gerenciar planos',
+                        'route' => 'platform.plans.index',
+                        'permission' => 'settings.manage',
+                        'root' => true,
+                        'icon' => 'fa-solid fa-tags',
+                    ],
+                    [
+                        'label' => 'Assinaturas',
+                        'route' => 'platform.subscriptions.index',
+                        'permission' => 'settings.manage',
+                        'root' => true,
+                        'icon' => 'fa-solid fa-building-circle-check',
                     ],
                 ],
             ],
@@ -185,13 +220,51 @@ class Navigation
      */
     public static function for(User $user): array
     {
+        // Conta nova ou sem pagamento confirmado: navegação estritamente limitada
+        // à tela de escolha/pagamento de plano e ao próprio perfil.
+        if (! PlanCatalog::hasOperationalAccess($user)) {
+            $restrito = [];
+
+            if (Route::has('billing.index')) {
+                $restrito[] = [
+                    'label' => 'Assinatura & Planos',
+                    'url' => route('billing.index'),
+                    'icon' => 'fa-solid fa-crown',
+                    'active' => request()->routeIs('billing.*'),
+                ];
+            }
+
+            if (Route::has('profile.show')) {
+                $restrito[] = [
+                    'label' => 'Meu perfil',
+                    'url' => route('profile.show'),
+                    'icon' => 'fa-regular fa-id-badge',
+                    'active' => request()->routeIs('profile.*'),
+                ];
+            }
+
+            return $restrito === [] ? [] : [['label' => 'Acesso inicial', 'items' => $restrito]];
+        }
+
         $visible = [];
 
         foreach (static::sections() as $section) {
             $items = [];
 
             foreach ($section['items'] as $item) {
-                if (! Route::has($item['route']) || ! $user->hasPermission($item['permission'])) {
+                if (! Route::has($item['route'])) {
+                    continue;
+                }
+
+                if (($item['root'] ?? false) && ! $user->isRoot()) {
+                    continue;
+                }
+
+                if ($item['permission'] !== null && ! $user->hasPermission($item['permission'])) {
+                    continue;
+                }
+
+                if (isset($item['feature']) && ! PlanCatalog::allowsFeature($user, $item['feature'])) {
                     continue;
                 }
 
