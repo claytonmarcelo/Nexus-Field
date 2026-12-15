@@ -28,6 +28,7 @@ use App\Http\Controllers\Organization\DepartmentController;
 use App\Http\Controllers\Organization\EmploymentController;
 use App\Http\Controllers\Organization\OrganizationController;
 use App\Http\Controllers\Organization\PositionController;
+use App\Http\Controllers\PlanController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Settings\BackupController;
 use App\Http\Controllers\Settings\SettingController;
@@ -45,6 +46,7 @@ use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
+Route::get('planos', [PlanController::class, 'index'])->name('plans.index');
 
 // Vercel Cron -> GET /cron/schedule com Authorization: Bearer $CRON_SECRET.
 // Fora dos grupos `guest` e `auth`: quem autoriza é o segredo, não a sessão.

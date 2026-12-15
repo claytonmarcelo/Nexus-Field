@@ -277,9 +277,15 @@
             <div><dt>Validade</dt><dd>{{ $empresa->expires_at !== null ? Formatters::date($empresa->expires_at) : 'sem termo' }}</dd></div>
         </dl>
 
-        <p class="nf-text-muted-2 small mb-0">
+        <p class="nf-text-muted-2 small mb-2">
             Subir de plano, entrar em trial ou renovar é conversa com a plataforma — esta tela só explica
             a cota que o contrato atual impõe.
         </p>
+
+        @if (Route::has('plans.index'))
+            <x-ui.button :href="route('plans.index')" variant="ghost" size="sm" icon="fa-solid fa-layer-group">
+                Ver planos disponíveis
+            </x-ui.button>
+        @endif
     </x-ui.card>
 </x-layouts.app>

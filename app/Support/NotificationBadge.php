@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Notification;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -13,21 +14,21 @@ use Illuminate\Support\Facades\Cache;
  */
 final class NotificationBadge
 {
-    private const TTL_SECONDS = 15;
+    private const TTL_SECONDS = 30;
 
     private const VERSION_KEY = 'notification-badge:version';
 
-    /** @return array{pendentes: int, recentes: \Illuminate\Support\Collection} */
+    /** @return array{pendentes: int, recentes: Collection} */
     public static function para(User $user): array
     {
         if (app()->runningUnitTests()) {
-            return static::consult($user);
+            return self::consult($user);
         }
 
         return Cache::remember(
-            'notification-badge:v'.static::version().':'.$user->id,
+            'notification-badge:v'.self::version().':'.$user->id,
             now()->addSeconds(self::TTL_SECONDS),
-            static fn (): array => static::consult($user),
+            static fn (): array => self::consult($user),
         );
     }
 
@@ -41,7 +42,7 @@ final class NotificationBadge
         Cache::remember(self::VERSION_KEY, now()->addDay(), static fn (): int => 1);
     }
 
-    /** @return array{pendentes: int, recentes: \Illuminate\Support\Collection} */
+    /** @return array{pendentes: int, recentes: Collection} */
     private static function consult(User $user): array
     {
         return [

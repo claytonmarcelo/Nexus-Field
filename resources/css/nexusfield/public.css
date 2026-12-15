@@ -648,3 +648,64 @@
         bottom: 1rem;
     }
 }
+
+/* Cartões de planos (/planos) — mesma matéria e paleta do NEXUS-FIELD */
+.nf-plan-card {
+    border: 1px solid var(--nf-line);
+    background-color: var(--nf-elevated);
+    box-shadow: var(--nf-shadow-sm), inset 0 1px 0 var(--nf-sheen);
+}
+
+.nf-plan-card-featured {
+    border-color: var(--nf-primary);
+    box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
+}
+
+.nf-plan-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.nf-plan-price {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+    margin-bottom: 1.15rem;
+}
+
+.nf-plan-price strong {
+    font-family: var(--nf-font-display);
+    font-size: 1.75rem;
+    line-height: 1.1;
+    color: var(--nf-text);
+}
+
+.nf-plan-price span {
+    font-size: .85rem;
+    color: var(--nf-text-muted);
+}
+
+.nf-plan-features {
+    display: grid;
+    gap: .45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: .875rem;
+    color: var(--nf-text-muted);
+}
+
+.nf-plan-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+}
+
+.nf-plan-features i {
+    margin-top: .25rem;
+    color: var(--nf-primary);
+}
