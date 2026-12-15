@@ -41,7 +41,7 @@
                         <strong class="nf-tier-price">
                             {{ $preco <= 0 ? 'Grátis' : Formatters::money($preco) }}
                         </strong>
-                        <span class="nf-tier-period">{{ $preco <= 0 ? 'BASE' : 'BRL / MÊS' }}</span>
+                        <span class="nf-tier-period">{{ $preco <= 0 ? 'INICIAL' : 'POR MÊS' }}</span>
                     </div>
                 </div>
 
@@ -78,7 +78,7 @@
                                 <input type="hidden" name="plan_id" value="{{ $plano->id }}">
                                 <input type="hidden" name="method" value="pix">
                                 <button type="submit" class="nf-tier-pill">
-                                    {{ $planoAtualId ? 'Trocar para este plano' : 'Contratar plano' }}
+                                    {{ $planoAtualId ? 'Mudar para este plano' : 'Contratar plano' }}
                                 </button>
                             </form>
                         @endif

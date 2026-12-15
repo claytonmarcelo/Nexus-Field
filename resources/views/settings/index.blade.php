@@ -278,8 +278,8 @@
         </dl>
 
         <p class="nf-text-muted-2 small mb-2">
-            Subir de plano, entrar em trial ou renovar é conversa com a plataforma — esta tela só explica
-            a cota que o contrato atual impõe.
+            Mudar de plano, iniciar período de avaliação ou renovar é feito pela gestão da plataforma —
+            esta tela apenas exibe a cota do contrato atual.
         </p>
 
         @if (Route::has('plans.index'))

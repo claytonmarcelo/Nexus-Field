@@ -86,6 +86,24 @@ class StatusCatalog
             'expired' => ['Expirada', 'canceled'],
             'canceled' => ['Cancelada', 'draft'],
         ],
+        'billing_payment' => [
+            'pending' => ['Aguardando pagamento', 'waiting'],
+            'approved' => ['Aprovado', 'done'],
+            'refused' => ['Recusado', 'canceled'],
+            'canceled' => ['Cancelado', 'draft'],
+            'refunded' => ['Estornado', 'progress'],
+        ],
+        'webhook' => [
+            'processing' => ['Em processamento', 'waiting'],
+            'processed' => ['Processado', 'done'],
+            'not_found' => ['Pagamento não localizado', 'canceled'],
+            'failed' => ['Falha no processamento', 'canceled'],
+        ],
+        'gateway' => [
+            'mercadopago' => ['Mercado Pago', 'open'],
+            'stripe' => ['Stripe', 'open'],
+            'sandbox' => ['Ambiente de testes', 'draft'],
+        ],
         'appointment' => [
             'scheduled' => ['Agendado', 'open'],
             'completed' => ['Concluído', 'done'],

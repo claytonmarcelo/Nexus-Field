@@ -19,7 +19,7 @@
                     <x-ui.input label="Valor mensal (R$)" name="price_monthly" type="number" step="0.01" min="0" :value="old('price_monthly', $plano->price_monthly ?? 0)" required />
                     <x-ui.input label="Estrelas (1 a 5)" name="stars" type="number" min="1" max="5" :value="old('stars', $plano->stars ?? 3)" required />
                     <x-ui.input label="Ordem de exibição" name="sort_order" type="number" min="0" :value="old('sort_order', $plano->sort_order ?? 1)" required />
-                    <x-ui.input label="Ícone FontAwesome" name="icon" :value="old('icon', $plano->icon ?? 'fa-solid fa-layer-group')" required placeholder="fa-solid fa-compass" />
+                    <x-ui.input label="Ícone do plano" name="icon" :value="old('icon', $plano->icon ?? 'fa-solid fa-layer-group')" required placeholder="fa-solid fa-compass" hint="Classe do ícone exibido no medalhão do plano." />
 
                     <div class="mb-3">
                         <label class="form-label" for="accent_tone">Tom da paleta NEXUS-FIELD</label>

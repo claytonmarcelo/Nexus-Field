@@ -18,7 +18,7 @@
         />
 
         <x-ui.button type="submit" variant="primary" size="lg" wide>
-            Enviar
+            Enviar link de recuperação
         </x-ui.button>
     </form>
 

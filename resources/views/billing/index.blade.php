@@ -99,7 +99,7 @@
             <x-ui.state
                 tone="empty"
                 title="Nenhum pagamento registrado"
-                text="Selecione um plano acima para gerar seu primeiro checkout."
+                text="Escolha um plano acima para iniciar o pagamento da sua assinatura."
             />
         @else
             <div class="table-responsive">
@@ -109,7 +109,7 @@
                             <th scope="col">Referência</th>
                             <th scope="col">Plano</th>
                             <th scope="col">Valor</th>
-                            <th scope="col">Status</th>
+                            <th scope="col">Situação</th>
                             <th scope="col">Data</th>
                             <th scope="col" class="text-end">Ação</th>
                         </tr>
@@ -121,8 +121,8 @@
                                 <td>{{ $pagamento->plan?->name ?? '—' }}</td>
                                 <td class="nf-mono">{{ Formatters::money((float) $pagamento->amount) }}</td>
                                 <td>
-                                    <span class="nf-status nf-status-{{ $pagamento->status === 'approved' ? 'done' : ($pagamento->status === 'pending' ? 'waiting' : 'canceled') }}">
-                                        {{ $pagamento->status === 'approved' ? 'Aprovado' : ($pagamento->status === 'pending' ? 'Pendente' : 'Recusado') }}
+                                    <span class="{{ StatusCatalog::badge('billing_payment', (string) $pagamento->status) }}">
+                                        {{ StatusCatalog::label('billing_payment', (string) $pagamento->status) }}
                                     </span>
                                 </td>
                                 <td class="nf-mono">{{ Formatters::dateTime($pagamento->paid_at ?? $pagamento->created_at) }}</td>

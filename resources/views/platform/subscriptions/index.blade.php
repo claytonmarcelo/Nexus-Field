@@ -15,7 +15,7 @@
                             <i class="fa-solid fa-chart-line"></i>
                         </span>
                         <div class="flex-grow-1 nf-kpi-body">
-                            <p class="nf-kpi-label mb-1">MRR estimado</p>
+                            <p class="nf-kpi-label mb-1">Receita recorrente mensal (MRR)</p>
                             <p class="nf-kpi-value nf-kpi-value-money mb-0">{{ Formatters::money($resumo['mrr']) }}</p>
                             <p class="nf-kpi-hint mb-0 mt-2">Assinaturas ativas e em carência</p>
                         </div>
@@ -201,8 +201,8 @@
                                         </td>
                                         <td class="nf-mono">{{ Formatters::money((float) $pagamento->amount) }}</td>
                                         <td>
-                                            <span class="nf-status nf-status-{{ $pagamento->status === 'approved' ? 'done' : ($pagamento->status === 'pending' ? 'waiting' : 'canceled') }}">
-                                                {{ $pagamento->status }}
+                                            <span class="{{ StatusCatalog::badge('billing_payment', (string) $pagamento->status) }}">
+                                                {{ StatusCatalog::label('billing_payment', (string) $pagamento->status) }}
                                             </span>
                                         </td>
                                     </tr>
@@ -215,17 +215,17 @@
         </div>
 
         <div class="col-12 col-xl-6">
-            <x-ui.card title="Webhooks de pagamento" subtitle="Eventos recebidos com idempotência e opção de reprocessamento manual.">
+            <x-ui.card title="Notificações de pagamento (Webhooks)" subtitle="Eventos recebidos do provedor com proteção contra duplicidade e opção de reprocessamento manual.">
                 @if ($webhooks->isEmpty())
-                    <x-ui.state tone="empty" title="Nenhum webhook recebido ainda" />
+                    <x-ui.state tone="empty" title="Nenhuma notificação de pagamento recebida ainda" />
                 @else
                     <div class="table-responsive">
                         <table class="table nf-table align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th scope="col">Evento</th>
-                                    <th scope="col">Gateway</th>
-                                    <th scope="col">Status</th>
+                                    <th scope="col">Provedor</th>
+                                    <th scope="col">Situação</th>
                                     <th scope="col" class="text-end">Ação</th>
                                 </tr>
                             </thead>
@@ -236,17 +236,17 @@
                                             <div class="nf-mono small">{{ $evento->event_id }}</div>
                                             <div class="small nf-text-muted-2">{{ Formatters::dateTime($evento->created_at) }}</div>
                                         </td>
-                                        <td class="text-uppercase small nf-mono">{{ $evento->gateway }}</td>
+                                        <td class="small">{{ StatusCatalog::label('gateway', (string) $evento->gateway) }}</td>
                                         <td>
-                                            <span class="nf-status nf-status-{{ $evento->status === 'processed' ? 'done' : 'canceled' }}">
-                                                {{ $evento->status }}
+                                            <span class="{{ StatusCatalog::badge('webhook', (string) $evento->status) }}">
+                                                {{ StatusCatalog::label('webhook', (string) $evento->status) }}
                                             </span>
                                         </td>
                                         <td class="text-end">
                                             <form method="POST" action="{{ route('platform.webhooks.reprocess', $evento) }}">
                                                 @csrf
                                                 <x-ui.button type="submit" size="sm" variant="ghost" icon="fa-solid fa-rotate-right">
-                                                    Reprocessar
+                                                    Reprocessar evento
                                                 </x-ui.button>
                                             </form>
                                         </td>
