@@ -28,6 +28,7 @@ Thumbs.db
 
 .vercel
 *.sql
+!database/security/*.sql
 *.dump
 *.gpg
 *.age
