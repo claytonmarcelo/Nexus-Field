@@ -105,10 +105,22 @@ class AuthenticationTest extends TestCase
         $this->seedPermissions();
         $user = $this->makeUser('administrator', $company, 'admin@test.local');
 
-        $this->actingAs($user)->post('/logout')->assertRedirect(route('welcome'));
-        $this->assertGuest();
+        $this->actingAs($user);
+        $this->session([]);
+        $sessionBefore = session()->getId();
+        $tokenBefore = session()->token();
 
+        $this->post('/logout')->assertRedirect(route('welcome'));
+        $this->assertGuest();
+        $this->assertNotSame($sessionBefore, session()->getId());
+        $this->assertNotSame($tokenBefore, session()->token());
+
+        // Deslogado cai na página de boas-vindas e não alcança o painel:
+        // qualquer rota protegida exige novo login com usuário e senha.
+        $this->get(route('welcome'))->assertOk();
         $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get('/cms')->assertRedirect(route('login'));
+        $this->get('/campo')->assertRedirect(route('login'));
     }
 
     public function test_troca_de_sessao_apos_login_impede_session_fixation(): void

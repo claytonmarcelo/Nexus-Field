@@ -79,7 +79,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'company' => ResolveCompany::class,
         ]);
 
+        // Painel só com login: visitante em rota protegida vai para a tela de
+        // acesso; quem já está autenticado não volta às telas guest.
         $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
