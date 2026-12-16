@@ -20,7 +20,7 @@
                 <div class="nf-auth-emblem nf-auth-emblem--{{ $nfAuth['emblem_align'] }} nf-auth-emblemv--{{ $nfAuth['emblem_align_v'] ?? 'centro' }}" style="opacity:{{ max(0,min(100,(int)$nfAuth['emblem_opacity']))/100 }};transform:translate({{ (int)$nfAuth['emblem_offset_x'] }}px,{{ (int)$nfAuth['emblem_offset_y'] }}px) rotate({{ (int)$nfAuth['emblem_rotate'] }}deg)">
                     @php($nfEmblemW = max(80, min(420, (int) $nfAuth['emblem_size'])))
                     @if ($nfAuth['emblem_source'] === 'imagem' && $nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">
-                    @elseif ($nfAuth['emblem_source'] === 'oficial')<img src="{{ asset('img/logo-nexus-480.png') }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">@else<img src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">@endif
+                    @elseif ($nfAuth['emblem_source'] === 'oficial')<img src="{{ asset('img/logo-nexus-480.png') }}" alt="" width="480" height="422" decoding="async" fetchpriority="high" style="--nf-emblem-w:{{ $nfEmblemW }}px">@else<img src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}" alt="" decoding="async" fetchpriority="high" style="--nf-emblem-w:{{ $nfEmblemW }}px">@endif
                 </div>
             @endif
             <div class="nf-auth-showcase-copy">
