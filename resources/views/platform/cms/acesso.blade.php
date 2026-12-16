@@ -111,12 +111,16 @@
             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-preview-tema="claro">Claro</button>
         </span>
     </div>
-    <iframe id="nf-cms-preview" title="Preview em tempo real da tela de acesso" src="{{ route('platform.cms.preview', 'login') }}" loading="lazy"></iframe>
+    <div class="nf-cms-preview-frame" id="nf-cms-preview-frame">
+        <iframe id="nf-cms-preview" title="Preview em tempo real da tela de acesso" src="{{ route('platform.cms.preview', 'login') }}" loading="lazy" scrolling="no"></iframe>
+    </div>
 </aside>
 </div>
 <script>
 (function(){
- const f=document.getElementById('nf-cms-preview');let tema='escuro';
+ const f=document.getElementById('nf-cms-preview'),frame=document.getElementById('nf-cms-preview-frame');let tema='escuro';
+ function fit(){if(!f||!frame)return;const w=frame.clientWidth,s=w/1280;f.style.transform='scale('+s+')';frame.style.height=(900*s)+'px';}
+ fit();window.addEventListener('resize',fit);if(window.ResizeObserver&&frame)new ResizeObserver(fit).observe(frame);
  function load(url){if(f)f.src=url+(url.includes('?')?'&':'?')+'tema='+tema;}
  document.querySelectorAll('[data-nf-preview-tela]').forEach(b=>b.addEventListener('click',()=>{load(b.dataset.nfPreviewUrl);document.querySelectorAll('[data-nf-preview-tela]').forEach(o=>{o.classList.toggle('btn-primary',o===b);o.classList.toggle('btn-outline-secondary',o!==b);});}));
  document.querySelectorAll('[data-nf-preview-tema]').forEach(b=>b.addEventListener('click',()=>{tema=b.dataset.nfPreviewTema;document.querySelectorAll('[data-nf-preview-tema]').forEach(o=>{o.classList.toggle('btn-primary',o===b);o.classList.toggle('btn-outline-secondary',o!==b);});if(f)load(f.src.split('?')[0]);}));
