@@ -21,6 +21,8 @@ final class PreloaderCatalog
 
     public const KEY_ENABLED = 'cms_preloader_enabled';
 
+    public const KEY_SPEED = 'cms_preloader_speed';
+
     /** @var array<string, array{nome: string, descricao: string}> */
     public const VARIANTES = [
         'orbital-gold' => [
@@ -61,7 +63,7 @@ final class PreloaderCatalog
         ],
     ];
 
-    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool} */
+    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int} */
     public static function current(?int $companyId = null): array
     {
         $id = $companyId ?? TenantContext::id();
@@ -73,13 +75,14 @@ final class PreloaderCatalog
                 'label' => 'Carregando ambiente operacional…',
                 'show_brand' => true,
                 'enabled' => true,
+                'speed' => 100,
             ];
 
             if ($id === null) {
                 return $defaults;
             }
 
-            $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED];
+            $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED];
             $valores = CompanySetting::query()
                 ->anyCompany()
                 ->where('company_id', $id)
@@ -101,17 +104,19 @@ final class PreloaderCatalog
                 'enabled' => isset($valores[self::KEY_ENABLED])
                     ? filter_var($valores[self::KEY_ENABLED], FILTER_VALIDATE_BOOLEAN)
                     : $defaults['enabled'],
+                'speed' => max(25, min(200, (int) ($valores[self::KEY_SPEED] ?? $defaults['speed']))),
             ];
         });
     }
 
-    public static function save(int $companyId, string $variant, string $label, bool $showBrand, bool $enabled): void
+    public static function save(int $companyId, string $variant, string $label, bool $showBrand, bool $enabled, int $speed = 100): void
     {
         $pares = [
             self::KEY_VARIANT => array_key_exists($variant, self::VARIANTES) ? $variant : 'orbital-gold',
             self::KEY_LABEL => trim($label) !== '' ? trim($label) : 'Carregando ambiente operacional…',
             self::KEY_SHOW_BRAND => $showBrand ? '1' : '0',
             self::KEY_ENABLED => $enabled ? '1' : '0',
+            self::KEY_SPEED => (string) max(25, min(200, $speed)),
         ];
 
         foreach ($pares as $chave => $valor) {

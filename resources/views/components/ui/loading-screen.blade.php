@@ -9,7 +9,7 @@
             mode="full"
             tone="dark"
             :label="$cfg['label']"
-            :showBrand="$cfg['show_brand']"
+            :showBrand="$cfg['show_brand']" :speed="$cfg['speed'] ?? 100"
         />
     </div>
 @endif

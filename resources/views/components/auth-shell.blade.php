@@ -3,7 +3,7 @@
 @props(['title','subtitle' => null,'back' => null,'label' => 'Voltar'])
 @php($nfAuth = \App\Support\SiteContent::current())
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @isset($previewTema) data-bs-theme="{{ $previewTema }}" @endisset>
 <head>
     <x-site-head :title="$title.' — '.$nfAuth['brand_name']" :description="$subtitle" :leve="true" />
 </head>
@@ -12,15 +12,15 @@
     <div class="nf-auth-split">
         <aside class="nf-auth-showcase nf-auth-preset-{{ $nfAuth['auth_background_preset'] }} nf-auth-tone-{{ $nfAuth['auth_tone'] }}" aria-hidden="true">
             @if ($nfAuth['auth_cover_image'])<img class="nf-auth-cover" src="{{ $nfAuth['auth_cover_image'] }}" alt="" style="opacity:{{ 1 - max(0,min(90,(int)$nfAuth['auth_overlay']))/100 }}">@endif
-            <div class="nf-auth-brand">
-                <x-ui.brand-mark :lado="46" />
+            <div class="nf-auth-brand nf-auth-brand--{{ $nfAuth['brand_align'] }} nf-auth-brandpos--{{ $nfAuth['brand_auth_position'] }}{{ $nfAuth['brand_frame'] === 'destaque' ? ' nf-auth-brand--frame' : '' }}" style="transform:translate({{ (int)$nfAuth['brand_offset_x'] }}px,{{ (int)$nfAuth['brand_offset_y'] }}px)">
+                <x-ui.brand-mark :lado="max(20,min(96,(int)$nfAuth['brand_logo_size']))" />
                 <span><span class="nf-auth-brand-name">{{ $nfAuth['brand_name'] }}</span><br><span class="nf-auth-brand-tag">{{ $nfAuth['brand_tagline'] }}</span></span>
             </div>
             @if ($nfAuth['emblem_visible'] === '1')
-                <div class="nf-auth-emblem" style="opacity:{{ max(0,min(100,(int)$nfAuth['emblem_opacity']))/100 }};transform:translate({{ (int)$nfAuth['emblem_offset_x'] }}px,{{ (int)$nfAuth['emblem_offset_y'] }}px) rotate({{ (int)$nfAuth['emblem_rotate'] }}deg)">
-                    @php($nfEmblemW = max(120, min(360, (int) $nfAuth['emblem_size'] > 90 ? (int) $nfAuth['emblem_size'] : (int) $nfAuth['emblem_size'] * 4)))
+                <div class="nf-auth-emblem nf-auth-emblem--{{ $nfAuth['emblem_align'] }} nf-auth-emblemv--{{ $nfAuth['emblem_align_v'] ?? 'centro' }}" style="opacity:{{ max(0,min(100,(int)$nfAuth['emblem_opacity']))/100 }};transform:translate({{ (int)$nfAuth['emblem_offset_x'] }}px,{{ (int)$nfAuth['emblem_offset_y'] }}px) rotate({{ (int)$nfAuth['emblem_rotate'] }}deg)">
+                    @php($nfEmblemW = max(80, min(420, (int) $nfAuth['emblem_size'])))
                     @if ($nfAuth['emblem_source'] === 'imagem' && $nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">
-                    @else<img src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">@endif
+                    @elseif ($nfAuth['emblem_source'] === 'oficial')<img src="{{ asset('img/logo-nexus-480.png') }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">@else<img src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">@endif
                 </div>
             @endif
             <div class="nf-auth-showcase-copy">

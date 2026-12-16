@@ -44,3 +44,12 @@
 @media(min-width:992px){.nf-auth-split{grid-template-columns:minmax(26rem,1.05fr) 1fr}.nf-auth-showcase{display:flex}}
 @media(max-width:991.98px){.nf-auth-actions{padding-bottom:0}}
 @media(prefers-reduced-motion:reduce){.nf-auth-emblem img{animation:none}}
+.nf-auth-brand--centro{justify-content:center;text-align:center}.nf-auth-brand--direita{justify-content:flex-end;text-align:right}
+.nf-auth-brand--frame img,.nf-auth-brand--frame .nf-brand-mark{outline:1px solid color-mix(in srgb,var(--nf-brand-vivid) 65%,transparent);outline-offset:.35rem;border-radius:50%}
+.nf-auth-brandpos--centro{margin-top:auto}.nf-auth-brandpos--formulario{order:2;margin-top:1.5rem}
+.nf-auth-emblem--esquerda{place-items:center start}.nf-auth-emblem--direita{place-items:center end}
+.nf-auth-emblemv--topo{margin-bottom:auto}.nf-auth-emblemv--base{margin-top:auto}
+.nf-auth-preset-escuro{background:linear-gradient(160deg,#101613,#000)}
+.nf-auth-preset-claro{background:linear-gradient(160deg,#eef7ee,#cfe8d2);color:#102015}
+.nf-auth-preset-gradiente{background:radial-gradient(40rem 28rem at 30% 20%,color-mix(in srgb,var(--nf-brand-vivid) 55%,transparent),transparent 60%),linear-gradient(150deg,var(--nf-brand-deep),#000)}
+.nf-auth-tone-claro{color:#102015}

@@ -4,6 +4,7 @@
     'tone' => 'dark',
     'label' => 'Carregando ambiente operacional…',
     'showBrand' => true,
+    'speed' => 100,
 ])
 
 @php
@@ -13,6 +14,7 @@
 
 <div {{ $attributes->merge([
     'class' => "nf-preloader nf-preloader--{$variante} nf-preloader--{$mode} nf-preloader--{$tone}",
+    'style' => '--nf-preloader-speed:'.max(25,min(200,(int)$speed))/100,
 ]) }}>
     <div class="nf-preloader-stage" aria-hidden="true">
         <span class="nf-preloader-ring nf-preloader-ring--a"></span>

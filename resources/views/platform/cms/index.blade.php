@@ -3,7 +3,15 @@
     subtitle="Controle visual do Preloader com 9 animações, telas de acesso, vitrine, preços e identidade da plataforma."
     :trilha="['Administração & Sistema' => route('platform.cms.index'), $abas[$aba] => null]"
 >
-    <ul class="nav nav-pills nf-relatorio-abas mb-3" role="tablist">
+    <div class="nf-cms-head">
+        <div><p class="nf-cms-eyebrow mb-0">Administração · CMS &amp; Identidade</p>
+        <h2 class="nf-cms-title">Gerenciador do Site e Telas de Acesso</h2>
+        <p class="nf-cms-sub mb-0">Personalize boas-vindas, apresentação, planos de preços, rodapé e as telas login, cadastro e recuperação com preview ao vivo.</p></div>
+        <div class="nf-cms-actions"><span class="nf-cms-sync">Sincronizado com o banco</span>
+        @if ($aba !== 'preloader')<form method="POST" action="{{ route('platform.cms.restore', $aba) }}" onsubmit="return confirm('Restaurar o padrão desta aba?')">@csrf<button class="btn btn-link" type="submit">Restaurar padrão</button></form>@endif
+        <button class="btn btn-primary rounded-pill px-4" type="submit" form="nf-cms-form">Salvar alterações</button></div>
+    </div>
+    <ul class="nav nav-pills nf-cms-tabs mb-3" role="tablist">
         @foreach ($abas as $chave => $rotulo)
             <li class="nav-item" role="presentation">
                 <a class="nav-link{{ $aba === $chave ? ' active' : '' }}"
@@ -15,7 +23,7 @@
     </ul>
 
     @if ($aba === 'preloader')
-        <form method="POST" action="{{ route('platform.cms.preloader.update') }}" data-nf-guard novalidate>
+        <form id="nf-cms-form" method="POST" action="{{ route('platform.cms.preloader.update') }}" data-nf-guard novalidate>
             @csrf
             @method('PUT')
 
@@ -68,7 +76,7 @@
                                 mode="full"
                                 tone="dark"
                                 :label="old('label', $preloader['label'])"
-                                :showBrand="(bool) old('show_brand', $preloader['show_brand'])"
+                                :showBrand="(bool) old('show_brand', $preloader['show_brand'])" :speed="old('speed', $preloader['speed'] ?? 100)"
                             />
                         </div>
 
@@ -89,11 +97,9 @@
                                 <label class="form-check-label" for="nf-cms-enabled">Preloader ativo nas transições</label>
                             </div>
 
-                            <div class="d-grid">
-                                <x-ui.button type="submit" variant="primary" icon="fa-solid fa-floppy-disk" data-loading="false">
-                                    Salvar Preloader no banco
-                                </x-ui.button>
-                            </div>
+                            <label class="form-label" for="nf-cms-speed">Velocidade da animação</label>
+                            <div class="nf-slider mb-3"><input type="range" name="speed" id="nf-cms-speed" min="25" max="200" step="5" value="{{ old('speed', $preloader['speed'] ?? 100) }}"><output id="nf-cms-speed-out">{{ old('speed', $preloader['speed'] ?? 100) }}%</output></div>
+                            <div class="d-grid"><x-ui.button type="submit" variant="primary" icon="fa-solid fa-floppy-disk" data-loading="false">Salvar Preloader no banco</x-ui.button></div>
                         </div>
                     </x-ui.card>
                 </div>
@@ -141,12 +147,16 @@
 
                 if (labelInput) labelInput.addEventListener('input', syncStage);
                 if (showBrandInput) showBrandInput.addEventListener('change', syncStage);
+                const speed=document.getElementById('nf-cms-speed');if(speed)speed.addEventListener('input',()=>{document.getElementById('nf-cms-speed-out').textContent=speed.value+'%';if(stage)stage.style.setProperty('--nf-preloader-speed',speed.value/100);});
             })();
         </script>
     @else
-        <form method="POST" action="{{ route('platform.cms.section.update', $aba) }}" enctype="multipart/form-data" data-nf-guard novalidate>
+        <form id="nf-cms-form" method="POST" action="{{ route('platform.cms.section.update', $aba) }}" enctype="multipart/form-data" data-nf-guard novalidate>
             @csrf
             @method('PUT')
+            @if ($aba === 'acesso')
+                @include('platform.cms.acesso')
+            @else
             <x-ui.card :title="$abas[$aba]" subtitle="Salvar publica imediatamente no site público e nas telas de acesso. Uploads até 512 KB ficam no banco (disco de produção é efêmero).">
                 <div class="row g-3">
                     @foreach ($campos as $campo)
@@ -196,27 +206,13 @@
                     @endif
                 </div>
             </x-ui.card>
+            @endif
         </form>
         <form method="POST" action="{{ route('platform.cms.restore', $aba) }}" class="mt-2" onsubmit="return confirm('Restaurar os padrões desta aba?')">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-secondary">Restaurar padrões desta aba</button>
         </form>
 
-        @if ($aba === 'acesso')
-            <x-ui.card title="Preview embutido" class="mt-3" subtitle="Pré-visualização nesta página, sem sair do CMS. Formulários do preview são só para visualização.">
-                <div class="d-flex flex-wrap gap-2 mb-3">
-                    @foreach (['login'=>'Visualizar tela de Login','cadastro'=>'Visualizar Cadastro','recuperar'=>'Visualizar Recuperar Senha'] as $tela => $rotulo)
-                        <button type="button" class="btn btn-sm {{ $tela === 'login' ? 'btn-primary' : 'btn-outline-secondary' }}"
-                            data-nf-preview-tela="{{ $tela }}" data-nf-preview-url="{{ route('platform.cms.preview', $tela) }}">{{ $rotulo }}</button>
-                    @endforeach
-                </div>
-                <iframe id="nf-cms-preview" title="Pré-visualização da tela de acesso" src="{{ route('platform.cms.preview', 'login') }}"
-                    style="width:100%;height:720px;border:1px solid var(--nf-line,#dee2e6);border-radius:.5rem" loading="lazy"></iframe>
-                <script>
-                    (function(){const f=document.getElementById('nf-cms-preview');document.querySelectorAll('[data-nf-preview-tela]').forEach(b=>b.addEventListener('click',()=>{if(f)f.src=b.dataset.nfPreviewUrl;document.querySelectorAll('[data-nf-preview-tela]').forEach(o=>{o.classList.toggle('btn-primary',o===b);o.classList.toggle('btn-outline-secondary',o!==b);});}));})();
-                </script>
-            </x-ui.card>
-        @endif
         @if ($aba === 'rodape')
             <x-ui.card title="Preview OG/SEO" class="mt-3" subtitle="Como o site aparece ao compartilhar o link.">
                 <strong>{{ $site['og_title'] }}</strong>

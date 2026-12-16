@@ -54,9 +54,10 @@ final class SiteContent
         'emblem_visible' => '1',
         'emblem_source' => 'logo',
         'emblem_image' => '',
-        'emblem_size' => '64',
+        'emblem_size' => '258',
         'emblem_opacity' => '100',
         'emblem_align' => 'centro',
+        'emblem_align_v' => 'centro',
         'emblem_offset_x' => '0',
         'emblem_offset_y' => '0',
         'emblem_rotate' => '0',
@@ -64,12 +65,12 @@ final class SiteContent
         'register_subtitle' => 'Crie seu acesso. A empresa é configurada depois, dentro do painel.',
         'forgot_title' => 'Recuperar senha',
         'forgot_subtitle' => 'Informe seu e-mail e enviaremos um link seguro para criar uma nova senha.',
-        'brand_logo_size' => '64',
+        'brand_logo_size' => '34',
         'brand_align' => 'centro',
         'brand_offset_x' => '0',
         'brand_offset_y' => '0',
         'brand_auth_position' => 'topo',
-        'brand_frame' => 'nenhuma',
+        'brand_frame' => 'destaque',
         // Boas-vindas & Apresentação
         'hero_cta_primary' => 'Começar agora',
         'hero_cta_secondary' => 'Ver planos',
@@ -104,7 +105,7 @@ final class SiteContent
 
     /** Campos por aba do CMS. @var array<string, list<string>> */
     public const SECTIONS = [
-        'acesso' => ['brand_name','brand_tagline','primary_color','logo_url','auth_eyebrow','auth_showcase_title','auth_showcase_subtitle','auth_location','auth_cover_image','auth_background_preset','auth_overlay','auth_tone','emblem_visible','emblem_source','emblem_image','emblem_size','emblem_opacity','emblem_align','emblem_offset_x','emblem_offset_y','emblem_rotate','login_title','login_subtitle','register_title','register_subtitle','forgot_title','forgot_subtitle','brand_logo_size','brand_align','brand_offset_x','brand_offset_y','brand_auth_position','brand_frame'],
+        'acesso' => ['brand_name','brand_tagline','primary_color','logo_url','auth_eyebrow','auth_showcase_title','auth_showcase_subtitle','auth_location','auth_cover_image','auth_background_preset','auth_overlay','auth_tone','emblem_visible','emblem_source','emblem_image','emblem_size','emblem_opacity','emblem_align','emblem_align_v','emblem_offset_x','emblem_offset_y','emblem_rotate','login_title','login_subtitle','register_title','register_subtitle','forgot_title','forgot_subtitle','brand_logo_size','brand_align','brand_offset_x','brand_offset_y','brand_auth_position','brand_frame'],
         'aparencia' => ['brand_name','primary_color','logo_url','login_title','login_subtitle'],
         'boas-vindas' => ['hero_label','hero_title','hero_text','hero_text_2','hero_cta_primary','hero_cta_secondary','show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','stats_text','steps_text','features_text','presentation_eyebrow','presentation_title','presentation_subtitle','presentation_mission','presentation_pillars','presentation_modules'],
         'precos' => ['plans_label','plans_title','plans_text','plans_annual_label','plans_theme_color','plans_comparison_text','plans_faq_text'],

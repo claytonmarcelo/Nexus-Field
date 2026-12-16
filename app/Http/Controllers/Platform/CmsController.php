@@ -45,7 +45,7 @@ $rotulos = [
     'auth_eyebrow'=>'Etiqueta (eyebrow)','auth_showcase_title'=>'Título da vitrine de acesso','auth_showcase_subtitle'=>'Subtítulo da vitrine',
     'auth_location'=>'Localização exibida','auth_cover_image'=>'Imagem de capa (URL)','auth_background_preset'=>'Preset de fundo','auth_overlay'=>'Overlay (%)','auth_tone'=>'Tom',
     'emblem_visible'=>'Emblema visível','emblem_source'=>'Fonte do emblema','emblem_image'=>'Imagem do emblema (URL)','emblem_size'=>'Tamanho do emblema (px)',
-    'emblem_opacity'=>'Opacidade do emblema (%)','emblem_align'=>'Alinhamento do emblema','emblem_offset_x'=>'Deslocamento X','emblem_offset_y'=>'Deslocamento Y','emblem_rotate'=>'Rotação (graus)',
+    'emblem_opacity'=>'Opacidade do emblema (%)','emblem_align'=>'Alinhamento do emblema','emblem_align_v'=>'Alinhamento vertical do emblema','emblem_offset_x'=>'Deslocamento X','emblem_offset_y'=>'Deslocamento Y','emblem_rotate'=>'Rotação (graus)',
     'login_title'=>'Título do login','login_subtitle'=>'Subtítulo do login','register_title'=>'Título do cadastro','register_subtitle'=>'Subtítulo do cadastro',
     'forgot_title'=>'Título de recuperar senha','forgot_subtitle'=>'Subtítulo de recuperar senha','brand_logo_size'=>'Tamanho da logo (px)','brand_align'=>'Alinhamento da marca',
     'brand_offset_x'=>'Marca deslocamento X','brand_offset_y'=>'Marca deslocamento Y','brand_auth_position'=>'Posição da marca no acesso','brand_frame'=>'Moldura da marca',
@@ -63,7 +63,7 @@ $rotulos = [
 $campos = SiteContent::SECTIONS[$aba] ?? [];
 $longos = ['hero_text','hero_text_2','stats_text','steps_text','features_text','presentation_mission','presentation_pillars','presentation_modules','plans_text','plans_comparison_text','plans_faq_text','footer_description','og_description','auth_showcase_subtitle'];
 $toggles = ['show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','emblem_visible'];
-$opcoes = ['auth_background_preset'=>['padrao'=>'Padrão verde','escuro'=>'Escuro','claro'=>'Claro','gradiente'=>'Gradiente'],'auth_tone'=>['escuro'=>'Escuro','claro'=>'Claro','auto'=>'Automático'],'emblem_source'=>['logo'=>'Logo','imagem'=>'Imagem enviada'],'emblem_align'=>['centro'=>'Centro','esquerda'=>'Esquerda','direita'=>'Direita'],'brand_align'=>['centro'=>'Centro','esquerda'=>'Esquerda','direita'=>'Direita'],'brand_auth_position'=>['topo'=>'Topo','lateral'=>'Lateral'],'brand_frame'=>['nenhuma'=>'Nenhuma','suave'=>'Suave','destaque'=>'Destaque']];
+$opcoes = ['auth_background_preset'=>['padrao'=>'Esmeralda Profunda','escuro'=>'Ônix Sólido','claro'=>'Marfim Claro','gradiente'=>'Aurora Verde'],'auth_tone'=>['auto'=>'Automático','escuro'=>'Sempre escuro','claro'=>'Sempre claro'],'emblem_source'=>['logo'=>'Automático','oficial'=>'Emblema N oficial','imagem'=>'Imagem exclusiva'],'emblem_align'=>['esquerda'=>'Esquerda','centro'=>'Centralizado','direita'=>'Direita'],'emblem_align_v'=>['topo'=>'Topo','centro'=>'Centro','base'=>'Base'],'brand_align'=>['esquerda'=>'Esquerda','centro'=>'Centralizado','direita'=>'Direita'],'brand_auth_position'=>['topo'=>'Topo da capa','centro'=>'Centro da capa','formulario'=>'Acima do formulário'],'brand_frame'=>['destaque'=>'Com moldura','nenhuma'=>'Sem moldura']];
 $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload da capa','upload_emblem'=>'Upload do emblema'],'rodape'=>['upload_logo'=>'Upload da logo','upload_og'=>'Upload da imagem OG']][$aba] ?? [];
 
         return view('platform.cms.index', [
@@ -83,6 +83,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             'label' => ['required', 'string', 'max:120'],
             'show_brand' => ['nullable', 'boolean'],
             'enabled' => ['nullable', 'boolean'],
+            'speed' => ['nullable', 'integer', 'min:25', 'max:200'],
         ]);
 
         $companyId = TenantContext::id() ?? $request->user()?->company_id;
@@ -97,6 +98,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             (string) $validado['label'],
             $showBrand,
             $enabled,
+            (int) ($validado['speed'] ?? 100),
         );
 
         Auditor::gravar(
@@ -200,7 +202,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
      * real sem passar pelo middleware `guest` (que mandaria o usuário logado
      * ao dashboard), com formulários inertes só para visualização.
      */
-    public function preview(string $tela): Response
+    public function preview(Request $request, string $tela): Response
     {
         $view = match ($tela) {
             'login' => 'auth.login',
@@ -209,6 +211,6 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             default => abort(404),
         };
 
-        return response()->view($view, ['preview' => true]);
+        return response()->view($view, ['preview' => true, 'previewTema' => $request->query('tema') === 'claro' ? 'light' : 'dark']);
     }
 }
