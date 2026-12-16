@@ -37,7 +37,7 @@
 
         <section class="nf-auth-panel">
             <div class="nf-auth-actions">
-                <a class="nf-auth-site-link" href="{{ $back ?? route('welcome') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>{{ $label }}</a>
+                <a class="nf-auth-site-link" href="{{ $back ?? route('welcome') }}" aria-label="{{ $label }}" title="{{ $label }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
                 <x-ui.theme-toggle />
             </div>
             <main class="nf-auth-main" id="conteudo">
