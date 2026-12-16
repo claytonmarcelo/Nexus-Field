@@ -58,6 +58,8 @@
 .nf-brand-mark {
     width: 1.875rem;
     height: 1.875rem;
+    object-fit: contain;
+    object-position: center;
     flex: none;
     transition: transform var(--nf-duration) var(--nf-ease);
 }

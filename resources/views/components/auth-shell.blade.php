@@ -18,8 +18,9 @@
             </div>
             @if ($nfAuth['emblem_visible'] === '1')
                 <div class="nf-auth-emblem" style="opacity:{{ max(0,min(100,(int)$nfAuth['emblem_opacity']))/100 }};transform:translate({{ (int)$nfAuth['emblem_offset_x'] }}px,{{ (int)$nfAuth['emblem_offset_y'] }}px) rotate({{ (int)$nfAuth['emblem_rotate'] }}deg)">
-                    @if ($nfAuth['emblem_source'] === 'imagem' && $nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ max(120,min(340,(int)$nfAuth['emblem_size'] * 4)) }}">
-                    @else<img src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}" alt="" width="300" height="300">@endif
+                    @php($nfEmblemW = max(120, min(360, (int) $nfAuth['emblem_size'] > 90 ? (int) $nfAuth['emblem_size'] : (int) $nfAuth['emblem_size'] * 4)))
+                    @if ($nfAuth['emblem_source'] === 'imagem' && $nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">
+                    @else<img src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">@endif
                 </div>
             @endif
             <div class="nf-auth-showcase-copy">
