@@ -114,6 +114,7 @@
         <x-public-footer />
     </div>
 
+    <x-ui.loading-screen />
     <x-flash-messages />
 </body>
 </html>

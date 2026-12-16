@@ -189,7 +189,7 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::get('cms', [CmsController::class, 'index'])->name('platform.cms.index');
         Route::put('cms/preloader', [CmsController::class, 'updatePreloader'])->name('platform.cms.preloader.update');
         Route::get('cms/preview/{tela}', [CmsController::class, 'preview'])->whereIn('tela', ['login', 'cadastro', 'recuperar'])->name('platform.cms.preview');
-        Route::post('cms/{secao}/restaurar', [CmsController::class, 'restore'])->whereIn('secao', ['acesso', 'aparencia', 'boas-vindas', 'precos', 'rodape'])->name('platform.cms.restore');
+        Route::post('cms/{secao}/restaurar', [CmsController::class, 'restore'])->whereIn('secao', ['preloader', 'acesso', 'aparencia', 'boas-vindas', 'precos', 'rodape'])->name('platform.cms.restore');
         Route::put('cms/{secao}', [CmsController::class, 'updateSection'])->whereIn('secao', ['acesso', 'aparencia', 'boas-vindas', 'precos', 'rodape'])->name('platform.cms.section.update');
     });
 

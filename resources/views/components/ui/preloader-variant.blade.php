@@ -22,14 +22,10 @@
         <span class="nf-preloader-bars">
             <i></i><i></i><i></i><i></i>
         </span>
-        @if ($showBrand)
-            <span class="nf-preloader-brand">
-                <x-ui.brand-mark :lado="$lado" />
-            </span>
-        @endif
+        <span class="nf-preloader-brand" @unless($showBrand) hidden @endunless>
+            <x-ui.brand-mark :lado="$lado" />
+        </span>
     </div>
 
-    @if (filled($label))
-        <p class="nf-preloader-label mb-0">{{ $label }}</p>
-    @endif
+    <p class="nf-preloader-label mb-0" @unless(filled($label)) hidden @endunless>{{ $label }}</p>
 </div>

@@ -80,7 +80,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
     {
         $validado = $request->validate([
             'variant' => ['required', 'string', Rule::in(array_keys(PreloaderCatalog::VARIANTES))],
-            'label' => ['required', 'string', 'max:120'],
+            'label' => ['required', 'string', 'max:120', 'regex:/\\S/'],
             'show_brand' => ['nullable', 'boolean'],
             'enabled' => ['nullable', 'boolean'],
             'speed' => ['nullable', 'integer', 'min:25', 'max:200'],
@@ -188,10 +188,10 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
 
     public function restore(Request $request, string $secao): RedirectResponse
     {
-        abort_unless(array_key_exists($secao, SiteContent::SECTIONS), 404);
+        abort_unless($secao === 'preloader' || array_key_exists($secao, SiteContent::SECTIONS), 404);
         $companyId = TenantContext::id() ?? $request->user()?->company_id;
         abort_unless($companyId !== null, 403);
-        SiteContent::restore($companyId, $secao);
+        if ($secao === 'preloader') { PreloaderCatalog::restore($companyId); } else { SiteContent::restore($companyId, $secao); }
         Auditor::gravar('cms '.$secao.' restaurado', 'CMS', [], 'Padrões da aba '.$secao.' restaurados.');
         return redirect()->route('platform.cms.index', ['aba' => $secao === 'aparencia' ? 'acesso' : $secao])
             ->with('status', 'Padrões restaurados e publicados.');

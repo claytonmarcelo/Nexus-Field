@@ -141,4 +141,31 @@ class CmsSiteContentTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Indicador X')->assertSee('Passo unico CMS')
             ->assertSee('Recurso CMS')->assertSee('Pilar CMS');
     }
+
+    public function test_preloader_salva_restaura_e_reflete_global(): void
+    {
+        $root = $this->rootUser();
+        $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
+            'variant' => 'radar-sweep', 'label' => 'Sincronizando…',
+            'show_brand' => '0', 'enabled' => '1', 'speed' => 150,
+        ])->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
+        foreach (['cms_preloader_variant'=>'radar-sweep','cms_preloader_label'=>'Sincronizando…','cms_preloader_show_brand'=>'0','cms_preloader_enabled'=>'1','cms_preloader_speed'=>'150'] as $k=>$v) {
+            $this->assertDatabaseHas('company_settings', ['company_id'=>$root->company_id,'key'=>$k,'value'=>$v]);
+        }
+        $cfg = \App\Support\PreloaderCatalog::current();
+        $this->assertSame('radar-sweep', $cfg['variant']);
+        $this->assertFalse($cfg['show_brand']);
+        $this->assertSame(150, $cfg['speed']);
+        $this->post(route('logout'));
+        $this->get(route('login'))->assertOk()->assertSee('nf-preloader--radar-sweep', false)->assertSee('Sincronizando…');
+        $this->actingAs($root)->post(route('platform.cms.restore', 'preloader'))
+            ->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
+        $this->assertSame(\App\Support\PreloaderCatalog::DEFAULTS, \App\Support\PreloaderCatalog::current());
+        // Desativado: some do carregamento real.
+        $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
+            'variant'=>'orbital-gold','label'=>'Carregando…','speed'=>100,
+        ])->assertRedirect();
+        $this->post(route('logout'));
+        $this->get(route('login'))->assertOk()->assertDontSee('nf-loading-screen', false);
+    }
 }

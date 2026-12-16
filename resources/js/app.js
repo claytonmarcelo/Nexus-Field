@@ -23,6 +23,7 @@ import * as listas from './nexusfield/listas';
 import * as checkin from './nexusfield/checkin';
 import * as menu from './nexusfield/menu';
 import * as prefetch from './nexusfield/prefetch';
+import * as preloader from './nexusfield/preloader';
 
 window.Nf = {
     theme,
@@ -42,6 +43,7 @@ listas.init();
 checkin.init();
 menu.init();
 prefetch.init();
+preloader.init();
 
 /*
  * O editor rico (Summernote) só entra nas telas que têm campo de texto longo

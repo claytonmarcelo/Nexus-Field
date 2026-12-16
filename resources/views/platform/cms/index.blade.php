@@ -8,7 +8,7 @@
         <h2 class="nf-cms-title">Gerenciador do Site e Telas de Acesso</h2>
         <p class="nf-cms-sub mb-0">Personalize boas-vindas, apresentação, planos de preços, rodapé e as telas login, cadastro e recuperação com preview ao vivo.</p></div>
         <div class="nf-cms-actions"><span class="nf-cms-sync">Sincronizado com o banco</span>
-        @if ($aba !== 'preloader')<form method="POST" action="{{ route('platform.cms.restore', $aba) }}" onsubmit="return confirm('Restaurar o padrão desta aba?')">@csrf<button class="btn btn-link" type="submit">Restaurar padrão</button></form>@endif
+        <form method="POST" action="{{ route('platform.cms.restore', $aba) }}" onsubmit="return confirm('Restaurar o padrão desta aba?')">@csrf<button class="btn btn-link" type="submit">Restaurar padrão</button></form>
         <button class="btn btn-primary rounded-pill px-4" type="submit" form="nf-cms-form">Salvar alterações</button></div>
     </div>
     <ul class="nav nav-pills nf-cms-tabs mb-3" role="tablist">
@@ -65,8 +65,8 @@
                 <div class="col-12 col-xl-4">
                     <x-ui.card title="Palco de preview ao vivo" subtitle="Alterne entre fundo Escuro e Claro antes de salvar.">
                         <div class="d-flex gap-2 mb-3">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-nf-stage-tone="dark">Fundo Escuro</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-nf-stage-tone="light">Fundo Claro</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-nf-stage-tone="dark" aria-pressed="true">Fundo Escuro</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-nf-stage-tone="light" aria-pressed="false">Fundo Claro</button>
                         </div>
 
                         <div id="nf-cms-stage-box" class="nf-preloader-preview-box">
@@ -79,6 +79,7 @@
                                 :showBrand="(bool) old('show_brand', $preloader['show_brand'])" :speed="old('speed', $preloader['speed'] ?? 100)"
                             />
                         </div>
+                        <p id="nf-cms-enabled-status" class="small text-muted mt-2 mb-0" role="status"></p>
 
                         <div class="mt-3">
                             <x-ui.input label="Mensagem personalizada" name="label" id="nf-cms-label"
@@ -112,15 +113,21 @@
                 const stage = document.getElementById('nf-cms-stage');
                 const labelInput = document.getElementById('nf-cms-label');
                 const showBrandInput = document.getElementById('nf-cms-show-brand');
+                const enabledInput = document.getElementById('nf-cms-enabled');
+                const enabledStatus = document.getElementById('nf-cms-enabled-status');
 
                 function syncStage() {
                     if (!stage || !input) return;
                     const variant = input.value;
                     stage.className = stage.className.replace(/nf-preloader--(orbital-gold|hex-pulse|gold-bars|prism-orbit|shimmer-bar|morph-rings|coin-flip|radar-sweep|halo-breath)/g, 'nf-preloader--' + variant);
                     const lbl = stage.querySelector('.nf-preloader-label');
-                    if (lbl && labelInput) lbl.textContent = labelInput.value;
+                    if (lbl && labelInput) { lbl.textContent = labelInput.value; lbl.hidden = labelInput.value.trim() === ''; }
                     const brand = stage.querySelector('.nf-preloader-brand');
                     if (brand && showBrandInput) brand.hidden = !showBrandInput.checked;
+                    const ativo = !enabledInput || enabledInput.checked;
+                    stage.style.opacity = ativo ? '1' : '.35';
+                    stage.style.filter = ativo ? '' : 'grayscale(1)';
+                    if (enabledStatus) enabledStatus.textContent = ativo ? 'Preloader ativo: aparece nas transições de tela.' : 'Preloader desativado: não aparece nas transições (preview apenas ilustrativo).';
                 }
 
                 document.querySelectorAll('[data-nf-pick-variant]').forEach((btn) => {
@@ -142,12 +149,15 @@
                         const tone = btn.dataset.nfStageTone;
                         stage.classList.remove('nf-preloader--dark', 'nf-preloader--light');
                         stage.classList.add('nf-preloader--' + tone);
+                        document.querySelectorAll('[data-nf-stage-tone]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
                     });
                 });
 
                 if (labelInput) labelInput.addEventListener('input', syncStage);
                 if (showBrandInput) showBrandInput.addEventListener('change', syncStage);
-                const speed=document.getElementById('nf-cms-speed');if(speed)speed.addEventListener('input',()=>{document.getElementById('nf-cms-speed-out').textContent=speed.value+'%';if(stage)stage.style.setProperty('--nf-preloader-speed',speed.value/100);});
+                if (enabledInput) enabledInput.addEventListener('change', syncStage);
+                syncStage();
+                const speed=document.getElementById('nf-cms-speed');if(speed)speed.addEventListener('input',()=>{document.getElementById('nf-cms-speed-out').textContent=speed.value+'%';document.querySelectorAll('.nf-preloader').forEach((el)=>el.style.setProperty('--nf-preloader-speed',speed.value/100));});
             })();
         </script>
     @else

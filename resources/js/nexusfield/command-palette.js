@@ -1,14 +1,13 @@
 /*
  * Busca global (Ctrl+K / Cmd+K) filtrada pelos itens da sidebar visíveis ao
  * perfil autenticado, persistência do recolhimento da sidebar em localStorage,
- * fechamento da gaveta mobile com Esc e controle leve do overlay de preloader.
+ * fechamento da gaveta mobile com Esc.
  */
 const SIDEBAR_KEY = 'nf:sidebar-collapsed';
 
 export function init() {
     initSidebarPersistence();
     initCommandPalette();
-    initLoadingOverlay();
 }
 
 function initSidebarPersistence() {
@@ -143,51 +142,3 @@ function initCommandPalette() {
     });
 }
 
-function initLoadingOverlay() {
-    const overlay = document.getElementById('nf-loading-screen');
-    if (!overlay) {
-        return;
-    }
-
-    const hide = () => {
-        overlay.hidden = true;
-    };
-
-    window.addEventListener('pageshow', hide);
-    window.addEventListener('load', hide);
-
-    // Exibe o preloader apenas se uma navegação demorar mais de 260ms,
-    // preservando a sensação de velocidade instantânea em cliques rápidos.
-    document.addEventListener('click', (event) => {
-        const link = event.target?.closest?.('a[href]');
-        if (!link) return;
-        const href = link.getAttribute('href') || '';
-        if (
-            link.target === '_blank'
-            || event.ctrlKey
-            || event.metaKey
-            || event.shiftKey
-            || href.startsWith('#')
-            || href.startsWith('javascript:')
-            || link.hasAttribute('download')
-            || href.includes('/exportar')
-        ) {
-            return;
-        }
-
-        try {
-            const url = new URL(href, window.location.origin);
-            if (url.origin !== window.location.origin || url.href === window.location.href) {
-                return;
-            }
-        } catch {
-            return;
-        }
-
-        const timer = window.setTimeout(() => {
-            overlay.hidden = false;
-        }, 260);
-
-        window.addEventListener('pagehide', () => window.clearTimeout(timer), { once: true });
-    });
-}

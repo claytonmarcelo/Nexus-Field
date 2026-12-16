@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CompanySetting;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Catálogo das 9 animações oficiais do Preloader do NEXUS-FIELD e persistência
@@ -22,6 +23,8 @@ final class PreloaderCatalog
     public const KEY_ENABLED = 'cms_preloader_enabled';
 
     public const KEY_SPEED = 'cms_preloader_speed';
+
+    public const DEFAULTS = ['variant'=>'orbital-gold','label'=>'Carregando ambiente operacional…','show_brand'=>true,'enabled'=>true,'speed'=>100];
 
     /** @var array<string, array{nome: string, descricao: string}> */
     public const VARIANTES = [
@@ -66,17 +69,11 @@ final class PreloaderCatalog
     /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int} */
     public static function current(?int $companyId = null): array
     {
-        $id = $companyId ?? TenantContext::id();
+        $id = $companyId ?? SiteContent::ownerCompanyId() ?? TenantContext::id();
         $cacheKey = self::CACHE_KEY.':'.($id ?? 'global');
 
         return Cache::remember($cacheKey, 120, static function () use ($id): array {
-            $defaults = [
-                'variant' => 'orbital-gold',
-                'label' => 'Carregando ambiente operacional…',
-                'show_brand' => true,
-                'enabled' => true,
-                'speed' => 100,
-            ];
+            $defaults = self::DEFAULTS;
 
             if ($id === null) {
                 return $defaults;
@@ -97,7 +94,7 @@ final class PreloaderCatalog
 
             return [
                 'variant' => $variant,
-                'label' => (string) ($valores[self::KEY_LABEL] ?? $defaults['label']),
+                'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
                 'show_brand' => isset($valores[self::KEY_SHOW_BRAND])
                     ? filter_var($valores[self::KEY_SHOW_BRAND], FILTER_VALIDATE_BOOLEAN)
                     : $defaults['show_brand'],
@@ -119,14 +116,33 @@ final class PreloaderCatalog
             self::KEY_SPEED => (string) max(25, min(200, $speed)),
         ];
 
-        foreach ($pares as $chave => $valor) {
-            CompanySetting::query()->anyCompany()->updateOrCreate(
-                ['company_id' => $companyId, 'key' => $chave],
-                ['value' => $valor],
-            );
-        }
+        DB::transaction(static function () use ($companyId, $pares): void {
+            foreach ($pares as $chave => $valor) {
+                CompanySetting::query()->anyCompany()->updateOrCreate(
+                    ['company_id' => $companyId, 'key' => $chave],
+                    ['value' => $valor],
+                );
+            }
+        });
 
+        self::forgetCache($companyId);
+    }
+
+    public static function restore(int $companyId): void
+    {
+        CompanySetting::query()->anyCompany()->where('company_id', $companyId)
+            ->whereIn('key', [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED])
+            ->delete();
+        self::forgetCache($companyId);
+    }
+
+    private static function forgetCache(int $companyId): void
+    {
         Cache::forget(self::CACHE_KEY.':'.$companyId);
         Cache::forget(self::CACHE_KEY.':global');
+        $owner = SiteContent::ownerCompanyId();
+        if ($owner !== null) { Cache::forget(self::CACHE_KEY.':'.$owner); }
+        $tenant = TenantContext::id();
+        if ($tenant !== null) { Cache::forget(self::CACHE_KEY.':'.$tenant); }
     }
 }
