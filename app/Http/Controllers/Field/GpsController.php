@@ -59,15 +59,22 @@ class GpsController extends Controller
         $usuario = $request->user();
         $tecnico = $usuario->technician;
 
+        // Colunas/relações reais de ServiceOrder: scheduled_starts_at, client,
+        // technician_id direto e assignments (não há address/technicians).
         $ordensQuery = ServiceOrder::query()
-            ->with(['client:id,name', 'address'])
-            ->whereIn('status', ['open', 'scheduled', 'in_progress'])
-            ->latest('scheduled_at')
+            ->with(['client:id,name'])
+            ->whereIn('status', ['open', 'in_progress', 'on_hold'])
+            ->latest('scheduled_starts_at')
             ->latest('id')
             ->limit(15);
 
         if ($tecnico !== null) {
-            $ordensQuery->whereHas('technicians', fn (Builder $q) => $q->where('technicians.id', $tecnico->id));
+            $ordensQuery->where(function (Builder $q) use ($tecnico): void {
+                $q->where('technician_id', $tecnico->id)
+                    ->orWhereHas('assignments', fn (Builder $a) => $a
+                        ->where('technician_id', $tecnico->id)
+                        ->whereNull('released_at'));
+            });
         }
 
         $ordens = $ordensQuery->get();

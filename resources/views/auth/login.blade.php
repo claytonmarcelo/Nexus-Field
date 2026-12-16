@@ -1,6 +1,6 @@
 <x-auth-shell
-    title="Seja bem‑vindo"
-    subtitle="Insira os seus dados para continuar"
+     :title="\App\Support\SiteContent::get('login_title')"
+     :subtitle="\App\Support\SiteContent::get('login_subtitle')"
     :back="route('welcome')"
     label="Voltar para a apresentação"
 >
@@ -8,7 +8,7 @@
          depois de tentativa falha, e a senha nunca volta. Os valores de
          `autocomplete` dizem ao gerenciador de senhas quais são os campos, sem
          truques; o bfcache é limpo por resources/js/nexusfield/session.js. --}}
-    <form method="POST" action="{{ route('login') }}" data-nf-guard data-nf-login novalidate>
+    <form method="POST" action="{{ route('login') }}" data-nf-guard data-nf-login novalidate @if ($preview ?? false) onsubmit="return false" @endif>
         @csrf
 
         <x-ui.input
@@ -36,7 +36,7 @@
             </div>
 
             @if (Route::has('password.request'))
-                <a class="nf-auth-link" href="{{ route('password.request') }}">Esqueceu a senha?</a>
+                <a class="nf-auth-link" href="{{ ($preview ?? false) ? route('platform.cms.preview', 'recuperar') : route('password.request') }}">Esqueceu a senha?</a>
             @endif
         </div>
 
@@ -46,6 +46,6 @@
     </form>
 
     <p class="nf-auth-back">
-        <a href="{{ route('register') }}">Não tem uma conta? Criar conta</a>
+        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'cadastro') : route('register') }}">Não tem uma conta? Criar conta</a>
     </p>
 </x-auth-shell>

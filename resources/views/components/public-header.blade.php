@@ -5,11 +5,10 @@
 <header class="nf-public-header">
     <div class="container">
         <div class="nf-public-header-inner">
-            <a class="nf-brand" href="{{ route('welcome') }}" aria-label="NEXUS-FIELD, página inicial">
+            <a class="nf-brand" href="{{ route('welcome') }}" aria-label="{{ \App\Support\SiteContent::get('brand_name') }}, página inicial">
                 <x-ui.brand-mark lado="30" />
-                <span class="nf-wordmark">
-                    <span class="nf-wordmark-lead">NEXUS</span><span class="nf-wordmark-tail">-FIELD</span>
-                </span>
+                @php($nfMarca = \App\Support\SiteContent::get('brand_name'))
+                <span class="nf-wordmark">@if (str_contains($nfMarca, '-'))<span class="nf-wordmark-lead">{{ strstr($nfMarca, '-', true) }}</span><span class="nf-wordmark-tail">{{ strstr($nfMarca, '-') }}</span>@else{{ $nfMarca }}@endif</span>
             </a>
 
             <div class="nf-public-header-actions">

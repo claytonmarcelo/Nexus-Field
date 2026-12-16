@@ -1,10 +1,10 @@
 <x-auth-shell
-    title="Criar conta"
-    subtitle="Inicie a sua jornada conosco"
-    :back="route('login')"
+    :title="\App\Support\SiteContent::get('register_title')"
+    :subtitle="\App\Support\SiteContent::get('register_subtitle')"
+    :back="($preview ?? false) ? route('platform.cms.preview', 'login') : route('login')"
     label="Voltar para a entrada"
 >
-    <form method="POST" action="{{ route('register.store') }}" data-nf-guard novalidate>
+    <form method="POST" action="{{ route('register.store') }}" data-nf-guard novalidate @if ($preview ?? false) onsubmit="return false" @endif>
         @csrf
 
         <x-ui.input
@@ -52,6 +52,6 @@
     </p>
 
     <p class="nf-auth-back">
-        <a href="{{ route('login') }}">Já tem uma conta? Entrar</a>
+        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'login') : route('login') }}">Já tem uma conta? Entrar</a>
     </p>
 </x-auth-shell>

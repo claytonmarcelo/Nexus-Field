@@ -143,46 +143,69 @@
                 if (showBrandInput) showBrandInput.addEventListener('change', syncStage);
             })();
         </script>
-    @elseif ($aba === 'aparencia')
-        <x-ui.card title="Telas de Acesso & Preview"
-            subtitle="Login, Cadastro e Recuperar Senha com fundo limpo (sem linhas ou grades), paleta verde/preto/branco e suporte a Claro/Escuro.">
-            <div class="d-flex flex-wrap gap-2">
-                <x-ui.button variant="soft-primary" size="sm" :href="route('login')" target="_blank" rel="noopener" icon="fa-solid fa-right-to-bracket">
-                    Visualizar tela de Login
-                </x-ui.button>
-                <x-ui.button variant="ghost" size="sm" :href="route('register')" target="_blank" rel="noopener" icon="fa-solid fa-user-plus">
-                    Visualizar Cadastro
-                </x-ui.button>
-                <x-ui.button variant="ghost" size="sm" :href="route('password.request')" target="_blank" rel="noopener" icon="fa-solid fa-key">
-                    Visualizar Recuperar Senha
-                </x-ui.button>
-            </div>
-        </x-ui.card>
-    @elseif ($aba === 'boas-vindas')
-        <x-ui.card title="Página de Boas‑vindas (Vitrine)"
-            subtitle="Vitrine pública otimizada com bundle leve, logo transparente e acesso direto aos planos.">
-            <x-ui.button variant="primary" size="sm" :href="route('welcome')" target="_blank" rel="noopener" icon="fa-solid fa-globe">
-                Abrir página inicial pública
-            </x-ui.button>
-        </x-ui.card>
-    @elseif ($aba === 'precos')
-        <x-ui.card title="Tabela de Preços Comercial"
-            subtitle="Edite valores, estrelas, ícones, limites e recursos liberados por plano em tempo real.">
-            <div class="d-flex flex-wrap gap-2">
-                <x-ui.button variant="primary" size="sm" :href="route('platform.plans.index')" icon="fa-solid fa-tags">
-                    Gerenciar planos comerciais
-                </x-ui.button>
-                <x-ui.button variant="ghost" size="sm" :href="route('plans.index')" target="_blank" rel="noopener" icon="fa-solid fa-eye">
-                    Ver tabela pública de preços
-                </x-ui.button>
-            </div>
-        </x-ui.card>
     @else
-        <x-ui.card title="Rodapé & Identidade Visual"
-            subtitle="Personalize a marca da empresa (upload drag‑and‑drop com limpeza de EXIF), contato e preferências.">
-            <x-ui.button variant="primary" size="sm" :href="route('settings.index')" icon="fa-solid fa-sliders">
-                Abrir Configurações & Marca
-            </x-ui.button>
-        </x-ui.card>
+        <form method="POST" action="{{ route('platform.cms.section.update', $aba) }}" enctype="multipart/form-data" data-nf-guard novalidate>
+            @csrf
+            @method('PUT')
+            <x-ui.card :title="$abas[$aba]" subtitle="Salvar publica imediatamente no site público e nas telas de acesso. Uploads até 512 KB ficam no banco (disco de produção é efêmero).">
+                <div class="row g-3">
+                    @foreach ($campos as $campo)
+                        <div class="col-12 col-md-6">
+                            @if (in_array($campo, $toggles, true))
+                                <div class="form-check form-switch mt-4">
+                                    <input class="form-check-input" type="checkbox" name="{{ $campo }}" value="1" id="cms-{{ $campo }}" @checked(old($campo, $site[$campo] ?? '1') === '1')>
+                                    <label class="form-check-label" for="cms-{{ $campo }}">{{ $rotulos[$campo] ?? $campo }}</label>
+                                </div>
+                            @elseif (in_array($campo, $longos, true))
+                                <x-ui.textarea :label="$rotulos[$campo] ?? $campo" :name="$campo" :value="old($campo, $site[$campo] ?? '')" rows="3" />
+                            @else
+                                <x-ui.input :label="$rotulos[$campo] ?? $campo" :name="$campo"
+                                    :type="in_array($campo, ['primary_color','plans_theme_color'], true) ? 'color' : 'text'"
+                                    :value="old($campo, $site[$campo] ?? '')" />
+                            @endif
+                        </div>
+                    @endforeach
+                    @foreach ($uploads as $nome => $rotulo)
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="cms-{{ $nome }}">{{ $rotulo }} (máx. 512 KB)</label>
+                            <input class="form-control" type="file" name="{{ $nome }}" id="cms-{{ $nome }}" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                        </div>
+                    @endforeach
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <x-ui.button type="submit" variant="primary" icon="fa-solid fa-floppy-disk" data-loading="false">Salvar e publicar</x-ui.button>
+                    @if ($aba === 'precos')
+                        <x-ui.button variant="soft-primary" size="sm" :href="route('platform.plans.index')" icon="fa-solid fa-tags">Planos comerciais (valores)</x-ui.button>
+                    @endif
+                </div>
+            </x-ui.card>
+        </form>
+        <form method="POST" action="{{ route('platform.cms.restore', $aba) }}" class="mt-2" onsubmit="return confirm('Restaurar os padrões desta aba?')">
+            @csrf
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Restaurar padrões desta aba</button>
+        </form>
+
+        @if ($aba === 'acesso')
+            <x-ui.card title="Preview embutido" class="mt-3" subtitle="Pré-visualização nesta página, sem sair do CMS. Formulários do preview são só para visualização.">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @foreach (['login'=>'Visualizar tela de Login','cadastro'=>'Visualizar Cadastro','recuperar'=>'Visualizar Recuperar Senha'] as $tela => $rotulo)
+                        <button type="button" class="btn btn-sm {{ $tela === 'login' ? 'btn-primary' : 'btn-outline-secondary' }}"
+                            data-nf-preview-tela="{{ $tela }}" data-nf-preview-url="{{ route('platform.cms.preview', $tela) }}">{{ $rotulo }}</button>
+                    @endforeach
+                </div>
+                <iframe id="nf-cms-preview" title="Pré-visualização da tela de acesso" src="{{ route('platform.cms.preview', 'login') }}"
+                    style="width:100%;height:720px;border:1px solid var(--nf-line,#dee2e6);border-radius:.5rem" loading="lazy"></iframe>
+                <script>
+                    (function(){const f=document.getElementById('nf-cms-preview');document.querySelectorAll('[data-nf-preview-tela]').forEach(b=>b.addEventListener('click',()=>{if(f)f.src=b.dataset.nfPreviewUrl;document.querySelectorAll('[data-nf-preview-tela]').forEach(o=>{o.classList.toggle('btn-primary',o===b);o.classList.toggle('btn-outline-secondary',o!==b);});}));})();
+                </script>
+            </x-ui.card>
+        @endif
+        @if ($aba === 'rodape')
+            <x-ui.card title="Preview OG/SEO" class="mt-3" subtitle="Como o site aparece ao compartilhar o link.">
+                <strong>{{ $site['og_title'] }}</strong>
+                <p class="mb-1">{{ $site['og_description'] }}</p>
+                @if ($site['og_image'])<img src="{{ $site['og_image'] }}" alt="Imagem OG" style="max-width:480px;width:100%;border-radius:.5rem">@endif
+            </x-ui.card>
+        @endif
     @endif
 </x-layouts.app>

@@ -3,14 +3,21 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16a34a">
+@php($nfSite = \App\Support\SiteContent::current())
+<meta name="theme-color" content="{{ $nfSite['primary_color'] }}">
+<style>:root{--nf-primary:{{ $nfSite['primary_color'] }};--bs-primary:{{ $nfSite['primary_color'] }};--bs-link-color:{{ $nfSite['primary_color'] }}}</style>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="NEXUS-FIELD">
+<meta name="apple-mobile-web-app-title" content="{{ $nfSite['brand_name'] }}">
 
 @if ($description)
     <meta name="description" content="{{ $description }}">
 @endif
+<meta property="og:title" content="{{ $nfSite['og_title'] ?: $title }}">
+<meta property="og:description" content="{{ $nfSite['og_description'] ?: $description }}">
+<meta property="og:type" content="website">
+@if ($nfSite['og_image'])<meta property="og:image" content="{{ $nfSite['og_image'] }}">@endif
+<meta name="twitter:card" content="summary_large_image">
 
 <title>{{ $title }}</title>
 

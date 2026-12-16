@@ -17,6 +17,7 @@ use App\Models\Technician;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Indicadores do painel, todos consultados no MySQL da empresa do contexto.
@@ -31,6 +32,12 @@ class DashboardMetrics
 
     /** @return array<string, mixed> */
     public function toArray(): array
+    {
+        $key = 'dashboard:metrics:'.($this->usuario->company_id ?? 0).':'.$this->usuario->id;
+        return Cache::remember($key, 60, fn (): array => $this->compute());
+    }
+
+    private function compute(): array
     {
         $painel = [
             'kpis' => [],
@@ -464,21 +471,31 @@ class DashboardMetrics
         }
 
         // Consolida em aberto e vencidos de receita/despesa em uma única ida ao banco.
-        $pagoSql = FinancialRecord::pagoSql();
         $hojeData = today()->toDateString();
 
+        // Pagamentos agregados em subconsulta: somar subquery correlacionada
+        // com GROUP BY quebra no ONLY_FULL_GROUP_BY (MySQL/TiDB).
         $totaisPorTipo = FinancialRecord::query()
             ->emAberto()
+            ->leftJoinSub(
+                Payment::query()
+                    ->selectRaw('financial_record_id, sum(amount) as pago_total')
+                    ->groupBy('financial_record_id'),
+                'pagamentos_agregados',
+                'pagamentos_agregados.financial_record_id',
+                '=',
+                'financial_records.id',
+            )
             ->selectRaw(
-                'type, '
+                'financial_records.type as type, '
                 .'coalesce(sum(financial_records.amount), 0) as bruto, '
-                ."coalesce(sum({$pagoSql}), 0) as pago, "
-                .'sum(case when date(due_date) < ? then 1 else 0 end) as vencido_qtd, '
-                .'coalesce(sum(case when date(due_date) < ? then financial_records.amount else 0 end), 0) as vencido_bruto, '
-                ."coalesce(sum(case when date(due_date) < ? then {$pagoSql} else 0 end), 0) as vencido_pago",
+                .'coalesce(sum(coalesce(pagamentos_agregados.pago_total, 0)), 0) as pago, '
+                .'sum(case when date(financial_records.due_date) < ? then 1 else 0 end) as vencido_qtd, '
+                .'coalesce(sum(case when date(financial_records.due_date) < ? then financial_records.amount else 0 end), 0) as vencido_bruto, '
+                .'coalesce(sum(case when date(financial_records.due_date) < ? then coalesce(pagamentos_agregados.pago_total, 0) else 0 end), 0) as vencido_pago',
                 [$hojeData, $hojeData, $hojeData],
             )
-            ->groupBy('type')
+            ->groupBy('financial_records.type')
             ->get()
             ->keyBy('type');
 

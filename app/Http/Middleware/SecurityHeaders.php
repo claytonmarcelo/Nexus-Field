@@ -19,7 +19,7 @@ class SecurityHeaders
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
         'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(self), payment=()',
-        'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:",
+        'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:",
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -28,6 +28,15 @@ class SecurityHeaders
 
         foreach (self::CABECALHOS as $nome => $valor) {
             $response->headers->set($nome, $valor);
+        }
+
+        // Preview do CMS embute as telas de acesso em iframe da mesma origem.
+        if ($request->routeIs('platform.cms.preview')) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+            $response->headers->set(
+                'Content-Security-Policy',
+                str_replace("frame-ancestors 'none'", "frame-ancestors 'self'", self::CABECALHOS['Content-Security-Policy']),
+            );
         }
 
         // HSTS só faz sentido em HTTPS: em HTTP o navegador ignoraria a diretiva,

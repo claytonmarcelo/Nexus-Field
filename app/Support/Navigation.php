@@ -195,7 +195,7 @@ class Navigation
                         'icon' => 'fa-solid fa-shield-halved',
                     ],
                     [
-                        'label' => 'CMS & Preloader',
+                        'label' => 'CMS & Site Público',
                         'route' => 'platform.cms.index',
                         'permission' => 'settings.manage',
                         'root' => true,
@@ -223,11 +223,17 @@ class Navigation
                         'icon' => 'fa-solid fa-diagram-project',
                     ],
                     [
-                        'label' => 'Status do sistema',
+                        'label' => 'Status, Cron & Backups',
                         'route' => 'platform.status.index',
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-heart-pulse',
+                    ],
+                    [
+                        'label' => 'E-mail & SMTP',
+                        'route' => 'settings.index',
+                        'permission' => 'settings.view',
+                        'icon' => 'fa-solid fa-envelope-open-text',
                     ],
                     [
                         'label' => 'Segurança & Proteção',
@@ -235,6 +241,23 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-user-lock',
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Minha Conta',
+                'items' => [
+                    [
+                        'label' => 'Meu Perfil',
+                        'route' => 'profile.show',
+                        'permission' => null,
+                        'icon' => 'fa-regular fa-id-badge',
+                    ],
+                    [
+                        'label' => 'Editar dados & segurança',
+                        'route' => 'profile.show',
+                        'permission' => null,
+                        'icon' => 'fa-solid fa-user-pen',
                     ],
                 ],
             ],
@@ -299,6 +322,7 @@ class Navigation
                         : route($item['route']),
                     'icon' => $item['icon'],
                     'locked' => $bloqueadoPeloPlano,
+                    'badge' => $item['route'] === 'notifications.index' ? (NotificationBadge::para($user)['pendentes'] ?? 0) : null,
                     'active' => ! $bloqueadoPeloPlano && (request()->routeIs($item['route'])
                         || request()->routeIs(static::familia($item['route']))),
                 ];

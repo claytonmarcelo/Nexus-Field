@@ -112,7 +112,7 @@
                                             </span>
                                         </td>
                                         <td class="nf-mono small">
-                                            {{ $ordem->scheduled_at ? Formatters::dateTime($ordem->scheduled_at) : '—' }}
+                                            {{ $ordem->scheduled_starts_at ? Formatters::dateTime($ordem->scheduled_starts_at) : '—' }}
                                         </td>
                                         <td class="text-end">
                                             <x-ui.button variant="soft-primary" size="sm" :href="route('orders.show', $ordem)"

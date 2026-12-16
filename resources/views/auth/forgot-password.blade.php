@@ -1,10 +1,10 @@
 <x-auth-shell
-    title="Recuperar senha"
-    subtitle="Informe o e‑mail da sua conta"
-    :back="route('login')"
+    :title="\App\Support\SiteContent::get('forgot_title')"
+    :subtitle="\App\Support\SiteContent::get('forgot_subtitle')"
+    :back="($preview ?? false) ? route('platform.cms.preview', 'login') : route('login')"
     label="Voltar para a entrada"
 >
-    <form method="POST" action="{{ route('password.email') }}" data-nf-guard novalidate>
+    <form method="POST" action="{{ route('password.email') }}" data-nf-guard novalidate @if ($preview ?? false) onsubmit="return false" @endif>
         @csrf
 
         <x-ui.input
@@ -23,6 +23,6 @@
     </form>
 
     <p class="nf-auth-back">
-        <a href="{{ route('login') }}">Lembrou a senha? Entrar</a>
+        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'login') : route('login') }}">Lembrou a senha? Entrar</a>
     </p>
 </x-auth-shell>

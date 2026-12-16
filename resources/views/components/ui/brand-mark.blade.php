@@ -11,7 +11,7 @@
 
 <img
     class="nf-brand-mark{{ $animacao ? ' nf-brand-mark--'.$animacao : '' }}"
-    src="{{ asset('img/'.$arquivo.'.png') }}"
+    src="{{ \App\Support\SiteContent::get('logo_url') ?: asset('img/'.$arquivo.'.png') }}"
     width="{{ $lado }}"
     height="{{ $lado }}"
     style="width: {{ $lado / 16 }}rem; height: {{ $lado / 16 }}rem"

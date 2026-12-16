@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <x-site-head
-        :title="'Planos — '.config('app.name', 'NEXUS-FIELD')"
+        :title="'Planos — '.\App\Support\SiteContent::get('brand_name')"
         description="Compare limites de usuários, técnicos, clientes e módulos liberados por plano no NEXUS-FIELD."
         :leve="true"
     />
@@ -17,12 +17,9 @@
             <section class="nf-section">
                 <div class="container">
                     <header class="nf-section-head">
-                        <p class="nf-label">Planos e capacidade</p>
-                        <h1 class="nf-display nf-section-title">Capacidade alinhada à sua operação</h1>
-                        <p class="nf-section-text">
-                            Escolha o plano que corresponde ao porte da sua equipe. Os módulos contratados
-                            são liberados automaticamente após a confirmação do pagamento.
-                        </p>
+                        <p class="nf-label">{{ \App\Support\SiteContent::get('plans_label') }}</p>
+                        <h1 class="nf-display nf-section-title">{{ \App\Support\SiteContent::get('plans_title') }}</h1>
+                        <p class="nf-section-text">{{ \App\Support\SiteContent::get('plans_text') }}</p>
                     </header>
 
                     @if ($planos->isEmpty())

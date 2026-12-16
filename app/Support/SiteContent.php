@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\CompanySetting;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Conteúdo editável do site público (CMS): identidade, boas-vindas, preços e
+ * rodapé. Persiste em `company_settings` da empresa da conta raiz — mesmo
+ * padrão do Preloader — e as telas públicas leem daqui com fallback para os
+ * textos atuais quando nada foi salvo.
+ */
+final class SiteContent
+{
+    private static array $memo = [];
+
+    public const CACHE_KEY = 'cms:site:config:v1';
+
+    /** Defaults = textos atuais das views públicas/auth. @var array<string, string> */
+    public const DEFAULTS = [
+        // Aparência & marca
+        'brand_name' => 'NEXUS-FIELD',
+        'primary_color' => '#1c6b28',
+        'logo_url' => '',
+        'login_title' => 'Seja bem‑vindo',
+        'login_subtitle' => 'Insira os seus dados para continuar',
+        // Boas-vindas
+        'hero_label' => 'Plataforma operacional de campo',
+        'hero_title' => 'Gestão de campo sem planilhas paralelas',
+        'hero_text' => 'Centralize ordens de serviço, chamados, agenda técnica, check‑in com GPS, movimentação de estoque e carteira financeira em uma única fonte de verdade.',
+        'hero_text_2' => 'A equipe externa registra cada atendimento em tempo real e a gestão acompanha indicadores, prazos e histórico auditável sem retrabalho.',
+        // Preços & planos
+        'plans_label' => 'Planos e capacidade',
+        'plans_title' => 'Capacidade alinhada à sua operação',
+        'plans_text' => 'Escolha o plano que corresponde ao porte da sua equipe. Os módulos contratados são liberados automaticamente após a confirmação do pagamento.',
+        // Rodapé & contato
+        'footer_copyright' => '© 2026 NEXUS-FIELD',
+        'footer_credit' => 'Desenvolvido por Clayton Marcelo',
+        'contact_email' => '',
+        'contact_phone' => '',
+        // Telas de Acesso & Preview (equivalente ao CMS do Nexus Control)
+        'brand_tagline' => 'Gestão de operações em campo',
+        'auth_eyebrow' => 'Plataforma operacional de campo',
+        'auth_showcase_title' => 'Gestão de campo sem planilhas paralelas',
+        'auth_showcase_subtitle' => 'Ordens, chamados, agenda e GPS em uma única fonte de verdade.',
+        'auth_location' => '',
+        'auth_cover_image' => '',
+        'auth_background_preset' => 'padrao',
+        'auth_overlay' => '40',
+        'auth_tone' => 'escuro',
+        'emblem_visible' => '1',
+        'emblem_source' => 'logo',
+        'emblem_image' => '',
+        'emblem_size' => '64',
+        'emblem_opacity' => '100',
+        'emblem_align' => 'centro',
+        'emblem_offset_x' => '0',
+        'emblem_offset_y' => '0',
+        'emblem_rotate' => '0',
+        'register_title' => 'Criar conta',
+        'register_subtitle' => 'Cadastre sua empresa para começar',
+        'forgot_title' => 'Recuperar senha',
+        'forgot_subtitle' => 'Enviaremos um link para o seu e‑mail',
+        'brand_logo_size' => '64',
+        'brand_align' => 'centro',
+        'brand_offset_x' => '0',
+        'brand_offset_y' => '0',
+        'brand_auth_position' => 'topo',
+        'brand_frame' => 'nenhuma',
+        // Boas-vindas & Apresentação
+        'hero_cta_primary' => 'Começar agora',
+        'hero_cta_secondary' => 'Ver planos',
+        'show_stats' => '1',
+        'show_steps' => '1',
+        'show_features' => '1',
+        'stats_text' => '',
+        'steps_text' => '',
+        'features_text' => '',
+        'presentation_eyebrow' => 'Apresentação',
+        'presentation_title' => 'Um sistema, ponta a ponta',
+        'presentation_subtitle' => 'Operação, estoque, financeiro e governança na mesma base.',
+        'presentation_mission' => '',
+        'presentation_pillars' => '',
+        'presentation_modules' => '',
+        // Tabela de Preços
+        'plans_annual_label' => 'Anual',
+        'plans_theme_color' => '#1c6b28',
+        'plans_comparison_text' => '',
+        'plans_faq_text' => '',
+        // Rodapé & Identidade / OG
+        'footer_description' => 'Gestão de operações em campo com ordens, chamados, agenda, GPS, estoque e financeiro.',
+        'contact_address' => '',
+        'contact_hours' => '',
+        'og_title' => 'NEXUS-FIELD — Gestão de operações em campo',
+        'og_description' => 'Ordens, chamados, agenda técnica, check-in com GPS, estoque e financeiro em uma única plataforma.',
+        'og_image' => '',
+    ];
+
+    /** Campos por aba do CMS. @var array<string, list<string>> */
+    public const SECTIONS = [
+        'acesso' => ['brand_name','brand_tagline','primary_color','logo_url','auth_eyebrow','auth_showcase_title','auth_showcase_subtitle','auth_location','auth_cover_image','auth_background_preset','auth_overlay','auth_tone','emblem_visible','emblem_source','emblem_image','emblem_size','emblem_opacity','emblem_align','emblem_offset_x','emblem_offset_y','emblem_rotate','login_title','login_subtitle','register_title','register_subtitle','forgot_title','forgot_subtitle','brand_logo_size','brand_align','brand_offset_x','brand_offset_y','brand_auth_position','brand_frame'],
+        'aparencia' => ['brand_name','primary_color','logo_url','login_title','login_subtitle'],
+        'boas-vindas' => ['hero_label','hero_title','hero_text','hero_text_2','hero_cta_primary','hero_cta_secondary','show_stats','show_steps','show_features','stats_text','steps_text','features_text','presentation_eyebrow','presentation_title','presentation_subtitle','presentation_mission','presentation_pillars','presentation_modules'],
+        'precos' => ['plans_label','plans_title','plans_text','plans_annual_label','plans_theme_color','plans_comparison_text','plans_faq_text'],
+        'rodape' => ['footer_description','footer_copyright','footer_credit','contact_email','contact_phone','contact_address','contact_hours','logo_url','og_title','og_description','og_image'],
+    ];
+
+    private static function key(string $field): string
+    {
+        return 'cms_site_'.$field;
+    }
+
+    /** Empresa dona do conteúdo público: a da conta raiz. */
+    public static function ownerCompanyId(): ?int
+    {
+        try {
+            if (! Schema::hasTable('users')) {
+                return null;
+            }
+
+            return Cache::remember(self::CACHE_KEY.':owner', 3600, static function (): ?int {
+                $id = User::query()->where('is_root', true)->value('company_id');
+
+                return $id !== null ? (int) $id : null;
+            });
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @return array<string, string> */
+    public static function current(?int $companyId = null): array
+    {
+        $id = $companyId ?? TenantContext::id() ?? self::ownerCompanyId();
+
+        if ($id === null) {
+            return self::DEFAULTS;
+        }
+
+        if (isset(self::$memo[$id])) { return self::$memo[$id]; }
+        try {
+            return self::$memo[$id] = Cache::remember(self::CACHE_KEY.':'.$id, 3600, static function () use ($id): array {
+                $keys = array_map(self::key(...), array_keys(self::DEFAULTS));
+                $rows = CompanySetting::query()->anyCompany()
+                    ->where('company_id', $id)
+                    ->whereIn('key', $keys)
+                    ->pluck('value', 'key');
+
+                $config = self::DEFAULTS;
+                foreach (self::DEFAULTS as $field => $default) {
+                    $raw = $rows[self::key($field)] ?? null;
+                    // Aceita o formato ['value' => x] (Settings) e string crua (Preloader).
+                    $value = is_array($raw) ? ($raw['value'] ?? null) : $raw;
+                    if (is_string($value) && trim($value) !== '') {
+                        $config[$field] = $value;
+                    } elseif (is_string($value) && $default === '') {
+                        $config[$field] = '';
+                    }
+                }
+
+                if (! preg_match('/^#[0-9a-fA-F]{6}$/', $config['primary_color'])) {
+                    $config['primary_color'] = self::DEFAULTS['primary_color'];
+                }
+
+                return $config;
+            });
+        } catch (\Throwable) {
+            return self::DEFAULTS;
+        }
+    }
+
+    public static function restore(int $companyId, ?string $secao = null): void
+    {
+        $fields = $secao !== null && isset(self::SECTIONS[$secao]) ? self::SECTIONS[$secao] : array_keys(self::DEFAULTS);
+        CompanySetting::query()->anyCompany()->where('company_id', $companyId)
+            ->whereIn('key', array_map(self::key(...), $fields))->delete();
+        Cache::forget(self::CACHE_KEY.':'.$companyId);
+    }
+
+    public static function get(string $field, ?int $companyId = null): string
+    {
+        return self::current($companyId)[$field] ?? (self::DEFAULTS[$field] ?? '');
+    }
+
+    /** @param array<string, string|null> $values */
+    public static function save(int $companyId, array $values): void
+    {
+        foreach ($values as $field => $value) {
+            if (! array_key_exists($field, self::DEFAULTS)) {
+                continue;
+            }
+
+            CompanySetting::query()->anyCompany()->updateOrCreate(
+                ['company_id' => $companyId, 'key' => self::key($field)],
+                ['value' => ['value' => trim((string) $value)]],
+            );
+        }
+
+        unset(self::$memo[$companyId]);
+        Cache::forget(self::CACHE_KEY.':'.$companyId);
+        Cache::forget(self::CACHE_KEY.':owner');
+    }
+}

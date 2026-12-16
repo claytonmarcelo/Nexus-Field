@@ -1,0 +1,157 @@
+/*
+ * Sistema visual denso/elegante (modelo de dashboard com KPIs, gráficos e
+ * tabelas), nas cores originais do NEXUS-FIELD (verde/preto/branco) e nos
+ * tokens dark/light existentes. Propaga por componentes compartilhados:
+ * cards, KPI, tabelas, sidebar, headers e animações leves em todas as páginas.
+ */
+
+:root {
+    --nf-radius: .875rem;
+    --nf-radius-sm: .625rem;
+    --nf-density-pad: .9rem 1rem;
+    --nf-ease: cubic-bezier(.22, .61, .36, 1);
+}
+
+@keyframes nf-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nf-draw {
+    from { stroke-dashoffset: 1200; }
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes nf-bar-grow {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+}
+
+/* Entrada suave das páginas (conteúdo principal e telas públicas/auth). */
+.app-main .app-content,
+.nf-public main,
+.nf-auth-card {
+    animation: nf-rise .45s var(--nf-ease) both;
+}
+
+/* Cards: superfície elevada, fio de luz no topo, hover discreto. */
+.card {
+    border-radius: var(--nf-radius);
+    border: 1px solid var(--nf-line);
+    background: var(--nf-elevated);
+    box-shadow: var(--nf-shadow-sm), inset 0 1px 0 var(--nf-sheen);
+    transition: transform .25s var(--nf-ease), box-shadow .25s var(--nf-ease), border-color .25s var(--nf-ease);
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
+    border-color: color-mix(in srgb, var(--nf-primary) 35%, var(--nf-line));
+}
+
+.card .card-header {
+    background: linear-gradient(180deg, var(--nf-tint), transparent);
+    border-bottom: 1px solid var(--nf-etch);
+    padding: var(--nf-density-pad);
+}
+
+.card .card-body { padding: var(--nf-density-pad); }
+
+/* KPI denso com barra de acento na cor do tom. */
+.nf-kpi { position: relative; overflow: hidden; }
+.nf-kpi::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--nf-gradient-brand);
+}
+.nf-kpi.tone-canceled::before { background: var(--nf-danger); }
+.nf-kpi.tone-waiting::before { background: var(--nf-warning); }
+.nf-kpi.tone-done::before { background: var(--nf-success); }
+.nf-kpi-value { font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+.nf-kpi-label { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; color: var(--nf-text-muted); }
+.nf-icon-tile {
+    border-radius: var(--nf-radius-sm);
+    background: color-mix(in srgb, var(--nf-primary) 12%, var(--nf-surface));
+    color: var(--nf-primary);
+    transition: transform .25s var(--nf-ease);
+}
+.card:hover .nf-icon-tile { transform: scale(1.06) rotate(-2deg); }
+
+/* Gráficos SVG existentes ganham traço animado. */
+.nf-exec-line { stroke-dasharray: 1200; animation: nf-draw 1.4s var(--nf-ease) both; }
+.nf-exec-dot { transition: r .2s var(--nf-ease); }
+
+/* Tabelas densas e legíveis nos dois temas. */
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--nf-text);
+    --bs-table-border-color: var(--nf-etch);
+    font-size: .9rem;
+}
+.table thead th {
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    font-size: .72rem;
+    color: var(--nf-text-muted);
+    background: var(--nf-tint);
+    border-bottom: 1px solid var(--nf-line);
+    white-space: nowrap;
+}
+.table tbody tr { transition: background-color .18s var(--nf-ease); }
+.table tbody tr:hover { background: color-mix(in srgb, var(--nf-primary) 6%, transparent); }
+.table td, .table th { padding: .55rem .75rem; vertical-align: middle; }
+
+/* Sidebar: item ativo em pill verde, hover suave. */
+.app-sidebar .nav-link {
+    border-radius: var(--nf-radius-sm);
+    margin: .125rem .5rem;
+    transition: background-color .2s var(--nf-ease), color .2s var(--nf-ease), transform .2s var(--nf-ease);
+}
+.app-sidebar .nav-link:hover { transform: translateX(2px); }
+.app-sidebar .nav-link.active {
+    background: var(--nf-gradient-brand);
+    color: var(--nf-on-brand);
+    box-shadow: var(--nf-shadow-sm);
+}
+
+/* Headers de página/seção e ações rápidas. */
+.nf-dashboard-section { animation: nf-rise .5s var(--nf-ease) both; }
+.nf-dashboard-section:nth-of-type(2) { animation-delay: .06s; }
+.nf-dashboard-section:nth-of-type(3) { animation-delay: .12s; }
+.nf-dashboard-section-title { font-weight: 750; letter-spacing: -.015em; }
+.nf-quick-actions .btn, .btn {
+    border-radius: var(--nf-radius-sm);
+    transition: transform .2s var(--nf-ease), box-shadow .2s var(--nf-ease), background-color .2s var(--nf-ease);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+
+/* Formulários coerentes com o padrão denso. */
+.form-control, .form-select {
+    border-radius: var(--nf-radius-sm);
+    border-color: var(--nf-line);
+    background: var(--nf-surface);
+    color: var(--nf-text);
+    transition: border-color .2s var(--nf-ease), box-shadow .2s var(--nf-ease);
+}
+.form-control:focus, .form-select:focus {
+    border-color: var(--nf-primary);
+    box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--nf-primary) 22%, transparent);
+}
+
+/* Público/auth: mesmo acabamento, sem mudar conteúdo. */
+.nf-hero-title { letter-spacing: -.025em; }
+.nf-auth-card {
+    border-radius: calc(var(--nf-radius) + .25rem);
+    box-shadow: var(--nf-shadow-lg), inset 0 1px 0 var(--nf-sheen);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

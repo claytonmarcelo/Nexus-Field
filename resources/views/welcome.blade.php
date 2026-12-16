@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <x-site-head
-        :title="config('app.name', 'NEXUS-FIELD').' — Gestão de operações em campo'"
+        :title="\App\Support\SiteContent::get('brand_name').' — Gestão de operações em campo'"
         description="Gestão de campo em uma única base: ordens, chamados, agenda, check‑in, estoque e financeiro, com controle por plano e auditoria."
         :leve="true"
     />
@@ -19,27 +19,19 @@
                     {{-- `gx-4` e não `g-5`: evita rolagem horizontal no celular. --}}
                     <div class="row align-items-center gx-4 gy-5">
                         <div class="col-12 col-lg-7">
-                            <p class="nf-label">Plataforma operacional de campo</p>
-                            <h1 class="nf-display nf-hero-title">
-                                Gestão de campo sem planilhas paralelas
-                            </h1>
-                            <p class="nf-hero-text">
-                                Centralize ordens de serviço, chamados, agenda técnica, check‑in com GPS,
-                                movimentação de estoque e carteira financeira em uma única fonte de verdade.
-                            </p>
-                            <p class="nf-hero-text">
-                                A equipe externa registra cada atendimento em tempo real e a gestão acompanha
-                                indicadores, prazos e histórico auditável sem retrabalho.
-                            </p>
+                            <p class="nf-label">{{ \App\Support\SiteContent::get('hero_label') }}</p>
+                            <h1 class="nf-display nf-hero-title">{{ \App\Support\SiteContent::get('hero_title') }}</h1>
+                            <p class="nf-hero-text">{{ \App\Support\SiteContent::get('hero_text') }}</p>
+                            <p class="nf-hero-text">{{ \App\Support\SiteContent::get('hero_text_2') }}</p>
                         </div>
                         <div class="col-12 col-lg-5">
                             <div class="nf-brand-stage">
                                 <img
                                     class="nf-brand-stage-logo"
-                                    src="{{ asset('img/logo-nexus-480.png') }}"
+                                    src="{{ \App\Support\SiteContent::get('logo_url') ?: asset('img/logo-nexus-480.png') }}"
                                     width="480"
                                     height="422"
-                                    alt="NEXUS-FIELD"
+                                    alt="{{ \App\Support\SiteContent::get('brand_name') }}" fetchpriority="high" decoding="async"
                                 />
                                 <span class="nf-brand-stage-nivel" aria-hidden="true"></span>
                             </div>

@@ -135,6 +135,22 @@ class GpsTest extends TestCase
         $this->assertContains('throttle:30,1', $middlewares);
     }
 
+    public function test_o_aplicativo_de_campo_abre_para_usuario_logado(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('campo-app');
+        $admin = $this->makeUser('administrator', $empresa, 'campo-app@test.local');
+        $this->ordem($empresa, 'OS-CAMPO-0001', ['scheduled_starts_at' => now()->addDay()]);
+
+        $this->actingAs($admin)->get(route('field.app'))
+            ->assertOk()
+            ->assertSee('Aplicativo de Campo')
+            ->assertSee('OS-CAMPO-0001');
+
+        $this->post(route('logout'));
+        $this->get(route('field.app'))->assertRedirect(route('login'));
+    }
+
     /** @param  array<string, mixed>  $extras */
     private function tecnico(Company $empresa, string $nome, array $extras = []): Technician
     {
