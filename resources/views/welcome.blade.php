@@ -3,7 +3,7 @@
 <head>
     <x-site-head
         :title="\App\Support\SiteContent::get('brand_name').' — Gestão de operações em campo'"
-        description="Gestão de campo em uma única base: ordens, chamados, agenda, check‑in, estoque e financeiro, com controle por plano e auditoria."
+        description="Ordens, chamados, agenda técnica, check-in com GPS, estoque e financeiro em uma única plataforma."
         :leve="true"
     />
 </head>
@@ -23,6 +23,10 @@
                             <h1 class="nf-display nf-hero-title">{{ \App\Support\SiteContent::get('hero_title') }}</h1>
                             <p class="nf-hero-text">{{ \App\Support\SiteContent::get('hero_text') }}</p>
                             <p class="nf-hero-text">{{ \App\Support\SiteContent::get('hero_text_2') }}</p>
+                            <div class="d-flex flex-wrap gap-2 mt-4">
+                                <a class="btn btn-primary btn-lg" href="{{ route('register') }}">{{ \App\Support\SiteContent::get('hero_cta_primary') }}</a>
+                                <a class="btn btn-outline-secondary btn-lg" href="#planos">{{ \App\Support\SiteContent::get('hero_cta_secondary') }}</a>
+                            </div>
                         </div>
                         <div class="col-12 col-lg-5">
                             <div class="nf-brand-stage">
@@ -53,9 +57,6 @@
                             @endforeach
                         </ol>
 
-                        <p class="nf-text-muted-2 mt-3 mb-0">
-                            Cada etapa alimenta automaticamente a seguinte, reduzindo atrasos e divergências entre campo e escritório.
-                        </p>
                     </div>
                 </div>
             </section>
@@ -66,7 +67,7 @@
                         <p class="nf-label">Módulos integrados</p>
                         <h2 class="nf-display nf-section-title">Um sistema, ponta a ponta</h2>
                         <p class="nf-section-text">
-                            Operação, estoque, financeiro e governança compartilham a mesma base, com permissões por papel e limites conforme o plano contratado.
+                            Cada módulo usa a mesma base de dados, com permissões por papel e recursos conforme o plano.
                         </p>
                     </header>
 
@@ -102,7 +103,7 @@
                             <p class="nf-label">Planos e capacidade</p>
                             <h2 class="nf-display nf-section-title">Escolha o nível certo para a sua equipe</h2>
                             <p class="nf-section-text">
-                                Os módulos são liberados conforme o plano contratado após a confirmação do pagamento, com transparência total sobre limites e recursos.
+                                Compare limites e recursos. A liberação é automática após a confirmação do pagamento.
                             </p>
                         </header>
 

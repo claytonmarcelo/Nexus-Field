@@ -20,17 +20,27 @@
         <x-auth-topbar :back="$back ?? route('welcome')" :label="$label" />
 
         <main class="nf-auth" id="conteudo">
+            @php($nfAuth = \App\Support\SiteContent::current())
+            <aside class="nf-auth-showcase" aria-hidden="true">
+                <p class="nf-label">{{ $nfAuth['auth_eyebrow'] }}</p>
+                <p class="nf-display nf-auth-showcase-title">{{ $nfAuth['auth_showcase_title'] }}</p>
+                <p class="nf-auth-showcase-text">{{ $nfAuth['auth_showcase_subtitle'] }}</p>
+                @if ($nfAuth['auth_location'])<p class="nf-auth-showcase-text">{{ $nfAuth['auth_location'] }}</p>@endif
+                <ul class="nf-auth-showcase-list">
+                    <li>Ordens e chamados com histórico completo</li>
+                    <li>Agenda técnica e check-in com GPS</li>
+                    <li>Estoque e financeiro na mesma base</li>
+                </ul>
+            </aside>
             <div class="nf-auth-card">
                 {{-- O medalhão abre o cartão, como nas telas de acesso de referência.
                      É informação visual: o nome da página já está no título. --}}
-                @php($nfAuth = \App\Support\SiteContent::current())
                 @if ($nfAuth['emblem_visible'] === '1')
                     <div class="nf-auth-marca" aria-hidden="true" style="opacity:{{ max(0,min(100,(int)$nfAuth['emblem_opacity']))/100 }};transform:translate({{ (int)$nfAuth['emblem_offset_x'] }}px,{{ (int)$nfAuth['emblem_offset_y'] }}px) rotate({{ (int)$nfAuth['emblem_rotate'] }}deg)">
                         @if ($nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ max(16,min(256,(int)$nfAuth['emblem_size'])) }}">
                         @else<x-ui.brand-mark :lado="max(16,min(256,(int)$nfAuth['emblem_size']))" />@endif
                     </div>
                 @endif
-                @if ($nfAuth['auth_eyebrow'])<p class="nf-label text-center">{{ $nfAuth['auth_eyebrow'] }}</p>@endif
                 @if ($nfAuth['auth_cover_image'])<img src="{{ $nfAuth['auth_cover_image'] }}" alt="" style="width:100%;border-radius:.5rem;opacity:{{ 1 - max(0,min(90,(int)$nfAuth['auth_overlay']))/100 }}">@endif
 
                 <h1 class="nf-display nf-auth-title">{{ $title }}</h1>
