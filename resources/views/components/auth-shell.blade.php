@@ -6,6 +6,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @isset($previewTema) data-bs-theme="{{ $previewTema }}" @endisset>
 <head>
     <x-site-head :title="$title.' — '.$nfAuth['brand_name']" :description="$subtitle" :leve="true" />
+    {{-- Crítico inline: garante split 50/50 mesmo com CSS antigo em cache.
+         A regra legada .nf-auth-showcase{max-width:30rem} travava a vitrine em 384px. --}}
+    <style>@media(min-width:992px){.nf-auth-split{display:grid !important;grid-template-columns:1fr 1fr !important;width:100vw !important;max-width:none !important}.nf-auth-split>.nf-auth-showcase{display:flex !important;width:auto !important;min-width:0 !important;max-width:none !important;justify-self:stretch !important}.nf-auth-split>.nf-auth-panel{width:auto !important;min-width:0 !important;max-width:none !important;justify-self:stretch !important}}</style>
 </head>
 <body>
     <x-skip-links />
