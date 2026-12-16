@@ -9,6 +9,7 @@
     'required' => false,
     'inputmode' => null,
     'autocomplete' => null,
+    'icon' => null,
 ])
 
 @php
@@ -42,7 +43,8 @@
         {{-- O botão entra sobreposto ao campo, então o `is-invalid` mora também no
             invólucro: é o que faz a mensagem abaixo continuar aparecendo sem
             reescrever a regra do Bootstrap. --}}
-        <div class="nf-password{{ $errorClass }}">
+        <div class="nf-input-icon nf-password{{ $errorClass }}">
+            @if ($icon)<i class="fa-solid fa-{{ $icon }}" aria-hidden="true"></i>@endif
             <input
                 {{ $attributes->merge(['type' => 'password', 'class' => $controlClass, 'id' => $id, 'name' => $name]) }}
                 @if ($placeholder) placeholder="{{ $placeholder }}" @endif
@@ -68,6 +70,8 @@
             </button>
         </div>
     @else
+        <div class="nf-input-icon">
+        @if ($icon)<i class="fa-solid fa-{{ $icon }}" aria-hidden="true"></i>@endif
         <input
             {{ $attributes->merge(['type' => $type, 'class' => $controlClass, 'id' => $id, 'name' => $name]) }}
             value="{{ old($name, $value) }}"
@@ -77,6 +81,7 @@
             @if ($autocomplete) autocomplete="{{ $autocomplete }}" @endif
             @if ($errorClass) aria-invalid="true" aria-describedby="{{ $id }}-erro" @elseif ($hint) aria-describedby="{{ $id }}-ajuda" @endif
         >
+        </div>
     @endif
 
     @if ($hint)

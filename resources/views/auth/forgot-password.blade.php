@@ -8,7 +8,8 @@
         @csrf
 
         <x-ui.input
-            label="E-mail"
+            label="E-mail de acesso"
+            icon="envelope"
             name="email"
             type="email"
             :required="true"

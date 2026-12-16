@@ -9,6 +9,7 @@
 
         <x-ui.input
             label="Nome completo"
+            icon="user"
             name="name"
             required
             autocomplete="name"
@@ -16,7 +17,8 @@
         />
 
         <x-ui.input
-            label="E-mail"
+            label="E-mail de acesso"
+            icon="envelope"
             name="email"
             type="email"
             required
@@ -27,6 +29,7 @@
 
         <x-ui.input
             label="Senha"
+            icon="lock"
             name="password"
             type="password"
             required
@@ -36,6 +39,7 @@
 
         <x-ui.input
             label="Confirmar senha"
+            icon="lock"
             name="password_confirmation"
             type="password"
             required
