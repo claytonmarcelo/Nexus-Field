@@ -90,6 +90,13 @@ Route::middleware('guest')->group(function () {
     Route::post('forgot-password', [PasswordResetController::class, 'email'])->name('password.email')->middleware('throttle:5,1');
     Route::get('reset-password/{token}', [PasswordResetController::class, 'reset'])->name('password.reset');
     Route::post('reset-password', [PasswordResetController::class, 'update'])->name('password.update')->middleware('throttle:10,1');
+
+    // Aliases em português: quem digita ou compartilha o caminho em pt-BR
+    // chega à mesma tela, sem página não encontrada.
+    Route::redirect('entrar', '/login');
+    Route::redirect('cadastro', '/register');
+    Route::redirect('recuperar-senha', '/forgot-password');
+    Route::get('redefinir-senha/{token}', fn (string $token) => redirect('/reset-password/'.$token));
 });
 
 Route::post('logout', [LoginController::class, 'destroy'])->name('logout')->middleware('auth');
