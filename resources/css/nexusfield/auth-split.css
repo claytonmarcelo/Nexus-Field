@@ -9,7 +9,7 @@
 .nf-auth-brand-name{font-weight:800;letter-spacing:.02em;line-height:1.1}
 .nf-auth-brand-tag{font-size:.68rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--nf-brand-mint)}
 .nf-auth-emblem{display:grid;place-items:center;flex:1 1 auto;min-height:0;width:100%;margin:0 auto;padding-block:clamp(.25rem,1.5dvh,1rem)}
-.nf-auth-emblem img{display:block;width:auto;max-width:min(max(var(--nf-emblem-w,340px),23rem),80%,28rem);max-height:min(42dvh,24rem);height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;margin-inline:auto;filter:drop-shadow(0 1.25rem 2rem rgba(0,0,0,.5)) drop-shadow(0 0 1.75rem color-mix(in srgb,var(--nf-brand-vivid) 38%,transparent));animation:nf-auth-float 7s ease-in-out infinite}
+.nf-auth-emblem img{display:block;width:min(var(--nf-emblem-w,300px),72%,300px);max-width:300px;max-height:34dvh;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;margin-inline:auto;filter:drop-shadow(0 1.25rem 2rem rgba(0,0,0,.5)) drop-shadow(0 0 1.75rem color-mix(in srgb,var(--nf-brand-vivid) 38%,transparent));animation:nf-auth-float 7s ease-in-out infinite}
 @keyframes nf-auth-float{50%{transform:translateY(-.45rem)}}
 .nf-auth-showcase-copy{max-width:34rem;margin-top:auto;text-align:left}
 .nf-auth-showcase .nf-label{color:var(--nf-brand-vivid);letter-spacing:.22em}
