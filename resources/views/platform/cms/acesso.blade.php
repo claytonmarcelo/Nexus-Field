@@ -12,26 +12,28 @@
     };
 @endphp
 <div class="nf-cms-grid">
-<div>
+<div class="nf-cms-stack">
     <section class="nf-cms-card">
         <h3>Identidade Visual &amp; Uploads (Arrasta e Solta)</h3>
         <p class="nf-cms-hint">Cada campo exibe a dimensão ideal e a prévia integral da imagem enviada sem cortes.</p>
+        <div class="nf-uploads">
         @foreach ([['upload_cover','CAPA LATERAL DAS TELAS DE ACESSO (LOGIN, CADASTRO E RECUPERAR SENHA)','1200 × 1600 px (3:4 vertical)','PNG, JPG ou WebP · Máx. 512 KB','Se ficar vazio, é utilizado o painel institucional padrão do Nexus Field em verde e preto.',$site['auth_cover_image']],
                    ['upload_logo','LOGOTIPO PERSONALIZADO DA PLATAFORMA','512 × 512 px (1:1 quadrada)','PNG, JPG, WebP ou SVG · Máx. 512 KB','Opcional. Quando não enviada, permanece o emblema oficial do Nexus Field.',$site['logo_url']],
                    ['upload_emblem','EMBLEMA CENTRAL EXCLUSIVO','512 × 512 px (1:1 quadrada)','PNG, JPG, WebP ou SVG · Máx. 512 KB','Usado quando a origem do logo central é “Imagem exclusiva”.',$site['emblem_image']]] as [$nome,$titulo,$dim,$fmt,$nota,$atual])
-            <p class="fw-bold small mt-3 mb-0">{{ $titulo }}</p><span class="nf-dim">{{ $dim }}</span>
+            <div class="nf-upload"><p class="fw-bold small mb-0">{{ $titulo }}</p><span class="nf-dim">{{ $dim }}</span>
             <label class="nf-drop d-block" data-nf-drop>
                 <input class="visually-hidden" type="file" name="{{ $nome }}" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-nf-drop-input>
                 @if ($atual)<img src="{{ $atual }}" alt="Prévia atual" data-nf-drop-img>@else<i class="fa-solid fa-arrow-up-from-bracket d-block mb-2"></i>@endif
                 <strong class="d-block">Arraste e solte a imagem aqui ou clique para enviar</strong>
                 <span class="nf-cms-hint">Dimensão recomendada: <strong>{{ $dim }}</strong><br>{{ $fmt }}</span>
             </label>
-            <p class="nf-cms-hint mt-2">{{ $nota }}</p>
+            <p class="nf-cms-hint mt-2 mb-0">{{ $nota }}</p></div>
         @endforeach
+        </div>
         <div class="row g-3">
-            <div class="col-md-6"><x-ui.input label="Nome da marca" name="brand_name" :value="$v('brand_name')" /></div>
-            <div class="col-md-6"><x-ui.input label="Slogan" name="brand_tagline" :value="$v('brand_tagline')" /></div>
-            <div class="col-md-6"><label class="form-label">Cor primária</label><input class="form-control form-control-color w-100" type="color" name="primary_color" value="{{ $v('primary_color') }}"></div>
+            <div class="col-md-4"><x-ui.input label="Nome da marca" name="brand_name" :value="$v('brand_name')" /></div>
+            <div class="col-md-4"><x-ui.input label="Slogan" name="brand_tagline" :value="$v('brand_tagline')" /></div>
+            <div class="col-md-4"><label class="form-label">Cor primária</label><input class="form-control form-control-color w-100" type="color" name="primary_color" value="{{ $v('primary_color') }}"></div>
         </div>
         <input type="hidden" name="logo_url" value="{{ $site['logo_url'] }}">
         <input type="hidden" name="auth_cover_image" value="{{ $site['auth_cover_image'] }}">

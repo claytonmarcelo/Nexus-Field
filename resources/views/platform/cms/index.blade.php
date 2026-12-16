@@ -27,7 +27,7 @@
             @csrf
             @method('PUT')
 
-            <div class="row g-3">
+            <div class="row g-3 nf-cms-preloader-grid">
                 <div class="col-12 col-xl-8">
                     <x-ui.card title="9 animações oficiais do Preloader"
                         subtitle="Clique em uma animação para selecioná‑la. Todas usam a marca transparente oficial do NEXUS-FIELD.">
@@ -158,7 +158,7 @@
                 @include('platform.cms.acesso')
             @else
             <x-ui.card :title="$abas[$aba]" subtitle="Salvar publica imediatamente no site público e nas telas de acesso. Uploads até 512 KB ficam no banco (disco de produção é efêmero).">
-                <div class="row g-3">
+                <div class="row g-3 nf-cms-fields">
                     @foreach ($campos as $campo)
                         <div class="col-12 col-md-6">
                             @if (in_array($campo, $toggles, true))
