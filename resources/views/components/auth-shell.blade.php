@@ -25,12 +25,9 @@
             @endif
             <div class="nf-auth-showcase-copy">
                 <p class="nf-label">{{ $nfAuth['auth_eyebrow'] }}</p>
-                <p class="nf-display nf-auth-showcase-title">{{ $nfAuth['auth_showcase_title'] }}</p>
+                <p class="nf-auth-showcase-title">{{ $nfAuth['auth_showcase_title'] }}</p>
                 <p class="nf-auth-showcase-text">{{ $nfAuth['auth_showcase_subtitle'] }}</p>
                 @if ($nfAuth['auth_location'])<p class="nf-auth-showcase-text">{{ $nfAuth['auth_location'] }}</p>@endif
-                <ul class="nf-auth-showcase-list">
-                    <li>Ordens e chamados</li><li>Agenda e GPS</li><li>Estoque e financeiro</li>
-                </ul>
                 <p class="nf-auth-secure"><i class="fa-solid fa-shield-halved"></i> Acesso protegido, permissões por perfil e auditoria das operações.</p>
             </div>
         </aside>
@@ -42,8 +39,8 @@
             </div>
             <main class="nf-auth-main" id="conteudo">
                 <div class="nf-auth-card">
-                    <p class="nf-auth-greeting">{{ ucfirst(now()->translatedFormat('l, d \d\e F')) }}</p>
-                    <h1 class="nf-display nf-auth-title">{{ $title }}</h1>
+                    <p class="nf-auth-greeting">{{ (now()->hour < 12 ? 'Bom dia' : (now()->hour < 18 ? 'Boa tarde' : 'Boa noite')) . ' · ' . ucfirst(now()->translatedFormat('l, d \d\e F')) }}</p>
+                    <h1 class="nf-auth-title">{{ $title }}</h1>
                     @if ($subtitle)<p class="nf-auth-subtitle">{{ $subtitle }}</p>@endif
                     {{ $slot }}
                     <p class="nf-auth-app-note"><i class="fa-solid fa-mobile-screen-button me-1" aria-hidden="true"></i>Equipe externa: use o aplicativo {{ $nfAuth['brand_name'] }} com o mesmo e-mail e senha.</p>

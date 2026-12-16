@@ -29,17 +29,19 @@
             type="password"
             :required="true"
             autocomplete="current-password"
-        />
+        >
+            <x-slot:labelAction>
+                @if (Route::has('password.request'))
+                    <a class="nf-auth-link" href="{{ ($preview ?? false) ? route('platform.cms.preview', 'recuperar') : route('password.request') }}">Esqueceu sua senha?</a>
+                @endif
+            </x-slot:labelAction>
+        </x-ui.input>
 
         <div class="nf-auth-row">
             <div class="form-check">
                 <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1" @checked(old('remember'))>
                 <label class="form-check-label" for="remember">Lembrar meu e-mail neste dispositivo</label>
             </div>
-
-            @if (Route::has('password.request'))
-                <a class="nf-auth-link" href="{{ ($preview ?? false) ? route('platform.cms.preview', 'recuperar') : route('password.request') }}">Esqueceu sua senha?</a>
-            @endif
         </div>
 
         <x-ui.button type="submit" variant="primary" size="lg" wide>

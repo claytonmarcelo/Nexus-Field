@@ -25,13 +25,16 @@
 @endphp
 
 <div class="mb-3">
-    <label class="form-label" for="{{ $id }}">
-        {{ $label }}
-        @if ($required)
-            <span class="text-danger" aria-hidden="true">*</span>
-            <span class="visually-hidden required-indicator">obrigatório</span>
-        @endif
-    </label>
+    <div class="nf-auth-label-row">
+        <label class="form-label" for="{{ $id }}">
+            {{ $label }}
+            @if ($required)
+                <span class="text-danger" aria-hidden="true">*</span>
+                <span class="visually-hidden required-indicator">obrigatório</span>
+            @endif
+        </label>
+        @isset($labelAction){{ $labelAction }}@endisset
+    </div>
 
     @if ($type === 'file')
         <input
