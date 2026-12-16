@@ -99,6 +99,41 @@ Route::middleware('guest')->group(function () {
     Route::get('redefinir-senha/{token}', fn (string $token) => redirect('/reset-password/'.$token));
 });
 
+// Aliases seguros de caminhos comuns (pt-BR/inglês) para as telas reais.
+// São apenas redirecionamentos GET: autenticação, permissão e plano continuam
+// sendo aplicados na rota de destino.
+foreach ([
+    'inicio' => '/',
+    'home' => '/',
+    'precos' => '/planos',
+    'pricing' => '/planos',
+    'painel' => '/dashboard',
+    'ordens-de-servico' => '/ordens',
+    'orders' => '/ordens',
+    'clientes' => '/clientes',
+    'clients' => '/clientes',
+    'chamados' => '/chamados',
+    'tickets' => '/chamados',
+    'financeiro' => '/financeiro',
+    'financial' => '/financeiro',
+    'configuracoes' => '/configuracoes',
+    'settings' => '/configuracoes',
+    'perfil' => '/perfil',
+    'profile' => '/perfil',
+    'notificacoes' => '/notificacoes',
+    'notifications' => '/notificacoes',
+    'relatorios' => '/relatorios',
+    'reports' => '/relatorios',
+    'usuarios' => '/usuarios',
+    'users' => '/usuarios',
+    'aplicativo-de-campo' => '/campo',
+    'field' => '/campo',
+] as $alias => $destino) {
+    if ('/'.$alias !== $destino) {
+        Route::redirect($alias, $destino);
+    }
+}
+
 Route::post('logout', [LoginController::class, 'destroy'])->name('logout')->middleware('auth');
 
 /*
