@@ -21,7 +21,7 @@
 
         <main class="nf-auth" id="conteudo">
             @php($nfAuth = \App\Support\SiteContent::current())
-            <aside class="nf-auth-showcase" aria-hidden="true">
+            <aside class="nf-auth-showcase nf-auth-preset-{{ $nfAuth['auth_background_preset'] }} nf-auth-tone-{{ $nfAuth['auth_tone'] }}" aria-hidden="true" style="text-align:{{ ['esquerda'=>'left','direita'=>'right'][$nfAuth['brand_align']] ?? 'center' }}">
                 <p class="nf-label">{{ $nfAuth['auth_eyebrow'] }}</p>
                 <p class="nf-display nf-auth-showcase-title">{{ $nfAuth['auth_showcase_title'] }}</p>
                 <p class="nf-auth-showcase-text">{{ $nfAuth['auth_showcase_subtitle'] }}</p>
@@ -37,7 +37,7 @@
                      É informação visual: o nome da página já está no título. --}}
                 @if ($nfAuth['emblem_visible'] === '1')
                     <div class="nf-auth-marca" aria-hidden="true" style="opacity:{{ max(0,min(100,(int)$nfAuth['emblem_opacity']))/100 }};transform:translate({{ (int)$nfAuth['emblem_offset_x'] }}px,{{ (int)$nfAuth['emblem_offset_y'] }}px) rotate({{ (int)$nfAuth['emblem_rotate'] }}deg)">
-                        @if ($nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ max(16,min(256,(int)$nfAuth['emblem_size'])) }}">
+                        @if ($nfAuth['emblem_source'] === 'imagem' && $nfAuth['emblem_image'])<img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ max(16,min(256,(int)$nfAuth['emblem_size'])) }}">
                         @else<x-ui.brand-mark :lado="max(16,min(256,(int)$nfAuth['emblem_size']))" />@endif
                     </div>
                 @endif

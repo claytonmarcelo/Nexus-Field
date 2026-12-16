@@ -37,6 +37,15 @@
                     @endif
                 </div>
             </section>
+            <section class="nf-section" style="--nf-primary:{{ \App\Support\SiteContent::get('plans_theme_color') }}">
+                <div class="container">
+                    <h2 class="nf-display nf-section-title">Comparativo</h2>
+                    <ul>@foreach (\App\Support\SiteContent::lines('plans_comparison_text') as $linha)<li><strong>{{ $linha[0] }}</strong>@isset($linha[1]) — {{ $linha[1] }}@endisset</li>@endforeach</ul>
+                    <p class="nf-text-muted-2">{{ \App\Support\SiteContent::get('plans_annual_label') }}</p>
+                    <h2 class="nf-display nf-section-title mt-4">Perguntas frequentes</h2>
+                    @foreach (\App\Support\SiteContent::lines('plans_faq_text') as $faq)<article class="card mb-2"><div class="card-body"><strong>{{ $faq[0] }}</strong><p class="mb-0">{{ $faq[1] ?? '' }}</p></div></article>@endforeach
+                </div>
+            </section>
         </main>
 
         <x-public-footer />

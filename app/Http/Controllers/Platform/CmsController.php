@@ -7,6 +7,7 @@ use App\Support\Auditor;
 use App\Support\PreloaderCatalog;
 use App\Support\SiteContent;
 use App\Support\TenantContext;
+use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -49,7 +50,7 @@ $rotulos = [
     'forgot_title'=>'Título de recuperar senha','forgot_subtitle'=>'Subtítulo de recuperar senha','brand_logo_size'=>'Tamanho da logo (px)','brand_align'=>'Alinhamento da marca',
     'brand_offset_x'=>'Marca deslocamento X','brand_offset_y'=>'Marca deslocamento Y','brand_auth_position'=>'Posição da marca no acesso','brand_frame'=>'Moldura da marca',
     'hero_label'=>'Etiqueta','hero_title'=>'Título principal','hero_text'=>'Texto principal','hero_text_2'=>'Texto complementar',
-    'hero_cta_primary'=>'Botão principal','hero_cta_secondary'=>'Botão secundário','show_stats'=>'Exibir estatísticas','show_steps'=>'Exibir passos','show_features'=>'Exibir recursos',
+    'hero_cta_primary'=>'Botão principal','hero_cta_secondary'=>'Botão secundário','show_stats'=>'Exibir estatísticas','show_steps'=>'Exibir passos','show_features'=>'Exibir recursos','show_presentation'=>'Exibir apresentação/governança','show_pricing'=>'Exibir preços na home','show_cta'=>'Exibir chamada final',
     'stats_text'=>'Estatísticas (uma por linha)','steps_text'=>'Passos (um por linha)','features_text'=>'Recursos (um por linha)',
     'presentation_eyebrow'=>'Apresentação: etiqueta','presentation_title'=>'Apresentação: título','presentation_subtitle'=>'Apresentação: subtítulo',
     'presentation_mission'=>'Missão','presentation_pillars'=>'Pilares (um por linha)','presentation_modules'=>'Módulos (um por linha)',
@@ -61,7 +62,8 @@ $rotulos = [
 ];
 $campos = SiteContent::SECTIONS[$aba] ?? [];
 $longos = ['hero_text','hero_text_2','stats_text','steps_text','features_text','presentation_mission','presentation_pillars','presentation_modules','plans_text','plans_comparison_text','plans_faq_text','footer_description','og_description','auth_showcase_subtitle'];
-$toggles = ['show_stats','show_steps','show_features','emblem_visible'];
+$toggles = ['show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','emblem_visible'];
+$opcoes = ['auth_background_preset'=>['padrao'=>'Padrão verde','escuro'=>'Escuro','claro'=>'Claro','gradiente'=>'Gradiente'],'auth_tone'=>['escuro'=>'Escuro','claro'=>'Claro','auto'=>'Automático'],'emblem_source'=>['logo'=>'Logo','imagem'=>'Imagem enviada'],'emblem_align'=>['centro'=>'Centro','esquerda'=>'Esquerda','direita'=>'Direita'],'brand_align'=>['centro'=>'Centro','esquerda'=>'Esquerda','direita'=>'Direita'],'brand_auth_position'=>['topo'=>'Topo','lateral'=>'Lateral'],'brand_frame'=>['nenhuma'=>'Nenhuma','suave'=>'Suave','destaque'=>'Destaque']];
 $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload da capa','upload_emblem'=>'Upload do emblema'],'rodape'=>['upload_logo'=>'Upload da logo','upload_og'=>'Upload da imagem OG']][$aba] ?? [];
 
         return view('platform.cms.index', [
@@ -70,7 +72,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             'variantes' => PreloaderCatalog::VARIANTES,
             'preloader' => PreloaderCatalog::current($companyId),
             'site' => SiteContent::current($companyId),
-            'rotulos' => $rotulos, 'campos' => $campos, 'longos' => $longos, 'toggles' => $toggles, 'uploads' => $uploads,
+            'rotulos' => $rotulos, 'campos' => $campos, 'longos' => $longos, 'toggles' => $toggles, 'uploads' => $uploads, 'opcoes' => $opcoes, 'planosCms' => $aba === 'precos' ? Plan::query()->orderBy('sort_order')->orderBy('id')->get() : collect(),
         ]);
     }
 
@@ -130,7 +132,26 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
         $regras['upload_cover'] = ['nullable','image','mimes:png,jpg,jpeg,webp','max:512'];
         $regras['upload_emblem'] = ['nullable','image','mimes:png,jpg,jpeg,webp,svg','max:512'];
         $regras['upload_og'] = ['nullable','image','mimes:png,jpg,jpeg,webp','max:512'];
+        if ($secao === 'precos') {
+            $regras['planos'] = ['nullable','array'];
+            $regras['planos.*.name'] = ['required','string','max:120'];
+            $regras['planos.*.description'] = ['nullable','string','max:500'];
+            $regras['planos.*.price_monthly'] = ['required','numeric','min:0','max:100000'];
+            $regras['planos.*.is_active'] = ['nullable','boolean'];
+            $regras['planos.*.sort_order'] = ['nullable','integer','min:0','max:999'];
+        }
         $validado = $request->validate($regras);
+        $planosEditados = $validado['planos'] ?? [];
+        unset($validado['planos']);
+        foreach ($planosEditados as $id => $dados) {
+            Plan::query()->whereKey((int) $id)->update([
+                'name' => $dados['name'],
+                'description' => $dados['description'] ?? null,
+                'price_monthly' => $dados['price_monthly'],
+                'is_active' => ! empty($dados['is_active']),
+                'sort_order' => (int) ($dados['sort_order'] ?? 0),
+            ]);
+        }
         // Upload vira data URL validada (container efêmero, sem disco).
         foreach (['upload_logo'=>'logo_url','upload_cover'=>'auth_cover_image','upload_emblem'=>'emblem_image','upload_og'=>'og_image'] as $file => $campo) {
             if ($request->hasFile($file)) {
@@ -139,7 +160,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             }
             unset($validado[$file]);
         }
-        foreach (['show_stats','show_steps','show_features','emblem_visible'] as $toggle) {
+        foreach (['show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','emblem_visible'] as $toggle) {
             if (array_key_exists($toggle, $validado) || in_array($toggle, SiteContent::SECTIONS[$secao], true)) {
                 $validado[$toggle] = $request->boolean($toggle) ? '1' : '0';
             }

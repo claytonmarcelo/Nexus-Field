@@ -156,6 +156,11 @@
                                     <input class="form-check-input" type="checkbox" name="{{ $campo }}" value="1" id="cms-{{ $campo }}" @checked(old($campo, $site[$campo] ?? '1') === '1')>
                                     <label class="form-check-label" for="cms-{{ $campo }}">{{ $rotulos[$campo] ?? $campo }}</label>
                                 </div>
+                            @elseif (isset($opcoes[$campo]))
+                                <label class="form-label" for="cms-{{ $campo }}">{{ $rotulos[$campo] ?? $campo }}</label>
+                                <select class="form-select" name="{{ $campo }}" id="cms-{{ $campo }}">
+                                    @foreach ($opcoes[$campo] as $valor => $texto)<option value="{{ $valor }}" @selected(old($campo, $site[$campo] ?? '') === $valor)>{{ $texto }}</option>@endforeach
+                                </select>
                             @elseif (in_array($campo, $longos, true))
                                 <x-ui.textarea :label="$rotulos[$campo] ?? $campo" :name="$campo" :value="old($campo, $site[$campo] ?? '')" rows="3" />
                             @else
@@ -172,6 +177,18 @@
                         </div>
                     @endforeach
                 </div>
+                @if ($aba === 'precos' && $planosCms->isNotEmpty())
+                    <hr><h3 class="h5">Planos editáveis (valores existentes)</h3>
+                    @foreach ($planosCms as $plano)
+                        <div class="row g-2 align-items-end mb-2">
+                            <div class="col-md-3"><label class="form-label">Nome</label><input class="form-control" name="planos[{{ $plano->id }}][name]" value="{{ old('planos.'.$plano->id.'.name', $plano->name) }}"></div>
+                            <div class="col-md-4"><label class="form-label">Descrição</label><input class="form-control" name="planos[{{ $plano->id }}][description]" value="{{ old('planos.'.$plano->id.'.description', $plano->description) }}"></div>
+                            <div class="col-md-2"><label class="form-label">Preço mensal (R$)</label><input class="form-control" type="number" step="0.01" min="0" name="planos[{{ $plano->id }}][price_monthly]" value="{{ old('planos.'.$plano->id.'.price_monthly', $plano->price_monthly) }}"></div>
+                            <div class="col-md-1"><label class="form-label">Ordem</label><input class="form-control" type="number" name="planos[{{ $plano->id }}][sort_order]" value="{{ $plano->sort_order }}"></div>
+                            <div class="col-md-2"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="planos[{{ $plano->id }}][is_active]" value="1" @checked($plano->is_active)><label class="form-check-label">Ativo</label></div></div>
+                        </div>
+                    @endforeach
+                @endif
                 <div class="d-flex flex-wrap gap-2 mt-3">
                     <x-ui.button type="submit" variant="primary" icon="fa-solid fa-floppy-disk" data-loading="false">Salvar e publicar</x-ui.button>
                     @if ($aba === 'precos')

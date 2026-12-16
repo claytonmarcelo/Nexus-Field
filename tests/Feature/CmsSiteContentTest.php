@@ -127,4 +127,18 @@ class CmsSiteContentTest extends TestCase
             ->assertSee('id="nf-cms-preview"', false)
             ->assertSee(route('platform.cms.preview', 'login'), false);
     }
+
+    public function test_listas_e_toggles_refletem_na_home(): void
+    {
+        $this->actingAs($this->rootUser())->put(route('platform.cms.section.update', 'boas-vindas'), [
+            'stats_text' => "Indicador X | detalhe X",
+            'steps_text' => "Passo unico CMS",
+            'features_text' => "Recurso CMS | descricao CMS",
+            'presentation_pillars' => "Pilar CMS | texto pilar",
+            'show_stats' => '1', 'show_steps' => '1', 'show_features' => '1',
+            'show_presentation' => '1', 'show_pricing' => '1', 'show_cta' => '1',
+        ])->assertRedirect();
+        $this->get('/')->assertOk()->assertSee('Indicador X')->assertSee('Passo unico CMS')
+            ->assertSee('Recurso CMS')->assertSee('Pilar CMS');
+    }
 }

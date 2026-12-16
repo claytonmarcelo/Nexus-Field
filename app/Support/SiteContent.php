@@ -76,20 +76,23 @@ final class SiteContent
         'show_stats' => '1',
         'show_steps' => '1',
         'show_features' => '1',
-        'stats_text' => '',
-        'steps_text' => '',
-        'features_text' => '',
+        'show_presentation' => '1',
+        'show_pricing' => '1',
+        'show_cta' => '1',
+        'stats_text' => "Ordens e chamados | histórico completo\nAgenda técnica | sem conflito de janelas\nCheck-in GPS | chegada validada no local\nEstoque e financeiro | na mesma base",
+        'steps_text' => "Chamado aberto com prioridade e SLA\nOrdem emitida e priorizada na fila\nTécnico escalado na janela certa\nCheck-in validado no endereço\nPeças baixadas do estoque\nFechamento e lançamento financeiro",
+        'features_text' => "Ordens de serviço | Abertura, execução e encerramento com histórico completo.\nChamados | Fila por urgência e prazo, vinculada à ordem.\nAgenda | Compromissos por técnico sem conflito.\nCheck-in e GPS | Chegada e saída com verificação de raio.\nEstoque | Saldo central, carga do técnico e consumo na ordem.\nFinanceiro e relatórios | Contas a receber e indicadores de SLA e caixa.",
         'presentation_eyebrow' => 'Apresentação',
         'presentation_title' => 'Um sistema, ponta a ponta',
         'presentation_subtitle' => 'Operação, estoque, financeiro e governança na mesma base.',
-        'presentation_mission' => '',
-        'presentation_pillars' => '',
-        'presentation_modules' => '',
+        'presentation_mission' => 'Cada módulo usa a mesma base de dados, com permissões por papel e recursos conforme o plano.',
+        'presentation_pillars' => "Autorização | Permissão por papel e por plano, validada no servidor.\nIsolamento | Cada empresa no seu contexto, dados separados.\nSessão | Acesso protegido, senhas somente com hash.\nRastreabilidade | Auditoria de alterações críticas.",
+        'presentation_modules' => "Operação | Ordens, chamados, agenda e campo.\nEstoque | Saldo, carga e consumo.\nFinanceiro | Recebíveis, pagamentos e relatórios.",
         // Tabela de Preços
         'plans_annual_label' => 'Anual',
         'plans_theme_color' => '#1c6b28',
-        'plans_comparison_text' => '',
-        'plans_faq_text' => '',
+        'plans_comparison_text' => "Usuários e técnicos | conforme o plano\nOrdens por mês | conforme o plano\nMódulos liberados | conforme o plano\nLiberação | automática após pagamento",
+        'plans_faq_text' => "Como a liberação acontece? | Automaticamente após a confirmação do pagamento.\nPosso trocar de plano? | Sim, pelo painel de assinatura.\nOs módulos mudam por plano? | Sim, conforme os recursos contratados.",
         // Rodapé & Identidade / OG
         'footer_description' => 'Gestão de operações em campo com ordens, chamados, agenda, GPS, estoque e financeiro.',
         'contact_address' => '',
@@ -103,7 +106,7 @@ final class SiteContent
     public const SECTIONS = [
         'acesso' => ['brand_name','brand_tagline','primary_color','logo_url','auth_eyebrow','auth_showcase_title','auth_showcase_subtitle','auth_location','auth_cover_image','auth_background_preset','auth_overlay','auth_tone','emblem_visible','emblem_source','emblem_image','emblem_size','emblem_opacity','emblem_align','emblem_offset_x','emblem_offset_y','emblem_rotate','login_title','login_subtitle','register_title','register_subtitle','forgot_title','forgot_subtitle','brand_logo_size','brand_align','brand_offset_x','brand_offset_y','brand_auth_position','brand_frame'],
         'aparencia' => ['brand_name','primary_color','logo_url','login_title','login_subtitle'],
-        'boas-vindas' => ['hero_label','hero_title','hero_text','hero_text_2','hero_cta_primary','hero_cta_secondary','show_stats','show_steps','show_features','stats_text','steps_text','features_text','presentation_eyebrow','presentation_title','presentation_subtitle','presentation_mission','presentation_pillars','presentation_modules'],
+        'boas-vindas' => ['hero_label','hero_title','hero_text','hero_text_2','hero_cta_primary','hero_cta_secondary','show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','stats_text','steps_text','features_text','presentation_eyebrow','presentation_title','presentation_subtitle','presentation_mission','presentation_pillars','presentation_modules'],
         'precos' => ['plans_label','plans_title','plans_text','plans_annual_label','plans_theme_color','plans_comparison_text','plans_faq_text'],
         'rodape' => ['footer_description','footer_copyright','footer_credit','contact_email','contact_phone','contact_address','contact_hours','logo_url','og_title','og_description','og_image'],
     ];
@@ -178,6 +181,18 @@ final class SiteContent
         CompanySetting::query()->anyCompany()->where('company_id', $companyId)
             ->whereIn('key', array_map(self::key(...), $fields))->delete();
         Cache::forget(self::CACHE_KEY.':'.$companyId);
+    }
+
+    /** Lista editável: uma linha por item, partes separadas por |. @return list<list<string>> */
+    public static function lines(string $field, ?int $companyId = null): array
+    {
+        $raw = self::get($field, $companyId);
+        $out = [];
+        foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
+            $parts = array_values(array_filter(array_map('trim', explode('|', $line)), static fn ($v) => $v !== ''));
+            if ($parts !== []) { $out[] = $parts; }
+        }
+        return $out;
     }
 
     public static function get(string $field, ?int $companyId = null): string

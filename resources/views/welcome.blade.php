@@ -42,49 +42,33 @@
                         </div>
                     </div>
 
-                    <div class="nf-flow-panel nf-hero-ciclo">
-                        <p class="nf-label">Fluxo ponta a ponta</p>
-                        <ol class="nf-flow">
-                            @foreach ([
-                                'Chamado aberto com prioridade e SLA',
-                                'Ordem emitida e priorizada na fila',
-                                'Técnico escalado na janela certa',
-                                'Check‑in validado no endereço',
-                                'Peças baixadas do estoque',
-                                'Fechamento e lançamento financeiro',
-                            ] as $passo)
-                                <li>{{ $passo }}</li>
-                            @endforeach
-                        </ol>
-
-                    </div>
+                    @if (\App\Support\SiteContent::get('show_steps') === '1')
+                    <div class="nf-flow-panel nf-hero-ciclo"><p class="nf-label">Fluxo ponta a ponta</p>
+                        <ol class="nf-flow">@foreach (\App\Support\SiteContent::lines('steps_text') as $passo)<li>{{ $passo[0] }}</li>@endforeach</ol>
+                    </div>@endif
+                    @if (\App\Support\SiteContent::get('show_stats') === '1')
+                    <div class="row g-3 mt-4">@foreach (\App\Support\SiteContent::lines('stats_text') as $stat)
+                        <div class="col-6 col-lg-3"><article class="card h-100"><div class="card-body"><strong>{{ $stat[0] }}</strong>@isset($stat[1])<p class="nf-text-muted-2 mb-0">{{ $stat[1] }}</p>@endisset</div></article></div>
+                    @endforeach</div>@endif
                 </div>
             </section>
 
-            <section class="nf-section" id="modulos">
+            @if (\App\Support\SiteContent::get('show_features')==='1')<section class="nf-section" id="modulos">
                 <div class="container">
                     <header class="nf-section-head">
-                        <p class="nf-label">Módulos integrados</p>
-                        <h2 class="nf-display nf-section-title">Um sistema, ponta a ponta</h2>
-                        <p class="nf-section-text">
-                            Cada módulo usa a mesma base de dados, com permissões por papel e recursos conforme o plano.
-                        </p>
+                        <p class="nf-label">{{ \App\Support\SiteContent::get('presentation_eyebrow') }}</p>
+                        <h2 class="nf-display nf-section-title">{{ \App\Support\SiteContent::get('presentation_title') }}</h2>
+                        <p class=\"nf-section-text\">{{ \App\Support\SiteContent::get('presentation_subtitle') }} {{ \App\Support\SiteContent::get('presentation_mission') }}</p>
                     </header>
 
                     <div class="row g-4">
-                        @foreach ([
-                            ['fa-solid fa-clipboard-list', 'Ordens de serviço', 'Abertura, execução e encerramento com transições controladas e histórico completo.'],
-                            ['fa-solid fa-headset', 'Chamados', 'Fila organizada por urgência e prazo de resposta, vinculada diretamente à ordem.'],
-                            ['fa-solid fa-calendar-days', 'Agenda', 'Distribuição visual de compromissos por técnico sem conflito de janelas.'],
-                            ['fa-solid fa-location-crosshairs', 'Check‑in e GPS', 'Registro de chegada e saída no local com verificação de raio e trajeto.'],
-                            ['fa-solid fa-boxes-stacked', 'Estoque', 'Controle do saldo central, carga do técnico e consumo direto na ordem.'],
-                            ['fa-solid fa-chart-line', 'Financeiro e relatórios', 'Contas a receber, pagamentos parciais e indicadores reais de SLA e caixa.'],
-                        ] as [$icone, $titulo, $texto])
+                        @foreach (\App\Support\SiteContent::lines('features_text') as $feature)
+ @php([$titulo,$texto]=[$feature[0],$feature[1]??''])
                             <div class="col-12 col-md-6 col-xl-4">
                                 <article class="card h-100">
                                     <div class="card-body">
                                         <span class="nf-icon-tile mb-3">
-                                            <i class="{{ $icone }}" aria-hidden="true"></i>
+                                            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
                                         </span>
                                         <h3 class="card-title">{{ $titulo }}</h3>
                                         <p class="card-text nf-text-muted-2">{{ $texto }}</p>
@@ -96,7 +80,8 @@
                 </div>
             </section>
 
-            @if (isset($planos) && $planos->isNotEmpty())
+            @endif
+ @if (\App\Support\SiteContent::get('show_pricing')==='1' && isset($planos) && $planos->isNotEmpty())
                 <section class="nf-section nf-section-alt" id="planos">
                     <div class="container">
                         <header class="nf-section-head">
@@ -112,7 +97,7 @@
                 </section>
             @endif
 
-            <section class="nf-section">
+            @if (\App\Support\SiteContent::get('show_presentation')==='1')<section class="nf-section">
                 <div class="container">
                     <header class="nf-section-head">
                         <p class="nf-label">Governança e proteção</p>
@@ -120,54 +105,11 @@
                     </header>
 
                     <div class="row g-4 align-items-stretch">
-                        <div class="col-12 col-lg-6">
-                            <article class="card h-100">
-                                <div class="card-body">
-                                    <p class="nf-label">Autorização</p>
-                                    <h3 class="nf-section-title">Permissão por papel e por plano</h3>
-                                    <p class="card-text">
-                                        Toda requisição passa por validação dupla no servidor: papel do usuário e módulos incluídos na assinatura ativa.
-                                    </p>
-                                </div>
-                            </article>
-                        </div>
-                        <div class="col-12 col-lg-6">
-                            <article class="card h-100">
-                                <div class="card-body">
-                                    <p class="nf-label">Isolamento</p>
-                                    <h3 class="nf-section-title">Cada empresa no seu contexto</h3>
-                                    <p class="card-text">
-                                        O escopo da empresa é aplicado automaticamente em todas as consultas, garantindo separação estrita de dados.
-                                    </p>
-                                </div>
-                            </article>
-                        </div>
-                        <div class="col-12 col-lg-6">
-                            <article class="card h-100">
-                                <div class="card-body">
-                                    <p class="nf-label">Sessão</p>
-                                    <h3 class="nf-section-title">Acesso protegido</h3>
-                                    <p class="card-text">
-                                        Troca de identificador no login, proteção contra força bruta, cabeçalhos de segurança e senhas somente com hash.
-                                    </p>
-                                </div>
-                            </article>
-                        </div>
-                        <div class="col-12 col-lg-6">
-                            <article class="card h-100">
-                                <div class="card-body">
-                                    <p class="nf-label">Rastreabilidade</p>
-                                    <h3 class="nf-section-title">Auditoria e back‑up individual</h3>
-                                    <p class="card-text">
-                                        Alterações críticas registram autor e instante, com cópias automáticas de configuração e restauração verificada.
-                                    </p>
-                                </div>
-                            </article>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </main>
+ @foreach (\App\Support\SiteContent::lines('presentation_pillars') as $pilar)<div class="col-12 col-lg-6"><article class="card h-100"><div class="card-body"><h3 class="nf-section-title">{{ $pilar[0] }}</h3><p class="card-text">{{ $pilar[1] ?? '' }}</p></div></article></div>@endforeach
+ @foreach (\App\Support\SiteContent::lines('presentation_modules') as $modulo)<div class="col-12 col-lg-4"><article class="card h-100"><div class="card-body"><p class="nf-label">{{ $modulo[0] }}</p><p class="card-text">{{ $modulo[1] ?? '' }}</p></div></article></div>@endforeach
+ </div></div></section>@endif
+ @if (\App\Support\SiteContent::get('show_cta')==='1')<section class="nf-section"><div class="container text-center"><h2 class="nf-display">{{ \App\Support\SiteContent::get('hero_title') }}</h2><a class="btn btn-primary btn-lg mt-3" href="{{ route('register') }}">{{ \App\Support\SiteContent::get('hero_cta_primary') }}</a></div></section>@endif
+ </main>
 
         <x-public-footer />
     </div>
