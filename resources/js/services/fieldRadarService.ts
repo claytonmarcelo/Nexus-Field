@@ -10,6 +10,7 @@ import type {
     FieldRadarProvider,
     FieldRadarServiceConfig,
     FieldRadarSnapshot,
+    FieldRouteAlertPayload,
     OfflineTelemetryEvent,
     SubmitEvidenceResponse,
 } from '../types/fieldRadar';
@@ -162,7 +163,7 @@ class ApiFieldRadarAdapter {
         return data;
     }
 
-    async sendTelemetry(event: OfflineTelemetryEvent): Promise<void> {
+    async sendTelemetry(event: OfflineTelemetryEvent): Promise<FieldRouteAlertPayload | null> {
         const url = this.config.locationUrl || '/gps/localizacao';
         const resp = await fetchWithTimeout(url, {
             method: 'POST',
@@ -172,10 +173,12 @@ class ApiFieldRadarAdapter {
         if (!resp.ok) {
             throw new Error(`HTTP ${resp.status} ao registrar localização`);
         }
+        const json = (await resp.json().catch(() => ({}))) as { alerta_ativo?: FieldRouteAlertPayload | null };
+        return json.alerta_ativo ?? null;
     }
 
-    async syncOfflineBatch(events: OfflineTelemetryEvent[]): Promise<number> {
-        if (events.length === 0) return 0;
+    async syncOfflineBatch(events: OfflineTelemetryEvent[]): Promise<{ sincronizados: number; alerta_ativo: FieldRouteAlertPayload | null }> {
+        if (events.length === 0) return { sincronizados: 0, alerta_ativo: null };
         const url = this.config.syncUrl || '/gps/sincronizar';
         const resp = await fetchWithTimeout(url, {
             method: 'POST',
@@ -185,8 +188,11 @@ class ApiFieldRadarAdapter {
         if (!resp.ok) {
             throw new Error(`HTTP ${resp.status} ao sincronizar buffer offline`);
         }
-        const json = (await resp.json()) as { sincronizados?: number };
-        return json.sincronizados ?? events.length;
+        const json = (await resp.json()) as { sincronizados?: number; alerta_ativo?: FieldRouteAlertPayload | null };
+        return {
+            sincronizados: json.sincronizados ?? events.length,
+            alerta_ativo: json.alerta_ativo ?? null,
+        };
     }
 
     async submitDeliveryEvidence(evidence: DeliveryEvidence): Promise<SubmitEvidenceResponse> {
@@ -253,10 +259,10 @@ class FirebaseFieldRadarAdapter {
         }
     }
 
-    async sendTelemetry(event: OfflineTelemetryEvent): Promise<void> {
-        await this.fallback.sendTelemetry(event);
+    async sendTelemetry(event: OfflineTelemetryEvent): Promise<FieldRouteAlertPayload | null> {
+        const alerta = await this.fallback.sendTelemetry(event);
         if (!this.isConfigured()) {
-            return;
+            return alerta;
         }
         // Replica assíncrona no Firestore isolado por company_id (best-effort).
         fetchWithTimeout(`${this.firestoreBase()}/route_points?key=${encodeURIComponent(this.fb.apiKey)}`, {
@@ -273,9 +279,10 @@ class FirebaseFieldRadarAdapter {
                 },
             }),
         }).catch(() => {});
+        return alerta;
     }
 
-    async syncOfflineBatch(events: OfflineTelemetryEvent[]): Promise<number> {
+    async syncOfflineBatch(events: OfflineTelemetryEvent[]): Promise<{ sincronizados: number; alerta_ativo: FieldRouteAlertPayload | null }> {
         return this.fallback.syncOfflineBatch(events);
     }
 
@@ -314,40 +321,49 @@ export class FieldRadarService {
         }
     }
 
-    async sendTelemetry(event: OfflineTelemetryEvent): Promise<{ buffered: boolean; queueSize: number }> {
+    async sendTelemetry(event: OfflineTelemetryEvent): Promise<{ buffered: boolean; queueSize: number; alertaAtivo: FieldRouteAlertPayload | null }> {
         if (!navigator.onLine) {
             const queueSize = enqueueOfflineEvent({ ...event, event_status: 'offline_buffered' });
-            return { buffered: true, queueSize };
+            return { buffered: true, queueSize, alertaAtivo: null };
         }
 
         try {
-            await this.adapter.sendTelemetry(event);
-            await this.flushOfflineQueue();
-            return { buffered: false, queueSize: readOfflineQueue().length };
+            const alertaAtivo = await this.adapter.sendTelemetry(event);
+            const syncRes = await this.flushOfflineQueueWithAlert();
+            return {
+                buffered: false,
+                queueSize: readOfflineQueue().length,
+                alertaAtivo: alertaAtivo ?? syncRes.alertaAtivo,
+            };
         } catch {
             const queueSize = enqueueOfflineEvent({ ...event, event_status: 'offline_buffered' });
-            return { buffered: true, queueSize };
+            return { buffered: true, queueSize, alertaAtivo: null };
         }
     }
 
     async flushOfflineQueue(): Promise<number> {
+        const res = await this.flushOfflineQueueWithAlert();
+        return res.sincronizados;
+    }
+
+    async flushOfflineQueueWithAlert(): Promise<{ sincronizados: number; alertaAtivo: FieldRouteAlertPayload | null }> {
         if (this.syncing || !navigator.onLine) {
-            return 0;
+            return { sincronizados: 0, alertaAtivo: null };
         }
         const pending = readOfflineQueue();
         if (pending.length === 0) {
-            return 0;
+            return { sincronizados: 0, alertaAtivo: null };
         }
 
         this.syncing = true;
         try {
             const batch = pending.slice(0, 100);
-            const sent = await this.adapter.syncOfflineBatch(batch);
+            const res = await this.adapter.syncOfflineBatch(batch);
             const remaining = pending.slice(batch.length);
             writeOfflineQueue(remaining);
-            return sent;
+            return { sincronizados: res.sincronizados, alertaAtivo: res.alerta_ativo };
         } catch {
-            return 0;
+            return { sincronizados: 0, alertaAtivo: null };
         } finally {
             this.syncing = false;
         }

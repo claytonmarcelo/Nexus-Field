@@ -352,3 +352,128 @@
     border-radius: .85rem;
     background: var(--nf-bg);
 }
+
+/* Alerta crítico de saída de rota + bateria ≤ 30% e Garantia Mensal */
+.nf-fr-alert-rules {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+.nf-fr-rule-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    border: 1px solid var(--nf-line);
+    border-radius: 999px;
+    padding: .15rem .6rem;
+    font-size: .72rem;
+    font-weight: 650;
+    color: var(--nf-text-muted);
+    background: var(--nf-bg);
+}
+
+.nf-fr-alert-item {
+    border: 1px solid var(--nf-line);
+    border-radius: .85rem;
+    padding: .8rem;
+    background: var(--nf-bg);
+}
+
+.nf-fr-alert-item.is-pending {
+    border-color: color-mix(in srgb, var(--nf-danger) 55%, var(--nf-line));
+    background: color-mix(in srgb, var(--nf-danger) 8%, var(--nf-surface));
+}
+
+.nf-fr-justification-box {
+    border-left: 3px solid var(--nf-primary);
+    padding: .4rem .65rem;
+    background: var(--nf-surface);
+    border-radius: 0 .45rem .45rem 0;
+}
+
+.nf-fr-monthly-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
+    gap: .7rem;
+}
+
+.nf-fr-summary-tile {
+    border: 1px solid var(--nf-line);
+    border-radius: .85rem;
+    padding: .75rem .9rem;
+    background: var(--nf-bg);
+    display: grid;
+    gap: .15rem;
+}
+
+.nf-fr-summary-tile strong {
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.nf-fr-summary-tile.is-danger {
+    border-color: color-mix(in srgb, var(--nf-danger) 45%, var(--nf-line));
+    background: color-mix(in srgb, var(--nf-danger) 8%, var(--nf-surface));
+}
+
+.nf-fr-summary-tile.is-success {
+    border-color: color-mix(in srgb, var(--nf-primary) 45%, var(--nf-line));
+    background: color-mix(in srgb, var(--nf-primary) 8%, var(--nf-surface));
+}
+
+.nf-fr-channel-chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--nf-line);
+    border-radius: 999px;
+    padding: .1rem .5rem;
+    font-size: .68rem;
+    font-weight: 700;
+    color: var(--nf-text-muted);
+    background: var(--nf-surface);
+    white-space: nowrap;
+}
+
+.nf-fr-channel-chip.is-confirmed {
+    border-color: color-mix(in srgb, var(--nf-primary) 55%, transparent);
+    color: var(--nf-primary);
+    background: color-mix(in srgb, var(--nf-primary) 12%, transparent);
+}
+
+.nf-fr-alert-modal {
+    border: 1.5px solid color-mix(in srgb, var(--nf-danger) 65%, var(--nf-line));
+    box-shadow: 0 1.4rem 3.5rem rgba(0, 0, 0, .65);
+}
+
+.nf-fr-alert-modal-head {
+    background: color-mix(in srgb, var(--nf-danger) 12%, var(--nf-surface));
+}
+
+.nf-fr-alert-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.nf-fr-alert-chip {
+    border: 1px solid var(--nf-line);
+    border-radius: 999px;
+    padding: .28rem .65rem;
+    font-size: .76rem;
+    font-weight: 650;
+    background: var(--nf-bg);
+    color: var(--nf-text);
+    cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+
+.nf-fr-alert-chip:hover,
+.nf-fr-alert-chip:focus-visible {
+    border-color: var(--nf-primary);
+    color: var(--nf-primary);
+    background: var(--nf-primary-soft);
+}

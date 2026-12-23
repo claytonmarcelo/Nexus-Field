@@ -16,6 +16,14 @@ final class SettingsCatalog
 
     public const RAIO_GEOFENCE_ROTA = 'geofence_raio_rota';
 
+    public const ALERTA_BATERIA_LIMITE = 'alerta_bateria_limite';
+
+    public const ALERTA_DESVIO_ROTA_METROS = 'alerta_desvio_rota_metros';
+
+    public const ALERTA_ROTA_BATERIA_TOQUE = 'alerta_rota_bateria_toque';
+
+    public const ALERTA_ROTA_BATERIA_MENSAGEM = 'alerta_rota_bateria_mensagem';
+
     public const DIAS_ALERTA_VENCIMENTO = 'financeiro_dias_alerta';
 
     public const AVISO_ORDENS_ATRASADAS = 'varredura_ordens_atrasadas';
@@ -49,6 +57,30 @@ final class SettingsCatalog
                 .'Padrão inicial: 50 m.',
             'padrao' => 50,
             'regras' => ['nullable', 'integer', 'between:10,5000'],
+        ],
+        self::ALERTA_BATERIA_LIMITE => [
+            'rotulo' => 'Bateria crítica para alerta de rota (%)',
+            'ajuda' => 'Percentual de bateria do celular que dispara o aviso modal obrigatório com som e vibração quando o colaborador estiver fora da rota. Padrão: 30%.',
+            'padrao' => 30,
+            'regras' => ['nullable', 'integer', 'between:10,50'],
+        ],
+        self::ALERTA_DESVIO_ROTA_METROS => [
+            'rotulo' => 'Tolerância fora da rota (metros)',
+            'ajuda' => 'Distância máxima até a parada ativa antes de considerar o funcionário fora de rota para o alerta de bateria crítica. Padrão: 250 m.',
+            'padrao' => 250,
+            'regras' => ['nullable', 'integer', 'between:50,10000'],
+        ],
+        self::ALERTA_ROTA_BATERIA_TOQUE => [
+            'rotulo' => 'Toque padrão do alerta de rota',
+            'ajuda' => 'Define o alerta sonoro/vibratório acionado no celular do colaborador junto com a mensagem modal.',
+            'padrao' => 'sirene',
+            'regras' => ['nullable', 'string', 'in:sirene,radar,chime,vibracao'],
+        ],
+        self::ALERTA_ROTA_BATERIA_MENSAGEM => [
+            'rotulo' => 'Mensagem personalizada do alerta',
+            'ajuda' => 'Variáveis aceitas: {nome}, {bateria}, {distancia} e {ordem}. Exibida no modal obrigatório e registrada na garantia mensal.',
+            'padrao' => 'Atenção {nome}: você está fora da sua rota ({distancia} m da parada {ordem}) e a bateria do seu aparelho atingiu {bateria}%. Conecte o carregador imediatamente e informe o motivo da saída de rota.',
+            'regras' => ['nullable', 'string', 'max:500'],
         ],
         self::DIAS_ALERTA_VENCIMENTO => [
             'rotulo' => 'Janela do alerta de vencimento (dias)',

@@ -131,6 +131,85 @@ export function init() {
     const alertCount = document.getElementById('nf-gps-alert-count');
     const alertGrid = document.getElementById('nf-gps-alert-grid');
     const totalPontosEl = document.getElementById('nf-gps-total-pontos');
+    const mesSelectEl = document.getElementById('nf-gps-mes-select');
+    const gmTotalEl = document.getElementById('nf-gm-total');
+    const gmPendEl = document.getElementById('nf-gm-pendentes');
+    const gmJustEl = document.getElementById('nf-gm-justificados');
+    const gmTaxaEl = document.getElementById('nf-gm-taxa');
+    const gmTbodyEl = document.getElementById('nf-gm-tbody');
+
+    const renderGarantiaMensal = (garantia) => {
+        if (!garantia) return;
+        if (gmTotalEl) gmTotalEl.textContent = String(garantia.total ?? 0);
+        if (gmPendEl) gmPendEl.textContent = String(garantia.pendentes ?? 0);
+        if (gmJustEl) gmJustEl.textContent = String(garantia.justificados ?? 0);
+        if (gmTaxaEl) gmTaxaEl.textContent = `${garantia.taxa_resposta ?? 0}%`;
+        if (!gmTbodyEl) return;
+
+        const registros = Array.isArray(garantia.registros) ? garantia.registros : [];
+        if (registros.length === 0) {
+            gmTbodyEl.innerHTML = `<tr><td colspan="6" class="text-center nf-text-muted-2 py-3">Nenhum aviso de saída de rota com bateria baixa registrado em ${esc(garantia.mes_label || garantia.mes)}.</td></tr>`;
+            return;
+        }
+
+        gmTbodyEl.innerHTML = registros.map((alerta) => {
+            const dataFmt = alerta.triggered_at ? new Date(alerta.triggered_at).toLocaleString('pt-BR') : '—';
+            const canais = Array.isArray(alerta.alert_channel_labels) ? alerta.alert_channel_labels : [];
+            const justificado = alerta.status === 'justified';
+            return `
+                <tr>
+                    <td>
+                        <span class="nf-mono fw-bold d-block">${esc(alerta.protocol)}</span>
+                        <small class="nf-text-muted-2 nf-mono">${esc(dataFmt)}</small>
+                    </td>
+                    <td>
+                        <strong class="d-block">${esc(alerta.technician_name)}</strong>
+                        ${alerta.technician_phone_digits
+                            ? `<a class="small text-primary text-decoration-none" href="tel:${esc(alerta.technician_phone_digits)}"><i class="fa-solid fa-phone me-1" aria-hidden="true"></i>${esc(alerta.technician_phone)}</a>`
+                            : ''}
+                    </td>
+                    <td>
+                        <span class="nf-fr-battery is-low">${esc(alerta.battery_level)}%</span>
+                        <div class="small nf-mono nf-text-muted-2 mt-1">${esc(Math.round(alerta.distance_meters || 0).toLocaleString('pt-BR'))} m</div>
+                    </td>
+                    <td>
+                        <div class="small mb-1">${esc(alerta.custom_message)}</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="nf-fr-channel-chip${alerta.modal_displayed_at ? ' is-confirmed' : ''}">${alerta.modal_displayed_at ? 'Modal exibido' : 'Aguardando abertura'}</span>
+                            ${canais.map((c) => `<span class="nf-fr-channel-chip">${esc(c)}</span>`).join('')}
+                        </div>
+                    </td>
+                    <td>
+                        ${alerta.justification
+                            ? `<div class="small">${esc(alerta.justification)}</div><small class="${alerta.charger_confirmed ? 'text-success' : 'nf-text-muted-2'}">${alerta.charger_confirmed ? 'Carregador confirmado' : 'Recarga não confirmada'}</small>`
+                            : '<span class="small nf-text-muted-2">Aguardando resposta</span>'}
+                    </td>
+                    <td>
+                        <span class="nf-status ${justificado ? 'nf-status-done' : 'nf-status-canceled'}">${esc(alerta.status_label)}</span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    };
+
+    const carregarGarantiaPorMes = async (mes) => {
+        const monthlyUrl = raiz.dataset.nfGpsMonthlyUrl;
+        if (!monthlyUrl) return;
+        try {
+            const resp = await fetch(`${monthlyUrl}?mes=${encodeURIComponent(mes)}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            renderGarantiaMensal(data);
+        } catch {
+            // Falha silenciosa em oscilação de rede.
+        }
+    };
+
+    mesSelectEl?.addEventListener('change', () => {
+        void carregarGarantiaPorMes(mesSelectEl.value);
+    });
 
     const renderInspector = (pessoa) => {
         if (!inspectorEl || !pessoa) return;
@@ -152,6 +231,7 @@ export function init() {
                         </div>
                         <p class="small nf-text-muted-2 mb-0">${esc(pessoa.funcao)} · ${esc(pessoa.aparelho || 'Aparelho não informado')}</p>
                         ${pessoa.alerta_motivo ? `<p class="small text-danger fw-semibold mb-0 mt-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>${esc(pessoa.alerta_motivo)}</p>` : ''}
+                        ${pessoa.alerta_rota_bateria ? `<p class="small text-danger fw-semibold mb-0 mt-1"><i class="fa-solid fa-battery-quarter me-1" aria-hidden="true"></i>Alerta ${esc(pessoa.alerta_rota_bateria.protocol)}: fora de rota (${esc(Math.round(pessoa.alerta_rota_bateria.distance_meters))} m) com bateria em ${esc(pessoa.alerta_rota_bateria.battery_level)}%</p>` : ''}
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
@@ -369,13 +449,17 @@ export function init() {
         window.setInterval(async () => {
             if (document.hidden) return;
             try {
-                const resp = await fetch(urlAoVivo, {
+                const mesParam = mesSelectEl && mesSelectEl.value ? `?mes=${encodeURIComponent(mesSelectEl.value)}` : '';
+                const resp = await fetch(`${urlAoVivo}${mesParam}`, {
                     headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
                 });
                 if (!resp.ok) return;
                 const payload = await resp.json();
                 if (Array.isArray(payload.tecnicos)) {
                     renderizarEquipe(payload.tecnicos);
+                }
+                if (payload.garantia_mensal) {
+                    renderGarantiaMensal(payload.garantia_mensal);
                 }
             } catch {
                 // Silencioso em oscilação de rede.

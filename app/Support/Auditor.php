@@ -87,7 +87,7 @@ class Auditor
         return collect($modelo->getChanges())
             ->except(self::NUNCA_AUDITADO)
             ->map(fn ($depois, $campo) => [$modelo->getOriginal($campo), $depois])
-            ->filter(fn (array $par) => (string) $par[0] !== (string) $par[1])
+            ->filter(fn (array $par) => (string) static::escalar($par[0]) !== (string) static::escalar($par[1]))
             ->all();
     }
 

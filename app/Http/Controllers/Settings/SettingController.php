@@ -167,9 +167,13 @@ class SettingController extends Controller
 
         foreach (SettingsCatalog::PREFERENCIAS as $chave => $meta) {
             $antes = Settings::valor($chave);
-            $depois = is_bool($meta['padrao'])
-                ? $request->boolean($chave)
-                : $this->numero((string) ($validado[$chave] ?? ''), $meta['padrao']);
+            $depois = match (true) {
+                is_bool($meta['padrao']) => $request->boolean($chave),
+                is_string($meta['padrao']) => trim((string) ($validado[$chave] ?? '')) === ''
+                    ? $meta['padrao']
+                    : trim((string) $validado[$chave]),
+                default => $this->numero((string) ($validado[$chave] ?? ''), $meta['padrao']),
+            };
 
             if ($depois !== $antes) {
                 $mudancas[$chave] = [$antes, $depois];

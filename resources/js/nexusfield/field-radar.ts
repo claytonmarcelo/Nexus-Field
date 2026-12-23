@@ -14,7 +14,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
-import type { DeliveryEvidence, FieldAgent, ReceiverRole, RouteStop } from '../types/fieldRadar';
+import type { DeliveryEvidence, FieldAgent, FieldRouteAlertPayload, ReceiverRole, RouteStop } from '../types/fieldRadar';
 import {
     createFieldRadarService,
     detectDeviceModel,
@@ -25,6 +25,12 @@ import {
     GEOFENCE_RADIUS_METERS,
     validateGeofencePresence,
 } from '../utils/geofencing';
+import {
+    playCustomAlert,
+    unlockAlertAudio,
+    type DeviceAlertMode,
+    type SoundProfile,
+} from '../utils/alertFeedback';
 
 const ROUTE_COLORS = ['#16a34a', '#2563eb', '#0891b2', '#9333ea', '#ea580c', '#dc2626'];
 const TRACKING_MIN_INTERVAL_MS = 15000;
@@ -501,14 +507,20 @@ function initFieldApp(root: HTMLElement): void {
         if (!result.buffered && countEl) {
             countEl.textContent = String((parseInt(countEl.textContent || '0', 10) || 0) + 1);
         }
+        if (result.alertaAtivo) {
+            void openRouteBatteryAlertModal(result.alertaAtivo);
+        }
     };
 
     // Reconexão automática do buffer offline.
     window.addEventListener('online', async () => {
-        const synced = await service.flushOfflineQueue();
+        const syncRes = await service.flushOfflineQueueWithAlert();
         updateQueueBadge();
-        if (synced > 0 && stateEl) {
-            stateEl.textContent = `Reconectado · ${synced} ponto(s) sincronizado(s)`;
+        if (syncRes.sincronizados > 0 && stateEl) {
+            stateEl.textContent = `Reconectado · ${syncRes.sincronizados} ponto(s) sincronizado(s)`;
+        }
+        if (syncRes.alertaAtivo) {
+            void openRouteBatteryAlertModal(syncRes.alertaAtivo);
         }
     });
 
@@ -785,6 +797,333 @@ function initFieldApp(root: HTMLElement): void {
     updateQueueBadge();
     void refreshBattery();
     void service.flushOfflineQueue().then(updateQueueBadge);
+
+    // ------------------------------------------------------------------ *
+    // Monitoramento Rigoroso: Modal de Saída de Rota + Bateria ≤ 30%
+    // com som, vibração ou toque personalizado e justificativa auditável
+    // ------------------------------------------------------------------ *
+    const ALERT_MODE_KEY = 'nf_field_alert_mode_v1';
+    const JUST_QUEUE_KEY = 'nf_field_alert_justifications_offline_v1';
+    const alertsBase = (root.dataset.nfAlertsBase || '/campo/alertas').replace(/\/$/, '');
+    const alertModeSelect = document.getElementById('nf-field-alert-mode') as HTMLSelectElement | null;
+    const alertTestBtn = document.getElementById('nf-field-alert-test');
+    const alertTestStatus = document.getElementById('nf-field-alert-test-status');
+    const monthlyAlertsList = document.getElementById('nf-field-monthly-alerts');
+    const monthlyAlertTotal = document.getElementById('nf-field-alert-total');
+
+    let alertConfig: { limite_bateria: number; tolerancia_metros: number; toque: SoundProfile } = {
+        limite_bateria: 30,
+        tolerancia_metros: 250,
+        toque: 'sirene',
+    };
+    try {
+        alertConfig = { ...alertConfig, ...JSON.parse(root.dataset.nfAlertConfig || '{}') };
+    } catch {
+        // Mantém configuração padrão.
+    }
+
+    const readAlertMode = (): DeviceAlertMode => {
+        try {
+            const saved = window.localStorage.getItem(ALERT_MODE_KEY);
+            if (saved === 'sound_vibrate' || saved === 'custom_vibrate' || saved === 'vibrate_only' || saved === 'visual_only') {
+                return saved;
+            }
+        } catch {
+            // Ignora indisponibilidade de storage.
+        }
+        return 'sound_vibrate';
+    };
+
+    if (alertModeSelect) {
+        alertModeSelect.value = readAlertMode();
+        alertModeSelect.addEventListener('change', () => {
+            unlockAlertAudio();
+            try {
+                window.localStorage.setItem(ALERT_MODE_KEY, alertModeSelect.value);
+            } catch {
+                // Ignora indisponibilidade de storage.
+            }
+        });
+    }
+
+    alertTestBtn?.addEventListener('click', async () => {
+        unlockAlertAudio();
+        const mode = readAlertMode();
+        const channels = await playCustomAlert(alertConfig.toque, mode, 'Teste de aviso de rota e bateria crítica.');
+        if (alertTestStatus) {
+            const nomes = channels.map((c) => (c === 'sound' ? 'Som' : c === 'vibration' ? 'Vibração' : c === 'custom_tone' ? 'Toque personalizado' : 'Modal'));
+            alertTestStatus.className = 'small text-success mb-3';
+            alertTestStatus.textContent = `Alerta testado com sucesso (${nomes.join(' + ')}). Áudio autorizado para este turno.`;
+        }
+    });
+
+    const postAlertJson = async (url: string, payload: Record<string, unknown>): Promise<{ ok: boolean; json: Record<string, unknown> }> => {
+        try {
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': root.dataset.nfToken || '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(payload),
+            });
+            const json = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+            return { ok: resp.ok, json };
+        } catch {
+            return { ok: false, json: {} };
+        }
+    };
+
+    const readJustQueue = (): Array<{ alertId: number; payload: Record<string, unknown> }> => {
+        try {
+            const raw = window.localStorage.getItem(JUST_QUEUE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    };
+
+    const writeJustQueue = (items: Array<{ alertId: number; payload: Record<string, unknown> }>) => {
+        try {
+            window.localStorage.setItem(JUST_QUEUE_KEY, JSON.stringify(items.slice(-30)));
+        } catch {
+            // Sem bloqueio caso storage falhe.
+        }
+    };
+
+    const upsertAlertCard = (alerta: FieldRouteAlertPayload) => {
+        if (!monthlyAlertsList) return;
+        const emptyHint = monthlyAlertsList.querySelector('p');
+        if (emptyHint && !monthlyAlertsList.querySelector('[data-nf-alert-id]')) {
+            emptyHint.remove();
+        }
+        const existing = monthlyAlertsList.querySelector<HTMLElement>(`[data-nf-alert-id="${alerta.id}"]`);
+        const isJustified = alerta.status === 'justified';
+        const dataJson = esc(JSON.stringify(alerta));
+        const html = `
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-1">
+                <div>
+                    <span class="nf-mono small fw-bold">${esc(alerta.protocol)}</span>
+                    <span class="small nf-text-muted-2 ms-1">${alerta.triggered_at ? esc(new Date(alerta.triggered_at).toLocaleString('pt-BR')) : ''}</span>
+                </div>
+                <span class="nf-status ${isJustified ? 'nf-status-done' : 'nf-status-canceled'}">${esc(alerta.status_label)}</span>
+            </div>
+            <p class="small mb-1">${esc(alerta.custom_message)}</p>
+            <div class="small nf-text-muted-2 d-flex flex-wrap gap-2 mb-1">
+                <span><i class="fa-solid fa-battery-quarter me-1" aria-hidden="true"></i>Bateria: <strong>${esc(alerta.battery_level)}%</strong></span>
+                <span><i class="fa-solid fa-route me-1" aria-hidden="true"></i>Desvio: <strong>${esc(Math.round(alerta.distance_meters).toLocaleString('pt-BR'))} m</strong></span>
+                ${alerta.alert_channel_labels && alerta.alert_channel_labels.length > 0 ? `<span>Canais: ${esc(alerta.alert_channel_labels.join(', '))}</span>` : ''}
+            </div>
+            ${isJustified && alerta.justification
+                ? `<div class="nf-fr-justification-box small"><strong>Motivo informado:</strong> ${esc(alerta.justification)}${alerta.charger_confirmed ? '<span class="d-block text-success mt-1"><i class="fa-solid fa-bolt me-1" aria-hidden="true"></i>Carregador confirmado</span>' : ''}</div>`
+                : `<div class="d-flex justify-content-end mt-2"><button type="button" class="btn btn-sm btn-danger rounded-pill" data-nf-open-route-alert="${alerta.id}" data-nf-route-alert-json="${dataJson}"><i class="fa-solid fa-comment-dots me-1" aria-hidden="true"></i>Responder justificativa</button></div>`}
+        `;
+
+        if (existing) {
+            existing.className = `nf-fr-alert-item${isJustified ? '' : ' is-pending'}`;
+            existing.innerHTML = html;
+        } else {
+            const card = document.createElement('article');
+            card.className = `nf-fr-alert-item${isJustified ? '' : ' is-pending'}`;
+            card.dataset.nfAlertId = String(alerta.id);
+            card.innerHTML = html;
+            monthlyAlertsList.prepend(card);
+            if (monthlyAlertTotal) {
+                monthlyAlertTotal.textContent = String((parseInt(monthlyAlertTotal.textContent || '0', 10) || 0) + 1);
+            }
+        }
+    };
+
+    const flushJustQueue = async () => {
+        if (!navigator.onLine) return;
+        const queue = readJustQueue();
+        if (queue.length === 0) return;
+        const remaining: Array<{ alertId: number; payload: Record<string, unknown> }> = [];
+        for (const item of queue) {
+            const res = await postAlertJson(`${alertsBase}/${item.alertId}/justificar`, item.payload);
+            if (res.ok && res.json.alerta) {
+                upsertAlertCard(res.json.alerta as FieldRouteAlertPayload);
+            } else {
+                remaining.push(item);
+            }
+        }
+        writeJustQueue(remaining);
+    };
+
+    let activeAlertModalId: number | null = null;
+    async function openRouteBatteryAlertModal(alerta: FieldRouteAlertPayload): Promise<void> {
+        if (activeAlertModalId === alerta.id) return;
+        const old = document.getElementById('nf-fr-route-battery-modal');
+        if (old) old.remove();
+        activeAlertModalId = alerta.id;
+
+        upsertAlertCard(alerta);
+
+        const mode = readAlertMode();
+        const channels = await playCustomAlert(alerta.sound_profile || alertConfig.toque, mode, alerta.custom_message);
+
+        // Registra no servidor a prova de exibição do modal e dos canais acionados.
+        if (navigator.onLine) {
+            void postAlertJson(`${alertsBase}/${alerta.id}/exibido`, { channels }).then((res) => {
+                if (res.ok && res.json.alerta) {
+                    upsertAlertCard(res.json.alerta as FieldRouteAlertPayload);
+                }
+            });
+        }
+
+        const modal = document.createElement('div');
+        modal.id = 'nf-fr-route-battery-modal';
+        modal.className = 'nf-fr-modal-backdrop';
+        modal.setAttribute('role', 'alertdialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'nf-fr-alert-modal-title');
+        modal.innerHTML = `
+            <div class="nf-fr-modal nf-fr-alert-modal">
+                <div class="nf-fr-modal-head nf-fr-alert-modal-head">
+                    <div>
+                        <span class="nf-gps-state-pill is-offline mb-1">PROTOCOLO ${esc(alerta.protocol)}</span>
+                        <h4 class="h6 fw-bold mb-0" id="nf-fr-alert-modal-title">Fora de rota + Bateria em ${esc(alerta.battery_level)}%</h4>
+                        <small class="nf-text-muted-2">Aviso registrado na garantia mensal de monitoramento da empresa.</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" data-alert-replay title="Repetir som e vibração">
+                        <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i>Repetir
+                    </button>
+                </div>
+                <form class="nf-fr-modal-body" id="nf-fr-alert-justify-form">
+                    <div class="nf-fr-alert-rules">
+                        <span class="nf-fr-battery is-low"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(alerta.battery_level)}% (limite ${esc(alerta.battery_threshold)}%)</span>
+                        <span class="nf-fr-rule-pill"><i class="fa-solid fa-route" aria-hidden="true"></i> Desvio: ${esc(Math.round(alerta.distance_meters).toLocaleString('pt-BR'))} m</span>
+                        ${alerta.order_number ? `<span class="nf-fr-rule-pill">Ordem ${esc(alerta.order_number)}</span>` : ''}
+                    </div>
+                    <div class="nf-fr-justification-box">
+                        <p class="mb-0 fw-semibold">${esc(alerta.custom_message)}</p>
+                    </div>
+                    <div>
+                        <span class="small fw-semibold d-block mb-1">Atalhos rápidos de motivo:</span>
+                        <div class="nf-fr-alert-chips">
+                            <button type="button" class="nf-fr-alert-chip" data-alert-chip="Desvio de trânsito / obra na via">Desvio de trânsito</button>
+                            <button type="button" class="nf-fr-alert-chip" data-alert-chip="Parada para recarregar o celular">Parada para recarga</button>
+                            <button type="button" class="nf-fr-alert-chip" data-alert-chip="Atendimento emergencial solicitado pelo cliente">Emergência de cliente</button>
+                            <button type="button" class="nf-fr-alert-chip" data-alert-chip="Abastecimento ou problema no veículo">Abastecimento / veículo</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold" for="nf-fr-alert-reason">Informe o motivo da saída de rota *</label>
+                        <textarea class="form-control" id="nf-fr-alert-reason" rows="3" minlength="5" maxlength="1000" required
+                            placeholder="Descreva claramente por que você está fora da rota e onde vai recarregar o aparelho..."></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="nf-fr-alert-charger">
+                        <label class="form-check-label small fw-semibold" for="nf-fr-alert-charger">
+                            Confirmo que vou conectar o carregador / bateria portátil agora.
+                        </label>
+                    </div>
+                    <p class="small text-danger mb-0" data-alert-err hidden></p>
+                    <button type="submit" class="btn btn-danger w-100 rounded-pill fw-bold" data-alert-submit>
+                        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Enviar Justificativa e Confirmar Ciência
+                    </button>
+                </form>
+            </div>
+        `;
+
+        modal.querySelector('[data-alert-replay]')?.addEventListener('click', () => {
+            unlockAlertAudio();
+            void playCustomAlert(alerta.sound_profile || alertConfig.toque, readAlertMode(), alerta.custom_message);
+        });
+
+        const reasonInput = modal.querySelector<HTMLTextAreaElement>('#nf-fr-alert-reason')!;
+        const chargerInput = modal.querySelector<HTMLInputElement>('#nf-fr-alert-charger')!;
+        const errEl = modal.querySelector<HTMLElement>('[data-alert-err]')!;
+        const submitBtn = modal.querySelector<HTMLButtonElement>('[data-alert-submit]')!;
+
+        modal.querySelectorAll<HTMLButtonElement>('[data-alert-chip]').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                reasonInput.value = chip.dataset.alertChip || '';
+                reasonInput.focus();
+            });
+        });
+
+        modal.querySelector('#nf-fr-alert-justify-form')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const justification = reasonInput.value.trim();
+            if (justification.length < 5) {
+                errEl.textContent = 'Descreva o motivo com pelo menos 5 caracteres.';
+                errEl.hidden = false;
+                return;
+            }
+            submitBtn.disabled = true;
+            errEl.hidden = true;
+            const bat = await refreshBattery();
+            const payload: Record<string, unknown> = {
+                justification,
+                charger_confirmed: chargerInput.checked,
+                latitude: currentCoords ? Number(currentCoords.latitude.toFixed(7)) : null,
+                longitude: currentCoords ? Number(currentCoords.longitude.toFixed(7)) : null,
+                battery_level: bat.level,
+            };
+
+            if (!navigator.onLine) {
+                const q = readJustQueue();
+                q.push({ alertId: alerta.id, payload });
+                writeJustQueue(q);
+                upsertAlertCard({
+                    ...alerta,
+                    status: 'justified',
+                    status_label: 'Justificado (fila offline)',
+                    justification,
+                    charger_confirmed: chargerInput.checked,
+                });
+                activeAlertModalId = null;
+                modal.remove();
+                return;
+            }
+
+            const res = await postAlertJson(`${alertsBase}/${alerta.id}/justificar`, payload);
+            if (res.ok && res.json.alerta) {
+                upsertAlertCard(res.json.alerta as FieldRouteAlertPayload);
+                activeAlertModalId = null;
+                modal.remove();
+            } else {
+                const msg = typeof res.json.message === 'string' ? res.json.message : 'Não foi possível enviar agora. Verifique o texto e tente novamente.';
+                errEl.textContent = msg;
+                errEl.hidden = false;
+                submitBtn.disabled = false;
+            }
+        });
+
+        document.body.appendChild(modal);
+    }
+
+    monthlyAlertsList?.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nf-open-route-alert]');
+        if (!btn) return;
+        try {
+            const payload = JSON.parse(btn.dataset.nfRouteAlertJson || '{}') as FieldRouteAlertPayload;
+            if (payload && payload.id) {
+                unlockAlertAudio();
+                void openRouteBatteryAlertModal(payload);
+            }
+        } catch {
+            // Ignora JSON inválido.
+        }
+    });
+
+    try {
+        const initialPending = JSON.parse(root.dataset.nfPendingAlerts || '[]') as FieldRouteAlertPayload[];
+        if (Array.isArray(initialPending) && initialPending.length > 0) {
+            void openRouteBatteryAlertModal(initialPending[0]);
+        }
+    } catch {
+        // Ignora parse inicial.
+    }
+
+    window.addEventListener('online', () => {
+        void flushJustQueue();
+    });
+    void flushJustQueue();
 
     // Mensagens bidirecionais com fila offline automática (zero perda de informação).
     const MSG_QUEUE_KEY = 'nf_field_messages_offline_v1';

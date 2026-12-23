@@ -328,6 +328,10 @@ Route::middleware(['auth', 'company'])->group(function () {
                 ->middleware(['permission:orders.view', 'throttle:60,1'])
                 ->name('live');
 
+            Route::get('alertas-mensais', [GpsController::class, 'monthlyAlerts'])
+                ->middleware(['permission:orders.view', 'throttle:60,1'])
+                ->name('monthly-alerts');
+
             Route::post('localizacao', [GpsController::class, 'localizacao'])
                 ->middleware('throttle:30,1')
                 ->name('localizacao');
@@ -354,6 +358,14 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::post('campo/mensagens', [GpsController::class, 'storeMessage'])
             ->middleware(['plan.feature:gps', 'permission:orders.view', 'throttle:30,1'])
             ->name('field.messages.store');
+
+        Route::post('campo/alertas/{alerta}/exibido', [GpsController::class, 'markAlertDisplayed'])
+            ->middleware(['plan.feature:gps', 'permission:orders.view', 'throttle:30,1'])
+            ->name('field.alerts.displayed');
+
+        Route::post('campo/alertas/{alerta}/justificar', [GpsController::class, 'justifyAlert'])
+            ->middleware(['plan.feature:gps', 'permission:orders.view', 'throttle:30,1'])
+            ->name('field.alerts.justify');
 
         /*
          * O estoque se escreve por movimentação, não por campo de quantidade: a tela

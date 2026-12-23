@@ -188,6 +188,8 @@ class StatusCatalog
             'financeiro.vencendo' => ['Cobrança vencendo', 'waiting'],
             'agenda.lembrete' => ['Lembrete de agenda', 'progress'],
             'organizacao.vinculo' => ['Vínculo organizacional', 'open'],
+            'route_battery_alert' => ['Alerta de rota e bateria', 'canceled'],
+            'route_battery_justified' => ['Saída de rota justificada', 'done'],
         ],
     ];
 

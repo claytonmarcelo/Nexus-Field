@@ -110,6 +110,67 @@
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
                 @endforeach
+
+                <hr class="my-4 border-nf-line">
+
+                <h3 class="h6 fw-bold mb-1">Monitoramento rigoroso de rota e bateria</h3>
+                <p class="nf-text-muted-2 small mb-3">
+                    Quando um funcionário externo estiver fora da rota e com bateria baixa (padrão 30%), o sistema
+                    dispara modal obrigatório com som/vibração/toque personalizado e grava o protocolo no histórico
+                    mensal como garantia de monitoramento da empresa.
+                </p>
+
+                @php
+                    $geofenceRota = old('geofence_raio_rota', $valores[\App\Support\SettingsCatalog::RAIO_GEOFENCE_ROTA]);
+                    $bateriaLimite = old('alerta_bateria_limite', $valores[\App\Support\SettingsCatalog::ALERTA_BATERIA_LIMITE]);
+                    $desvioMetros = old('alerta_desvio_rota_metros', $valores[\App\Support\SettingsCatalog::ALERTA_DESVIO_ROTA_METROS]);
+                    $toqueAlerta = old('alerta_rota_bateria_toque', $valores[\App\Support\SettingsCatalog::ALERTA_ROTA_BATERIA_TOQUE]);
+                    $mensagemAlerta = old('alerta_rota_bateria_mensagem', $valores[\App\Support\SettingsCatalog::ALERTA_ROTA_BATERIA_MENSAGEM]);
+                @endphp
+
+                <div class="nf-form-grade">
+                    <x-ui.input label="{{ $preferencias[\App\Support\SettingsCatalog::RAIO_GEOFENCE_ROTA]['rotulo'] }}"
+                        name="geofence_raio_rota" inputmode="numeric" :value="$geofenceRota" :disabled="! $editando"
+                        placeholder="{{ $preferencias[\App\Support\SettingsCatalog::RAIO_GEOFENCE_ROTA]['padrao'] }}"
+                        :hint="$preferencias[\App\Support\SettingsCatalog::RAIO_GEOFENCE_ROTA]['ajuda']" />
+
+                    <x-ui.input label="{{ $preferencias[\App\Support\SettingsCatalog::ALERTA_BATERIA_LIMITE]['rotulo'] }}"
+                        name="alerta_bateria_limite" inputmode="numeric" :value="$bateriaLimite" :disabled="! $editando"
+                        placeholder="{{ $preferencias[\App\Support\SettingsCatalog::ALERTA_BATERIA_LIMITE]['padrao'] }}"
+                        :hint="$preferencias[\App\Support\SettingsCatalog::ALERTA_BATERIA_LIMITE]['ajuda']" />
+
+                    <x-ui.input label="{{ $preferencias[\App\Support\SettingsCatalog::ALERTA_DESVIO_ROTA_METROS]['rotulo'] }}"
+                        name="alerta_desvio_rota_metros" inputmode="numeric" :value="$desvioMetros" :disabled="! $editando"
+                        placeholder="{{ $preferencias[\App\Support\SettingsCatalog::ALERTA_DESVIO_ROTA_METROS]['padrao'] }}"
+                        :hint="$preferencias[\App\Support\SettingsCatalog::ALERTA_DESVIO_ROTA_METROS]['ajuda']" />
+
+                    <div class="mb-3">
+                        <label class="form-label" for="alerta_rota_bateria_toque">
+                            {{ $preferencias[\App\Support\SettingsCatalog::ALERTA_ROTA_BATERIA_TOQUE]['rotulo'] }}
+                        </label>
+                        <select class="form-select" id="alerta_rota_bateria_toque" name="alerta_rota_bateria_toque" @disabled(! $editando)>
+                            @foreach (\App\Models\FieldRouteAlert::SOUND_PROFILES as $chaveToque => $rotuloToque)
+                                <option value="{{ $chaveToque }}" @selected($toqueAlerta === $chaveToque)>{{ $rotuloToque }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">{{ $preferencias[\App\Support\SettingsCatalog::ALERTA_ROTA_BATERIA_TOQUE]['ajuda'] }}</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="alerta_rota_bateria_mensagem">
+                        {{ $preferencias[\App\Support\SettingsCatalog::ALERTA_ROTA_BATERIA_MENSAGEM]['rotulo'] }}
+                    </label>
+                    <textarea class="form-control" id="alerta_rota_bateria_mensagem" name="alerta_rota_bateria_mensagem"
+                        rows="3" maxlength="500" @disabled(! $editando)>{{ $mensagemAlerta }}</textarea>
+                    <div class="form-text">{{ $preferencias[\App\Support\SettingsCatalog::ALERTA_ROTA_BATERIA_MENSAGEM]['ajuda'] }}</div>
+                </div>
+
+                @foreach (['geofence_raio_rota', 'alerta_bateria_limite', 'alerta_desvio_rota_metros', 'alerta_rota_bateria_toque', 'alerta_rota_bateria_mensagem'] as $campo)
+                    @error($campo)
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                @endforeach
             </div>
 
             <div class="nf-form-secao">

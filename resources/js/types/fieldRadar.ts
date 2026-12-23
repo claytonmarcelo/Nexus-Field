@@ -109,6 +109,39 @@ export interface FieldRadarSnapshot {
     total_pontos: number;
 }
 
+export interface FieldRouteAlertPayload {
+    id: number;
+    protocol: string;
+    reference_month: string;
+    alert_type: string;
+    status: 'pending' | 'justified';
+    status_label: string;
+    technician_id: number;
+    technician_name: string;
+    technician_phone: string | null;
+    technician_phone_digits: string;
+    technician_avatar: string | null;
+    service_order_id: number | null;
+    order_number: string | null;
+    battery_level: number;
+    battery_threshold: number;
+    distance_meters: number;
+    route_tolerance_meters: number;
+    latitude: number;
+    longitude: number;
+    device_model: string | null;
+    custom_message: string;
+    sound_profile: 'sirene' | 'radar' | 'chime' | 'vibracao';
+    sound_profile_label: string;
+    alert_channels: string[];
+    alert_channel_labels: string[];
+    justification: string | null;
+    charger_confirmed: boolean;
+    triggered_at: string | null;
+    modal_displayed_at: string | null;
+    responded_at: string | null;
+}
+
 export interface SubmitEvidenceResponse {
     status: string;
     evidencia: DeliveryEvidence;

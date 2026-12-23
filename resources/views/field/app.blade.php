@@ -3,6 +3,9 @@
 
 @php
     $paradasJson = json_encode($paradas ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $alertasPendentesJson = json_encode($alertasPendentes ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $alertaConfigJson = json_encode($alertaConfig ?? ['limite_bateria' => 30, 'tolerancia_metros' => 250, 'toque' => 'sirene'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $garantia = $garantiaMensal ?? ['mes' => now()->format('Y-m'), 'mes_label' => now()->format('m/Y'), 'total' => 0, 'pendentes' => 0, 'justificados' => 0, 'registros' => []];
 @endphp
 
 <x-layouts.app
@@ -18,6 +21,9 @@
         data-nf-location-url="{{ $rotaCompartilhamento }}"
         data-nf-sync-url="{{ $rotaSincronizar ?? route('gps.sync') }}"
         data-nf-message-url="{{ $rotaMensagem ?? route('field.messages.store') }}"
+        data-nf-alerts-base="{{ $rotaAlertaBase ?? url('campo/alertas') }}"
+        data-nf-pending-alerts="{{ $alertasPendentesJson }}"
+        data-nf-alert-config="{{ $alertaConfigJson }}"
         data-nf-evidence-base="{{ $rotaEvidenciaBase ?? url('campo/ordens') }}"
         data-nf-live-url="{{ $rotaAoVivo ?? route('gps.live') }}"
         data-nf-geofence-radius="{{ $raioGeofence ?? 50 }}"
@@ -210,6 +216,78 @@
                         </article>
                     @empty
                         <p class="small nf-text-muted-2 mb-0">Nenhuma mensagem registrada ainda.</p>
+                    @endforelse
+                </div>
+            </x-ui.card>
+
+            <x-ui.card title="Monitoramento Rigoroso &amp; Garantia Mensal ({{ $garantia['mes_label'] }})"
+                subtitle="Avisos de saída de rota com bateria ≤ {{ $alertaConfig['limite_bateria'] ?? 30 }}% ficam gravados o mês inteiro como garantia sua e da empresa."
+                class="mt-3" id="monitoramento-mensal">
+                <div class="nf-fr-alert-rules mb-3">
+                    <span class="nf-gps-state-pill is-offline">Bateria ≤ {{ $alertaConfig['limite_bateria'] ?? 30 }}%</span>
+                    <span class="nf-fr-rule-pill">Fora de rota &gt; {{ $alertaConfig['tolerancia_metros'] ?? 250 }} m</span>
+                    <span class="nf-fr-rule-pill">Registros no mês: <strong id="nf-field-alert-total">{{ $garantia['total'] }}</strong></span>
+                </div>
+
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-12 col-sm-7">
+                        <label class="form-label small fw-semibold" for="nf-field-alert-mode">Preferência de aviso neste aparelho</label>
+                        <select class="form-select form-select-sm" id="nf-field-alert-mode">
+                            <option value="sound_vibrate">Som + Vibração (padrão)</option>
+                            <option value="custom_vibrate">Toque personalizado da empresa + Vibração</option>
+                            <option value="vibrate_only">Somente vibração</option>
+                            <option value="visual_only">Somente modal visual</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-5 d-grid">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" id="nf-field-alert-test">
+                            <i class="fa-solid fa-bell me-1" aria-hidden="true"></i>Testar som e vibração
+                        </button>
+                    </div>
+                </div>
+                <p class="small nf-text-muted-2 mb-3" id="nf-field-alert-test-status" role="status" aria-live="polite">
+                    Toque em “Testar som e vibração” no início do turno para autorizar o áudio neste celular.
+                </p>
+
+                <div id="nf-field-monthly-alerts" class="d-grid gap-2">
+                    @forelse ($garantia['registros'] as $item)
+                        <article class="nf-fr-alert-item{{ $item['status'] === 'pending' ? ' is-pending' : '' }}" data-nf-alert-id="{{ $item['id'] }}">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-1">
+                                <div>
+                                    <span class="nf-mono small fw-bold">{{ $item['protocol'] }}</span>
+                                    <span class="small nf-text-muted-2 ms-1">{{ $item['triggered_at'] ? Formatters::dateTime($item['triggered_at']) : '' }}</span>
+                                </div>
+                                <span class="nf-status {{ $item['status'] === 'justified' ? 'nf-status-done' : 'nf-status-canceled' }}">
+                                    {{ $item['status_label'] }}
+                                </span>
+                            </div>
+                            <p class="small mb-1">{{ $item['custom_message'] }}</p>
+                            <div class="small nf-text-muted-2 d-flex flex-wrap gap-2 mb-1">
+                                <span><i class="fa-solid fa-battery-quarter me-1" aria-hidden="true"></i>Bateria: <strong>{{ $item['battery_level'] }}%</strong></span>
+                                <span><i class="fa-solid fa-route me-1" aria-hidden="true"></i>Desvio: <strong>{{ number_format((float) $item['distance_meters'], 0, ',', '.') }} m</strong></span>
+                                @if (! empty($item['alert_channel_labels']))
+                                    <span>Canais: {{ implode(', ', $item['alert_channel_labels']) }}</span>
+                                @endif
+                            </div>
+                            @if ($item['status'] === 'justified' && ! empty($item['justification']))
+                                <div class="nf-fr-justification-box small">
+                                    <strong>Motivo informado:</strong> {{ $item['justification'] }}
+                                    @if (! empty($item['charger_confirmed']))
+                                        <span class="d-block text-success mt-1"><i class="fa-solid fa-bolt me-1" aria-hidden="true"></i>Carregador confirmado</span>
+                                    @endif
+                                </div>
+                            @elseif ($item['status'] === 'pending')
+                                <div class="d-flex justify-content-end mt-2">
+                                    <button type="button" class="btn btn-sm btn-danger rounded-pill"
+                                        data-nf-open-route-alert="{{ $item['id'] }}"
+                                        data-nf-route-alert-json="{{ json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}">
+                                        <i class="fa-solid fa-comment-dots me-1" aria-hidden="true"></i>Responder justificativa
+                                    </button>
+                                </div>
+                            @endif
+                        </article>
+                    @empty
+                        <p class="small nf-text-muted-2 mb-0">Nenhum alerta de saída de rota com bateria baixa registrado neste mês.</p>
                     @endforelse
                 </div>
             </x-ui.card>

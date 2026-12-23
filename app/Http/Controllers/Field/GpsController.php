@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Field;
 
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryEvidence;
+use App\Models\FieldRouteAlert;
 use App\Models\Notification;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderCheckin;
 use App\Models\Technician;
 use App\Models\TechnicianLocation;
 use App\Models\User;
+use App\Services\Field\RouteBatteryAlertService;
 use App\Services\Field\RouteSequenceValidator;
 use App\Services\Recusa;
 use App\Support\Auditor;
@@ -41,17 +43,22 @@ class GpsController extends Controller
         $usuario = $request->user();
         $tecnicos = $this->carregarTecnicos($usuario);
         $resumoAlertas = $this->montarResumoAlertas($tecnicos);
+        $garantiaMensal = RouteBatteryAlertService::resumoMensal($usuario, $request->query('mes'));
 
         return view('gps.index', [
             'tecnicos' => $tecnicos,
             'resumoAlertas' => $resumoAlertas,
+            'garantiaMensal' => $garantiaMensal,
             'comPartilhar' => $usuario->technician !== null,
             'podeEnviarMensagem' => true,
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaAoVivo' => route('gps.live'),
+            'rotaAlertasMensais' => route('gps.monthly-alerts'),
             'rotaSincronizar' => route('gps.sync'),
             'rotaMensagem' => route('field.messages.store'),
             'raioGeofence' => RouteSequenceValidator::raioConfigurado(),
+            'limiteBateriaAlerta' => RouteBatteryAlertService::limiteBateria($usuario->company_id),
+            'toleranciaRotaAlerta' => RouteBatteryAlertService::toleranciaDesvioMetros($usuario->company_id),
             'totalRotas' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
     }
@@ -69,9 +76,23 @@ class GpsController extends Controller
             'company_id' => $usuario->company_id,
             'geofence_radius_meters' => RouteSequenceValidator::raioConfigurado(),
             'resumo_alertas' => $this->montarResumoAlertas($tecnicos),
+            'garantia_mensal' => RouteBatteryAlertService::resumoMensal($usuario, $request->query('mes')),
             'tecnicos' => $tecnicos,
             'total_pontos' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
+    }
+
+    /**
+     * Histórico mensal auditável de avisos de saída de rota + bateria crítica.
+     */
+    public function monthlyAlerts(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        $mes = $request->query('mes');
+
+        return response()->json(
+            RouteBatteryAlertService::resumoMensal($usuario, is_string($mes) ? $mes : null),
+        );
     }
 
     /**
@@ -120,6 +141,16 @@ class GpsController extends Controller
         }
 
         $paradas = $tecnico !== null ? RouteSequenceValidator::paradasDaRota($tecnico) : [];
+        $garantiaMensal = RouteBatteryAlertService::resumoMensal($usuario);
+        $alertasPendentes = array_values(array_filter(
+            $garantiaMensal['registros'],
+            static fn (array $r): bool => ($r['status'] ?? '') === FieldRouteAlert::STATUS_PENDING,
+        ));
+        $alertaConfig = [
+            'limite_bateria' => RouteBatteryAlertService::limiteBateria($usuario->company_id),
+            'tolerancia_metros' => RouteBatteryAlertService::toleranciaDesvioMetros($usuario->company_id),
+            'toque' => RouteBatteryAlertService::toqueConfigurado($usuario->company_id),
+        ];
 
         return view('field.app', [
             'usuario' => $usuario,
@@ -127,12 +158,16 @@ class GpsController extends Controller
             'ordens' => $ordens,
             'paradas' => $paradas,
             'mensagensRecentes' => $mensagensRecentes,
+            'garantiaMensal' => $garantiaMensal,
+            'alertasPendentes' => $alertasPendentes,
+            'alertaConfig' => $alertaConfig,
             'pontosHoje' => $pontosHoje,
             'raioGeofence' => $raioGeofence,
             'companyId' => $usuario->company_id,
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaSincronizar' => route('gps.sync'),
             'rotaMensagem' => route('field.messages.store'),
+            'rotaAlertaBase' => url('campo/alertas'),
             'rotaEvidenciaBase' => url('campo/ordens'),
             'rotaAoVivo' => route('gps.live'),
         ]);
@@ -341,9 +376,22 @@ class GpsController extends Controller
             TechnicianLocation::query()->create($ponto);
         }
 
+        $alertaAtivo = RouteBatteryAlertService::avaliarTelemetria(
+            $tecnico,
+            (float) $validado['latitude'],
+            (float) $validado['longitude'],
+            isset($validado['battery_level']) ? (int) $validado['battery_level'] : null,
+            array_key_exists('battery_charging', $validado) && $validado['battery_charging'] !== null
+                ? (bool) $validado['battery_charging']
+                : null,
+            $ordemId,
+            $validado['device_model'] ?? null,
+        );
+
         return response()->json([
             'status' => 'ok',
             'atualizado_em' => $agora->toIso8601String(),
+            'alerta_ativo' => $alertaAtivo?->toPayload(),
         ]);
     }
 
@@ -455,10 +503,82 @@ class GpsController extends Controller
             sprintf('%d ponto(s) offline sincronizados para %s.', $sincronizados, $tecnico->name),
         );
 
+        $alertaAtivo = null;
+        if ($maisRecente !== null) {
+            $alertaAtivo = RouteBatteryAlertService::avaliarTelemetria(
+                $tecnico,
+                (float) $maisRecente['latitude'],
+                (float) $maisRecente['longitude'],
+                $maisRecente['battery_level'] !== null ? (int) $maisRecente['battery_level'] : null,
+                $maisRecente['battery_charging'] !== null ? (bool) $maisRecente['battery_charging'] : null,
+                null,
+                $maisRecente['device_model'] ?? null,
+            );
+        }
+
         return response()->json([
             'status' => 'ok',
             'sincronizados' => $sincronizados,
             'atualizado_em' => $agora->toIso8601String(),
+            'alerta_ativo' => $alertaAtivo?->toPayload(),
+        ]);
+    }
+
+    /**
+     * Registra no banco que o modal obrigatório e os canais de som/vibração foram exibidos no celular.
+     */
+    public function markAlertDisplayed(Request $request, FieldRouteAlert $alerta): JsonResponse
+    {
+        $usuario = $request->user();
+        $tecnico = $usuario->technician;
+        abort_unless($tecnico !== null && $alerta->technician_id === $tecnico->id, 403, 'Acesso restrito ao colaborador vinculado ao alerta.');
+
+        $validado = $request->validate([
+            'channels' => ['nullable', 'array', 'max:10'],
+            'channels.*' => ['string', Rule::in(array_keys(FieldRouteAlert::CHANNEL_LABELS))],
+        ]);
+
+        $atualizado = RouteBatteryAlertService::registrarExibicaoModal($alerta, $validado['channels'] ?? []);
+
+        return response()->json([
+            'status' => 'ok',
+            'alerta' => $atualizado->toPayload(),
+        ]);
+    }
+
+    /**
+     * Grava a justificativa do motivo de saída de rota e a confirmação de recarga do aparelho.
+     */
+    public function justifyAlert(Request $request, FieldRouteAlert $alerta): JsonResponse
+    {
+        $usuario = $request->user();
+        $tecnico = $usuario->technician;
+        abort_unless($tecnico !== null && $alerta->technician_id === $tecnico->id, 403, 'Acesso restrito ao colaborador vinculado ao alerta.');
+
+        $validado = $request->validate([
+            'justification' => ['required', 'string', 'min:5', 'max:1000'],
+            'charger_confirmed' => ['nullable', 'boolean'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'battery_level' => ['nullable', 'integer', 'min:0', 'max:100'],
+        ], [
+            'justification.required' => 'Informe o motivo da saída de rota.',
+            'justification.min' => 'Descreva o motivo com pelo menos 5 caracteres.',
+        ]);
+
+        $atualizado = RouteBatteryAlertService::registrarJustificativa(
+            $alerta,
+            (string) $validado['justification'],
+            (bool) ($validado['charger_confirmed'] ?? false),
+            isset($validado['latitude']) ? (float) $validado['latitude'] : null,
+            isset($validado['longitude']) ? (float) $validado['longitude'] : null,
+            isset($validado['battery_level']) ? (int) $validado['battery_level'] : null,
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'mensagem' => sprintf('Justificativa do protocolo %s registrada com sucesso.', $atualizado->protocol),
+            'alerta' => $atualizado->toPayload(),
         ]);
     }
 
@@ -696,12 +816,26 @@ class GpsController extends Controller
                 ->map(static fn (Collection $grupo): ?ServiceOrder => $grupo->first());
         }
 
+        $alertasRotaPorTecnico = collect();
+        if ($tecnicos->isNotEmpty() && SchemaCache::hasTable('field_route_alerts')) {
+            $alertasRotaPorTecnico = FieldRouteAlert::query()
+                ->with(['technician:id,name,phone,avatar_data', 'serviceOrder:id,number'])
+                ->whereIn('technician_id', $tecnicos->pluck('id'))
+                ->where('status', FieldRouteAlert::STATUS_PENDING)
+                ->where('triggered_at', '>=', now()->subHours(RouteBatteryAlertService::JANELA_PENDENTE_HORAS))
+                ->orderByDesc('triggered_at')
+                ->get()
+                ->groupBy('technician_id')
+                ->map(static fn (Collection $grupo): ?FieldRouteAlert => $grupo->first());
+        }
+
         return $tecnicos
             ->map(fn (Technician $tecnico) => $this->cartao(
                 $tecnico,
                 $trilhasPorTecnico->get($tecnico->id, collect()),
                 (int) ($evidenciasHojePorTecnico->get($tecnico->id, 0)),
                 $ordensAtuaisPorTecnico->get($tecnico->id),
+                $alertasRotaPorTecnico->get($tecnico->id),
             ))
             ->values()
             ->all();
@@ -747,8 +881,13 @@ class GpsController extends Controller
      * @param  Collection<int, TechnicianLocation>  $trilha
      * @return array<string, mixed>
      */
-    private function cartao(Technician $tecnico, $trilha, int $evidenciasHoje = 0, ?ServiceOrder $ordemAtual = null): array
-    {
+    private function cartao(
+        Technician $tecnico,
+        $trilha,
+        int $evidenciasHoje = 0,
+        ?ServiceOrder $ordemAtual = null,
+        ?FieldRouteAlert $alertaRotaBateria = null,
+    ): array {
         $pontosCheckin = $tecnico->checkins
             ->flatMap(fn (ServiceOrderCheckin $visita) => $this->pontos($visita));
 
@@ -809,6 +948,7 @@ class GpsController extends Controller
             'online_agora' => $onlineAgora,
             'celular_desligado' => $celularDesligado,
             'alerta_motivo' => $alertaMotivo,
+            'alerta_rota_bateria' => $alertaRotaBateria?->toPayload(),
             'minutos_sem_sinal' => $minutosSemSinal,
             'ordem_atual' => $ordemAtual ? [
                 'id' => $ordemAtual->id,

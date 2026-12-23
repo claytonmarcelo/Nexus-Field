@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\DeliveryEvidence;
+use App\Models\FieldRouteAlert;
 use App\Models\ServiceOrder;
 use App\Models\Technician;
 use App\Models\TechnicianLocation;
@@ -245,6 +246,208 @@ class FieldRadarTest extends TestCase
             'user_id' => $admin->id,
             'type' => 'field_message',
         ]);
+    }
+
+    public function test_alerta_fora_de_rota_e_bateria_30_grava_garantia_mensal_e_justificativa(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('radar-bateria');
+        $admin = $this->makeUser('administrator', $empresa, 'admin-bat@test.local');
+        $tecUser = $this->makeUser('technician', $empresa, 'tec-bat@test.local');
+        $tecnico = Technician::query()->create([
+            'company_id' => $empresa->id,
+            'user_id' => $tecUser->id,
+            'name' => 'Lucas Externo',
+            'phone' => '(11) 97777-2222',
+            'status' => 'busy',
+        ]);
+        $cliente = Client::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente Paulistano',
+            'status' => 'active',
+        ]);
+        $ordem = $this->ordem($empresa, $cliente, $tecnico, 'OS-BAT-01', -23.5505200, -46.6333080, now()->addHour());
+
+        // 1) Bateria acima de 30% fora da rota => NÃO dispara alerta.
+        $this->actingAs($tecUser->fresh())
+            ->postJson(route('gps.localizacao'), [
+                'latitude' => -23.5560000,
+                'longitude' => -46.6333080,
+                'battery_level' => 31,
+                'battery_charging' => false,
+                'service_order_id' => $ordem->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta_ativo', null);
+
+        // 2) Bateria em 30% carregando fora da rota => NÃO dispara alerta.
+        $this->actingAs($tecUser->fresh())
+            ->postJson(route('gps.localizacao'), [
+                'latitude' => -23.5560000,
+                'longitude' => -46.6333080,
+                'battery_level' => 30,
+                'battery_charging' => true,
+                'service_order_id' => $ordem->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta_ativo', null);
+
+        // 3) Bateria em 30% NÃO carregando e DENTRO da rota (<250m) => NÃO dispara alerta.
+        $this->actingAs($tecUser->fresh())
+            ->postJson(route('gps.localizacao'), [
+                'latitude' => -23.5506000,
+                'longitude' => -46.6333080,
+                'battery_level' => 30,
+                'battery_charging' => false,
+                'service_order_id' => $ordem->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta_ativo', null);
+
+        // 4) Bateria em 30% NÃO carregando e FORA da rota (~609m) => DISPARA alerta com protocolo mensal!
+        $disparo = $this->actingAs($tecUser->fresh())
+            ->postJson(route('gps.localizacao'), [
+                'latitude' => -23.5560000,
+                'longitude' => -46.6333080,
+                'battery_level' => 30,
+                'battery_charging' => false,
+                'device_model' => 'Moto G84',
+                'service_order_id' => $ordem->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta_ativo.battery_level', 30)
+            ->assertJsonPath('alerta_ativo.status', 'pending');
+
+        $alertaId = (int) $disparo->json('alerta_ativo.id');
+        $protocolo = (string) $disparo->json('alerta_ativo.protocol');
+        $this->assertStringStartsWith('MON-'.now()->format('Ym').'-', $protocolo);
+
+        $this->assertDatabaseHas('notifications', [
+            'company_id' => $empresa->id,
+            'user_id' => $tecUser->id,
+            'type' => 'route_battery_alert',
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'company_id' => $empresa->id,
+            'user_id' => $admin->id,
+            'type' => 'route_battery_alert',
+        ]);
+
+        // 5) Registra prova técnica de exibição do modal + som + vibração.
+        $this->actingAs($tecUser->fresh())
+            ->postJson(route('field.alerts.displayed', $alertaId), [
+                'channels' => ['modal', 'sound', 'vibration'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta.alert_channels', ['notification', 'modal', 'sound', 'vibration']);
+
+        $alerta = FieldRouteAlert::query()->findOrFail($alertaId);
+        $this->assertNotNull($alerta->modal_displayed_at);
+
+        // 6) Colaborador informa motivo da saída de rota e confirma carregador.
+        $this->actingAs($tecUser->fresh())
+            ->postJson(route('field.alerts.justify', $alertaId), [
+                'justification' => 'Desvio por bloqueio na avenida e parei para conectar no carregador veicular.',
+                'charger_confirmed' => true,
+                'battery_level' => 29,
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta.status', 'justified')
+            ->assertJsonPath('alerta.charger_confirmed', true);
+
+        $this->assertDatabaseHas('notifications', [
+            'company_id' => $empresa->id,
+            'user_id' => $admin->id,
+            'type' => 'route_battery_justified',
+        ]);
+
+        // 7) Garantia mensal aparece tanto no /gps quanto em /gps/alertas-mensais e /campo.
+        $this->actingAs($admin)->getJson(route('gps.monthly-alerts', ['mes' => now()->format('Y-m')]))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('justificados', 1)
+            ->assertJsonPath('pendentes', 0)
+            ->assertJsonPath('registros.0.protocol', $protocolo);
+
+        $this->actingAs($admin)->get(route('gps.index'))
+            ->assertOk()
+            ->assertSee('Garantia Mensal de Monitoramento')
+            ->assertSee($protocolo)
+            ->assertSee('Carregador confirmado');
+
+        $this->actingAs($tecUser->fresh())->get(route('field.app'))
+            ->assertOk()
+            ->assertSee('Monitoramento Rigoroso')
+            ->assertSee($protocolo);
+    }
+
+    public function test_configuracao_personalizada_e_isolamento_de_alerta_de_rota(): void
+    {
+        $this->seedPermissions();
+        $empresaA = $this->makeCompany('radar-cfg-a');
+        $adminA = $this->makeUser('administrator', $empresaA, 'admin-ca@test.local');
+        $tecUserA = $this->makeUser('technician', $empresaA, 'tec-ca@test.local');
+        $tecnicoA = Technician::query()->create([
+            'company_id' => $empresaA->id,
+            'user_id' => $tecUserA->id,
+            'name' => 'Fernanda Personalizada',
+            'status' => 'busy',
+        ]);
+        $clienteA = Client::query()->create([
+            'company_id' => $empresaA->id,
+            'name' => 'Cliente Alpha',
+            'status' => 'active',
+        ]);
+        $ordemA = $this->ordem($empresaA, $clienteA, $tecnicoA, 'OS-PERS-01', -23.5505200, -46.6333080, now()->addHour());
+
+        // Empresa personaliza toque e mensagem via /configuracoes.
+        $this->actingAs($adminA)->put(route('settings.update'), [
+            'name' => $empresaA->name,
+            'alerta_bateria_limite' => '35',
+            'alerta_desvio_rota_metros' => '200',
+            'alerta_rota_bateria_toque' => 'radar',
+            'alerta_rota_bateria_mensagem' => 'ALERTA {nome}: bateria {bateria}% fora da {ordem} ({distancia}m).',
+            'varredura_ordens_atrasadas' => '1',
+            'varredura_vencimentos' => '1',
+            'varredura_agenda' => '1',
+        ])->assertSessionHas('status');
+
+        $resp = $this->actingAs($tecUserA->fresh())
+            ->postJson(route('gps.localizacao'), [
+                'latitude' => -23.5540000,
+                'longitude' => -46.6333080,
+                'battery_level' => 34,
+                'battery_charging' => false,
+                'service_order_id' => $ordemA->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('alerta_ativo.sound_profile', 'radar');
+
+        $this->assertStringContainsString('ALERTA Fernanda Personalizada: bateria 34% fora da OS-PERS-01', (string) $resp->json('alerta_ativo.custom_message'));
+
+        $alertaId = (int) $resp->json('alerta_ativo.id');
+
+        // Outro técnico/empresa NÃO pode justificar alerta alheio.
+        $empresaB = $this->makeCompany('radar-cfg-b');
+        $tecUserB = $this->makeUser('technician', $empresaB, 'tec-cb@test.local');
+        Technician::query()->create([
+            'company_id' => $empresaB->id,
+            'user_id' => $tecUserB->id,
+            'name' => 'Intruso Empresa B',
+            'status' => 'available',
+        ]);
+
+        $this->actingAs($tecUserB->fresh())
+            ->postJson(route('field.alerts.justify', $alertaId), [
+                'justification' => 'Tentativa indevida de outra empresa',
+            ])
+            ->assertNotFound();
+
+        $this->actingAs($adminA)
+            ->postJson(route('field.alerts.justify', $alertaId), [
+                'justification' => 'Admin não é o técnico do alerta',
+            ])
+            ->assertForbidden();
     }
 
     private function ordem(
