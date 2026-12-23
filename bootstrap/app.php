@@ -8,6 +8,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\ResolveCompany;
 use App\Http\Middleware\SanitizeReferer;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SecurityTelemetry;
 use App\Http\Middleware\ValidateSessionVersion;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -59,6 +60,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // renderiza `url()->previous()`, e não pode herdar um destino externo.
         // Os cabeçalhos envolvem a resposta inteira, inclusive páginas de erro.
         $middleware->web(prepend: [
+            SecurityTelemetry::class,
             SanitizeReferer::class,
             SecurityHeaders::class,
         ]);

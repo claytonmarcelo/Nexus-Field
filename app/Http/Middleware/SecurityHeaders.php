@@ -18,6 +18,9 @@ class SecurityHeaders
         'X-Frame-Options' => 'DENY',
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
+        'Cross-Origin-Opener-Policy' => 'same-origin',
+        'Cross-Origin-Resource-Policy' => 'same-origin',
+        'X-Permitted-Cross-Domain-Policies' => 'none',
         'Permissions-Policy' => 'camera=(self), microphone=(), geolocation=(self), payment=()',
         'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:",
     ];
@@ -29,6 +32,10 @@ class SecurityHeaders
         foreach (self::CABECALHOS as $nome => $valor) {
             $response->headers->set($nome, $valor);
         }
+
+        // Remove cabeçalhos que revelam versão de runtime ou servidor.
+        $response->headers->remove('X-Powered-By');
+        $response->headers->remove('Server');
 
         // Preview do CMS embute as telas de acesso em iframe da mesma origem.
         if ($request->routeIs('platform.cms.preview')) {
@@ -42,7 +49,7 @@ class SecurityHeaders
         // HSTS só faz sentido em HTTPS: em HTTP o navegador ignoraria a diretiva,
         // e marcá-la aqui poderia trancar um ambiente local num esquema errado.
         if ($request->isSecure()) {
-            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+            $response->headers->set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
         }
 
         return $response;

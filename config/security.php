@@ -38,6 +38,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Limites de Payload JSON (Anti-DoS na camada de aplicação)
+    |--------------------------------------------------------------------------
+    */
+    'payload' => [
+        'max_json_bytes' => (int) env('SECURITY_MAX_JSON_BYTES', 4194304), // 4 MB
+        'max_evidence_bytes' => (int) env('SECURITY_MAX_EVIDENCE_BYTES', 6291456), // 6 MB (2 fotos câmera)
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Autenticação em Dois Fatores (2FA TOTP)
     |--------------------------------------------------------------------------
     */

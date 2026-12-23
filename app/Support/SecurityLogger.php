@@ -19,6 +19,7 @@ final class SecurityLogger
         'password', 'password_confirmation', 'senha_atual', 'token', 'secret',
         'authorization', 'cookie', 'two_factor_secret', 'recovery_codes',
         'card_number', 'cvv', 'document', 'cpf', 'cnpj', 'phone',
+        'x-api-key', 'api_key', 'bearer', 'session',
     ];
 
     /**
@@ -69,6 +70,13 @@ final class SecurityLogger
                     $isSensitive = true;
                     break;
                 }
+            }
+
+            if ($keyStr === 'email' && is_string($value) && str_contains($value, '@')) {
+                [$local, $domain] = explode('@', $value, 2);
+                $clean[$key] = mb_substr($local, 0, 2).'***@'.$domain;
+
+                continue;
             }
 
             $clean[$key] = $isSensitive ? CryptoVault::maskField($keyStr, is_scalar($value) ? (string) $value : '[oculto]') : $value;

@@ -353,6 +353,62 @@ class SecurityHardeningTest extends TestCase
             ->assertSee('Recomendado para contas administrativas');
     }
 
+    public function test_cabecalhos_zero_trust_correlation_id_e_hsts_preload(): void
+    {
+        $resposta = $this->get('https://localhost/login');
+
+        $resposta->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin')
+            ->assertHeader('Cross-Origin-Resource-Policy', 'same-origin')
+            ->assertHeader('X-Permitted-Cross-Domain-Policies', 'none')
+            ->assertHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
+            ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()')
+            ->assertHeaderMissing('X-Powered-By');
+
+        $this->assertNotEmpty($resposta->headers->get('X-Request-Id'));
+
+        // ID válido é propagado; ID com caracteres suspeitos é substituído por UUID limpo.
+        $this->withHeader('X-Request-Id', 'req-valid_12345')
+            ->get('/login')
+            ->assertHeader('X-Request-Id', 'req-valid_12345');
+
+        $sanitizado = $this->withHeader('X-Request-Id', "evil<script>\r\n")
+            ->get('/login')
+            ->headers->get('X-Request-Id');
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', (string) $sanitizado);
+    }
+
+    public function test_security_telemetry_bloqueia_payload_json_acima_do_limite(): void
+    {
+        config()->set('security.payload.max_json_bytes', 64);
+
+        $payloadGrande = json_encode(['email' => str_repeat('a', 120).'@test.local'], JSON_THROW_ON_ERROR);
+
+        $resposta = $this->call('POST', '/login', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+        ], $payloadGrande);
+
+        $resposta->assertStatus(413)
+            ->assertJsonStructure(['message', 'request_id']);
+
+        $this->assertNotEmpty($resposta->headers->get('X-Request-Id'));
+    }
+
+    public function test_cors_e_hashing_seguem_padrao_restritivo(): void
+    {
+        $origens = (array) config('cors.allowed_origins');
+        $this->assertNotContains('*', $origens);
+        $this->assertFalse((bool) config('cors.supports_credentials'));
+
+        $this->assertTrue((bool) config('hashing.rehash_on_login'));
+        $this->assertGreaterThanOrEqual(65536, (int) config('hashing.argon.memory'));
+    }
+
     /** @return array{company: Company, user: User} */
     private function criarEmpresaComUsuario(): array
     {

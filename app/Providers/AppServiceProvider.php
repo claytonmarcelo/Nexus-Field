@@ -114,5 +114,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('webhooks', static function (Request $request): Limit {
             return Limit::perMinute(60)->by('webhook:'.$request->ip());
         });
+
+        RateLimiter::for('web-global', static function (Request $request): Limit {
+            $chave = $request->user() ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
+
+            return Limit::perMinute(180)->by($chave);
+        });
+
+        RateLimiter::for('auth-strict', static function (Request $request): Limit {
+            return Limit::perMinute(10)->by('auth:'.$request->ip());
+        });
     }
 }

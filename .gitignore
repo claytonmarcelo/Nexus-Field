@@ -35,5 +35,6 @@ Thumbs.db
 *.pem
 *.key
 /backups/
-.vercel
+*.env.local
 .env*
+!.env.example
