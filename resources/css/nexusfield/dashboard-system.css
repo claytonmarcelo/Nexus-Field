@@ -27,6 +27,16 @@
     50% { opacity: .55; transform: scale(.86); }
 }
 
+@keyframes nf-radar-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes nf-radar-wave {
+    0% { transform: scale(.65); opacity: .75; }
+    100% { transform: scale(2.1); opacity: 0; }
+}
+
 /* Entrada suave das páginas (conteúdo principal e telas públicas/auth). */
 .app-main .app-content,
 .nf-public main,
@@ -62,24 +72,30 @@
  * ------------------------------------------------------------------ */
 .nf-dash-hero {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .85rem 1.25rem;
+    flex-direction: column;
+    gap: .85rem;
     padding: 1rem 1.2rem;
-    margin-bottom: 1rem;
+    margin-bottom: 1.25rem;
     border-radius: var(--nf-radius);
-    border: 1px solid color-mix(in srgb, var(--nf-primary) 24%, var(--nf-line));
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 26%, var(--nf-line));
     background:
-        radial-gradient(60% 140% at 100% 0%, color-mix(in srgb, var(--nf-primary) 13%, transparent) 0%, transparent 72%),
-        linear-gradient(180deg, var(--nf-tint), transparent 60%),
+        radial-gradient(55% 130% at 100% 0%, color-mix(in srgb, var(--nf-primary) 15%, transparent) 0%, transparent 72%),
+        linear-gradient(180deg, var(--nf-tint), transparent 62%),
         var(--nf-elevated);
     box-shadow: var(--nf-shadow-sm), inset 0 1px 0 var(--nf-sheen);
 }
 
+.nf-dash-hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.25rem;
+}
+
 .nf-dash-greeting {
     font-family: var(--nf-font-display);
-    font-size: clamp(1.3rem, 1.05rem + .8vw, 1.75rem);
+    font-size: clamp(1.25rem, 1rem + .75vw, 1.65rem);
     font-weight: 600;
     letter-spacing: -.02em;
     line-height: 1.15;
@@ -98,7 +114,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
-    margin-bottom: 1.1rem;
+    padding-top: .75rem;
+    margin: 0;
+    border-top: 1px solid var(--nf-etch);
 }
 
 .nf-sub-label {
@@ -108,6 +126,18 @@
     letter-spacing: .09em;
     text-transform: uppercase;
     color: var(--nf-text-muted);
+}
+
+/* Zera margem automática `.card + .card` (de components.css) dentro de grids e rows. */
+.nf-kpi-grid > .card,
+.nf-dash-analytics > .card,
+.nf-dash-ops > .card,
+.nf-dash-intel > .card,
+.nf-plans-compare > .card,
+.nf-cms-stack > .card,
+.nf-cms-grid > .card,
+.row > [class*="col-"] > .card {
+    margin: 0 !important;
 }
 
 /* Grades fluidas de KPI (sem colunas vazias em nenhuma quantidade). */
@@ -126,15 +156,15 @@
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
 }
 
-/* Card KPI executivo limpo (sem barra lateral grossa). */
+/* Card KPI executivo limpo e perfeitamente alinhado no topo. */
 .nf-kpi {
     position: relative;
     overflow: hidden;
     height: 100%;
-    min-height: 7.25rem;
+    min-height: 7.4rem;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     background:
         radial-gradient(80% 100% at 0% 0%, color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 8%, transparent) 0%, transparent 65%),
         var(--nf-elevated);
@@ -155,7 +185,16 @@
 }
 
 .nf-kpi .card-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    height: 100%;
     padding: 1rem 1.05rem;
+}
+
+.nf-kpi-delta {
+    font-size: .72rem;
+    line-height: 1.25;
 }
 
 .nf-kpi-value {
@@ -458,77 +497,202 @@
     text-overflow: ellipsis;
 }
 
-/* Radar de atividade em campo (SVG estilizado esmeralda). */
+/* Radar Tático Esmeralda — telemetria de campo elegante e animada. */
 .nf-radar-box {
     position: relative;
-    border-radius: var(--nf-radius-sm);
-    border: 1px solid color-mix(in srgb, var(--nf-primary) 28%, var(--nf-line));
+    border-radius: calc(var(--nf-radius-sm) + .15rem);
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 34%, var(--nf-line));
     background:
-        radial-gradient(60% 80% at 50% 45%, color-mix(in srgb, var(--nf-primary) 16%, transparent) 0%, transparent 72%),
+        radial-gradient(65% 90% at 50% 50%, color-mix(in srgb, var(--nf-primary) 18%, transparent) 0%, transparent 72%),
+        linear-gradient(180deg, color-mix(in srgb, var(--nf-brand-deep) 24%, transparent), transparent 45%),
         var(--nf-surface);
+    box-shadow: inset 0 0 28px color-mix(in srgb, var(--nf-primary) 10%, transparent);
     overflow: hidden;
-    min-height: 9.5rem;
+    min-height: 12.25rem;
     display: grid;
     place-items: center;
 }
 
+.nf-radar-hud {
+    position: absolute;
+    inset: .6rem .75rem auto .75rem;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    pointer-events: none;
+}
+
+.nf-radar-hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 32%, var(--nf-line));
+    background: color-mix(in srgb, var(--nf-elevated) 82%, transparent);
+    backdrop-filter: blur(6px);
+    font-family: var(--nf-font-mono);
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--nf-text);
+}
+
+.nf-radar-hud-dot {
+    width: .42rem;
+    height: .42rem;
+    border-radius: 50%;
+    background: var(--nf-success);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nf-success) 26%, transparent);
+    animation: nf-dot-pulse 1.9s ease-in-out infinite;
+}
+
+.nf-radar-hud-freq {
+    padding: .2rem .5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--nf-elevated) 78%, transparent);
+    border: 1px solid var(--nf-line);
+    font-family: var(--nf-font-mono);
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    color: var(--nf-primary);
+}
+
+.nf-radar-sweep {
+    position: absolute;
+    width: 15rem;
+    height: 15rem;
+    border-radius: 50%;
+    background: conic-gradient(
+        from 0deg,
+        color-mix(in srgb, var(--nf-brand-vivid) 26%, transparent) 0deg,
+        color-mix(in srgb, var(--nf-primary) 12%, transparent) 42deg,
+        transparent 88deg,
+        transparent 360deg
+    );
+    animation: nf-radar-spin 8s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+}
+
 .nf-radar-svg {
+    position: relative;
+    z-index: 2;
     display: block;
     width: 100%;
     height: 100%;
-    min-height: 9.5rem;
-    max-height: 12rem;
+    min-height: 12.25rem;
+    max-height: 13.75rem;
 }
 
 .nf-radar-grid {
-    stroke: color-mix(in srgb, var(--nf-primary) 20%, var(--nf-line));
-    stroke-width: 1;
+    stroke: color-mix(in srgb, var(--nf-primary) 16%, var(--nf-line));
+    stroke-width: .75;
     fill: none;
+}
+
+.nf-radar-axis {
+    stroke: color-mix(in srgb, var(--nf-primary) 28%, transparent);
+    stroke-width: .9;
+    stroke-dasharray: 2 4;
 }
 
 .nf-radar-ring {
-    stroke: color-mix(in srgb, var(--nf-primary) 30%, transparent);
+    stroke: color-mix(in srgb, var(--nf-primary) 34%, transparent);
     stroke-width: 1;
-    stroke-dasharray: 4 4;
     fill: none;
 }
 
+.nf-radar-ring.is-dashed {
+    stroke-dasharray: 4 4;
+    opacity: .8;
+}
+
+.nf-radar-contour {
+    stroke: color-mix(in srgb, var(--nf-primary) 18%, transparent);
+    stroke-width: 1;
+    fill: none;
+}
+
+.nf-radar-route {
+    stroke: color-mix(in srgb, var(--nf-brand-vivid) 68%, var(--nf-primary));
+    stroke-width: 1.35;
+    stroke-dasharray: 5 4;
+    fill: none;
+}
+
+.nf-radar-cardinal {
+    fill: var(--nf-text-muted);
+    font-family: var(--nf-font-mono);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
 .nf-radar-pin {
-    fill: var(--nf-primary);
+    fill: var(--nf-brand-vivid);
+    stroke: var(--nf-elevated);
+    stroke-width: 1.5;
 }
 
 .nf-radar-halo {
     fill: color-mix(in srgb, var(--nf-primary) 28%, transparent);
-    animation: nf-dot-pulse 2.2s ease-in-out infinite;
+    transform-box: fill-box;
     transform-origin: center;
+    animation: nf-radar-wave 2.6s ease-out infinite;
 }
+
+.nf-radar-halo.delay-1 { animation-delay: .65s; }
+.nf-radar-halo.delay-2 { animation-delay: 1.3s; }
+.nf-radar-halo.delay-3 { animation-delay: 1.95s; }
 
 .nf-radar-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
     gap: .55rem;
     margin-top: .85rem;
 }
 
 .nf-radar-stat {
-    padding: .55rem .65rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .15rem;
+    padding: .62rem .55rem;
     border-radius: var(--nf-radius-sm);
     border: 1px solid var(--nf-line);
-    background: var(--nf-surface);
+    background: linear-gradient(180deg, var(--nf-tint), transparent 65%), var(--nf-surface);
     text-align: center;
+    transition: border-color .18s var(--nf-ease), transform .18s var(--nf-ease);
+}
+
+.nf-radar-stat:hover {
+    border-color: color-mix(in srgb, var(--nf-primary) 42%, var(--nf-line));
+    transform: translateY(-1px);
+}
+
+.nf-radar-stat i {
+    font-size: .8rem;
+    color: var(--nf-primary);
+    margin-bottom: .1rem;
 }
 
 .nf-radar-stat strong {
     display: block;
-    font-size: 1.15rem;
+    font-size: 1.18rem;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
     color: var(--nf-text);
 }
 
 .nf-radar-stat span {
-    font-size: .68rem;
-    letter-spacing: .04em;
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .05em;
     text-transform: uppercase;
     color: var(--nf-text-muted);
 }

@@ -27,38 +27,40 @@
     subtitle="Painel executivo consultado em tempo real no banco desta empresa, conforme as permissões do seu papel e do plano contratado."
     modulo="dashboard"
 >
-    {{-- Cabeçalho executivo de boas-vindas com contexto da empresa, data e plano --}}
+    {{-- Cabeçalho executivo de boas-vindas integrado com ações rápidas --}}
     <div class="nf-dash-hero">
-        <div>
-            <p class="nf-dash-greeting mb-1">Bem‑vindo de volta, {{ $usuario->name }}</p>
-            <p class="nf-text-muted-2 small mb-0">
-                Acompanhe o desempenho operacional e financeiro de <strong>{{ $usuario->company?->name ?? 'sua empresa' }}</strong> hoje.
-            </p>
-        </div>
+        <div class="nf-dash-hero-top">
+            <div>
+                <p class="nf-dash-greeting mb-1">Bem‑vindo de volta, {{ $usuario->name }}</p>
+                <p class="nf-text-muted-2 small mb-0">
+                    Acompanhe o desempenho operacional e financeiro de <strong>{{ $usuario->company?->name ?? 'sua empresa' }}</strong> hoje.
+                </p>
+            </div>
 
-        <div class="nf-dash-meta">
-            <span class="nf-dash-pill">
-                <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                {{ now()->format('d/m/Y') }}
-            </span>
-            @if ($usuario->company?->plan)
+            <div class="nf-dash-meta">
                 <span class="nf-dash-pill">
-                    <i class="fa-solid fa-crown" aria-hidden="true"></i>
-                    Plano {{ $usuario->company->plan->name }}
+                    <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                    {{ now()->format('d/m/Y') }}
                 </span>
-            @endif
+                @if ($usuario->company?->plan)
+                    <span class="nf-dash-pill">
+                        <i class="fa-solid fa-crown" aria-hidden="true"></i>
+                        Plano {{ $usuario->company->plan->name }}
+                    </span>
+                @endif
+            </div>
         </div>
-    </div>
 
-    @if ($atalhos !== [])
-        <nav class="nf-quick-actions" aria-label="Ações rápidas">
-            @foreach ($atalhos as $atalho)
-                <x-ui.button :href="$atalho['href']" variant="{{ $loop->first ? 'primary' : 'ghost' }}" size="sm" :icon="$atalho['icon']">
-                    {{ $atalho['label'] }}
-                </x-ui.button>
-            @endforeach
-        </nav>
-    @endif
+        @if ($atalhos !== [])
+            <nav class="nf-quick-actions" aria-label="Ações rápidas">
+                @foreach ($atalhos as $atalho)
+                    <x-ui.button :href="$atalho['href']" variant="{{ $loop->first ? 'primary' : 'ghost' }}" size="sm" :icon="$atalho['icon']">
+                        {{ $atalho['label'] }}
+                    </x-ui.button>
+                @endforeach
+            </nav>
+        @endif
+    </div>
 
     {{-- Faixa Executiva Superior (5 KPIs principais com medalhão circular) --}}
     @if ($kpisTopo !== [])
@@ -710,44 +712,75 @@
                 @if ($painel['equipe'] !== [])
                     <x-ui.card title="Radar de atividade em campo" subtitle="Visão instantânea da cobertura técnica da empresa.">
                         <div class="nf-radar-box" aria-hidden="true">
-                            <svg viewBox="0 0 360 156" class="nf-radar-svg">
+                            <div class="nf-radar-hud">
+                                <span class="nf-radar-hud-pill">
+                                    <span class="nf-radar-hud-dot"></span>
+                                    Telemetria em campo · Ao vivo
+                                </span>
+                                <span class="nf-radar-hud-freq">GPS · 15S</span>
+                            </div>
+
+                            <span class="nf-radar-sweep"></span>
+
+                            <svg viewBox="0 0 400 196" class="nf-radar-svg">
                                 <g class="nf-radar-grid">
-                                    <line x1="0" y1="39" x2="360" y2="39" />
-                                    <line x1="0" y1="78" x2="360" y2="78" />
-                                    <line x1="0" y1="117" x2="360" y2="117" />
-                                    <line x1="90" y1="0" x2="90" y2="156" />
-                                    <line x1="180" y1="0" x2="180" y2="156" />
-                                    <line x1="270" y1="0" x2="270" y2="156" />
+                                    <line x1="0" y1="49" x2="400" y2="49" />
+                                    <line x1="0" y1="98" x2="400" y2="98" />
+                                    <line x1="0" y1="147" x2="400" y2="147" />
+                                    <line x1="80" y1="0" x2="80" y2="196" />
+                                    <line x1="160" y1="0" x2="160" y2="196" />
+                                    <line x1="240" y1="0" x2="240" y2="196" />
+                                    <line x1="320" y1="0" x2="320" y2="196" />
                                 </g>
-                                <circle cx="180" cy="78" r="28" class="nf-radar-ring" />
-                                <circle cx="180" cy="78" r="56" class="nf-radar-ring" />
-                                <circle cx="180" cy="78" r="88" class="nf-radar-ring" />
-                                <circle cx="118" cy="58" r="11" class="nf-radar-halo" />
-                                <circle cx="118" cy="58" r="4.5" class="nf-radar-pin" />
-                                <circle cx="236" cy="46" r="13" class="nf-radar-halo" />
-                                <circle cx="236" cy="46" r="4.5" class="nf-radar-pin" />
-                                <circle cx="195" cy="108" r="10" class="nf-radar-halo" />
-                                <circle cx="195" cy="108" r="4" class="nf-radar-pin" />
-                                <circle cx="282" cy="96" r="9" class="nf-radar-halo" />
-                                <circle cx="282" cy="96" r="4" class="nf-radar-pin" />
+                                <path d="M 18 158 Q 112 118 200 134 T 386 78" class="nf-radar-contour" />
+                                <path d="M 12 42 Q 110 88 206 54 T 390 142" class="nf-radar-contour" />
+                                <line x1="200" y1="18" x2="200" y2="178" class="nf-radar-axis" />
+                                <line x1="112" y1="98" x2="288" y2="98" class="nf-radar-axis" />
+                                <circle cx="200" cy="98" r="28" class="nf-radar-ring is-dashed" />
+                                <circle cx="200" cy="98" r="56" class="nf-radar-ring" />
+                                <circle cx="200" cy="98" r="82" class="nf-radar-ring is-dashed" />
+                                <text x="200" y="14" text-anchor="middle" class="nf-radar-cardinal">N</text>
+                                <text x="296" y="101" text-anchor="start" class="nf-radar-cardinal">L</text>
+                                <text x="200" y="191" text-anchor="middle" class="nf-radar-cardinal">S</text>
+                                <text x="104" y="101" text-anchor="end" class="nf-radar-cardinal">O</text>
+
+                                <path d="M 134 74 Q 170 64 200 98 T 258 64 L 296 120" class="nf-radar-route" />
+
+                                <circle cx="200" cy="98" r="3" class="nf-radar-pin" />
+
+                                <circle cx="134" cy="74" r="9" class="nf-radar-halo" />
+                                <circle cx="134" cy="74" r="4.5" class="nf-radar-pin" />
+
+                                <circle cx="258" cy="64" r="10" class="nf-radar-halo delay-1" />
+                                <circle cx="258" cy="64" r="4.5" class="nf-radar-pin" />
+
+                                <circle cx="176" cy="136" r="8" class="nf-radar-halo delay-2" />
+                                <circle cx="176" cy="136" r="4" class="nf-radar-pin" />
+
+                                <circle cx="296" cy="120" r="8" class="nf-radar-halo delay-3" />
+                                <circle cx="296" cy="120" r="4" class="nf-radar-pin" />
                             </svg>
                         </div>
 
                         <div class="nf-radar-stats">
                             <div class="nf-radar-stat">
+                                <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
                                 <strong class="nf-mono">{{ $painel['equipe']['total'] }}</strong>
                                 <span>Na escala</span>
                             </div>
                             <div class="nf-radar-stat">
+                                <i class="fa-solid fa-user-check" aria-hidden="true"></i>
                                 <strong class="nf-mono">{{ $painel['equipe']['disponiveis'] }}</strong>
                                 <span>Disponíveis</span>
                             </div>
                             <div class="nf-radar-stat">
+                                <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
                                 <strong class="nf-mono">{{ $painel['equipe']['em_campo'] }}</strong>
                                 <span>Em campo</span>
                             </div>
                             @if ($painel['agenda'] !== [])
                                 <div class="nf-radar-stat">
+                                    <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
                                     <strong class="nf-mono">{{ $painel['agenda']['hoje']->count() }}</strong>
                                     <span>Hoje</span>
                                 </div>
