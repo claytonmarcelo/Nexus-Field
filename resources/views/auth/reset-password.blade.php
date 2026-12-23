@@ -11,6 +11,7 @@
 
         <x-ui.input
             label="E-mail"
+            icon="envelope"
             name="email"
             type="email"
             :value="$email"
@@ -21,6 +22,7 @@
 
         <x-ui.input
             label="Nova senha"
+            icon="lock"
             name="password"
             type="password"
             :required="true"
@@ -30,6 +32,7 @@
 
         <x-ui.input
             label="Confirmar nova senha"
+            icon="lock"
             name="password_confirmation"
             type="password"
             :required="true"
@@ -41,7 +44,9 @@
         </x-ui.button>
     </form>
 
-    <p class="nf-auth-back">
-        <a href="{{ route('login') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar para a entrada</a>
+    <hr class="nf-auth-divider">
+
+    <p class="nf-auth-back mt-0">
+        <a href="{{ route('login') }}">Voltar para o login</a>
     </p>
 </x-auth-shell>

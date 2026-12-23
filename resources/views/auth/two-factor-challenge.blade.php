@@ -9,6 +9,7 @@
 
         <x-ui.input
             label="Código de verificação"
+            icon="shield-halved"
             name="code"
             type="text"
             :required="true"
@@ -18,9 +19,15 @@
         />
 
         <div class="d-grid mt-3">
-            <x-ui.button type="submit" variant="primary" icon="fa-solid fa-shield-halved" data-loading="false">
+            <x-ui.button type="submit" variant="primary" size="lg" wide icon="fa-solid fa-shield-halved" data-loading="false">
                 Confirmar e acessar
             </x-ui.button>
         </div>
     </form>
+
+    <hr class="nf-auth-divider">
+
+    <p class="nf-auth-back mt-0">
+        <a href="{{ route('login') }}">Voltar para o login</a>
+    </p>
 </x-auth-shell>

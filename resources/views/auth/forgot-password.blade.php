@@ -23,7 +23,9 @@
         </x-ui.button>
     </form>
 
-    <p class="nf-auth-back">
-        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'login') : route('login') }}">Lembrou a senha? Entrar</a>
+    <hr class="nf-auth-divider">
+
+    <p class="nf-auth-back mt-0">
+        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'login') : route('login') }}">Voltar para o login</a>
     </p>
 </x-auth-shell>

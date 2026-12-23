@@ -1,11 +1,25 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $eqPag = $equipes->getCollection();
+    $eqAtivas = $eqPag->where('status', 'active')->count();
+    $eqMembros = (int) $eqPag->sum('membros_count');
+    $kpisEquipes = [
+        ['label' => 'Equipes montadas', 'value' => $equipes->total(), 'hint' => 'Agrupamentos filtrados', 'icon' => 'fa-solid fa-people-group', 'tone' => 'open'],
+        ['label' => 'Ativas (página)', 'value' => $eqAtivas, 'hint' => 'Prontas para atendimento', 'icon' => 'fa-solid fa-circle-check', 'tone' => 'done'],
+        ['label' => 'Técnicos no quadro', 'value' => $eqMembros, 'hint' => 'Membros somados na página', 'icon' => 'fa-solid fa-helmet-safety', 'tone' => 'progress'],
+        ['label' => 'Regiões cobertas', 'value' => count($regioes), 'hint' => 'Áreas no filtro atual', 'icon' => 'fa-solid fa-map', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Equipes"
     subtitle="Quem trabalha junto na mesma região, sob a liderança de um técnico."
     :trilha="['Cadastros' => null, 'Equipes' => null]"
+    modulo="catalogo"
 >
+    <x-ui.kpi-strip :items="$kpisEquipes" variant="catalog" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $equipes->total() }} {{ $equipes->total() === 1 ? 'equipe montada' : 'equipes montadas' }}

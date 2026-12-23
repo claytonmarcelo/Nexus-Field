@@ -6,13 +6,24 @@
     $rotuloAlcance = $restrito
         ? 'A sua carga e o seu consumo: cada linha tem o seu nome, e é só isso que você movimenta por aqui.'
         : 'O livro-caixa do estoque: cada linha é um fato que aconteceu, com autor e hora do servidor.';
+    $movPag = $movimentacoes->getCollection();
+    $movEntradas = $movPag->filter(static fn ($m): bool => $m->efeitoCentral() > 0)->count();
+    $movSaidas = $movPag->filter(static fn ($m): bool => $m->efeitoCentral() < 0)->count();
+    $kpisMov = [
+        ['label' => 'Movimentações', 'value' => $movimentacoes->total(), 'hint' => 'Registros no livro-caixa', 'icon' => 'fa-solid fa-right-left', 'tone' => 'open'],
+        ['label' => 'Entradas (página)', 'value' => $movEntradas, 'hint' => 'Acréscimo no saldo central', 'icon' => 'fa-solid fa-arrow-down', 'tone' => 'done'],
+        ['label' => 'Baixas (página)', 'value' => $movSaidas, 'hint' => 'Saída ou carga do central', 'icon' => 'fa-solid fa-arrow-up', 'tone' => $movSaidas > 0 ? 'waiting' : 'draft'],
+        ['label' => 'Tipos disponíveis', 'value' => count($tipos), 'hint' => 'Compra, carga, consumo e ajuste', 'icon' => 'fa-solid fa-tags', 'tone' => 'progress'],
+    ];
 @endphp
 
 <x-layouts.app
     title="Movimentações de estoque"
     :subtitle="$rotuloAlcance"
     :trilha="['Operação' => null, 'Estoque' => null]"
+    modulo="operacao"
 >
+    <x-ui.kpi-strip :items="$kpisMov" variant="operational" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $movimentacoes->total() }} {{ $movimentacoes->total() === 1 ? 'movimentação registrada' : 'movimentações registradas' }}

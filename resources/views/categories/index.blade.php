@@ -4,6 +4,7 @@
     title="Categorias de serviço"
     subtitle="O grupo que ordena o catálogo: é por ele que a listagem de serviços filtra e o operador reconhece o trabalho."
     :trilha="['Catálogo' => null, 'Categorias de serviço' => null]"
+    modulo="catalogo"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

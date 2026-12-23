@@ -5,6 +5,7 @@
     title="Vínculos"
     subtitle="Quem ocupa qual cargo em cada filial e setor. Encerrar uma passagem nunca apaga o histórico."
     :trilha="['Organização' => route('organization.index'), 'Vínculos' => null]"
+    modulo="catalogo"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

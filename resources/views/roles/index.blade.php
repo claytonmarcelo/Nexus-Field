@@ -1,8 +1,19 @@
+@php
+    $kpisPapeis = [
+        ['label' => 'Papéis na empresa', 'value' => $papeis->count(), 'hint' => 'Perfis de acesso configurados', 'icon' => 'fa-solid fa-key', 'tone' => 'open'],
+        ['label' => 'De sistema', 'value' => $sistema, 'hint' => 'Catálogo protegido padrão', 'icon' => 'fa-solid fa-shield-halved', 'tone' => 'done'],
+        ['label' => 'Personalizados', 'value' => max(0, $papeis->count() - (int) $sistema), 'hint' => 'Criados por esta empresa', 'icon' => 'fa-solid fa-sliders', 'tone' => 'progress'],
+        ['label' => 'Contas vinculadas', 'value' => (int) $papeis->sum('users_count'), 'hint' => 'Soma de atribuições de papel', 'icon' => 'fa-solid fa-users', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Papéis"
     subtitle="O que cada tipo de acesso enxerga. Os cinco de sistema vêm do catálogo; personalizados nascem aqui."
     :trilha="['Gestão' => null, 'Papéis' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisPapeis" variant="governance" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $papeis->count() }} {{ $papeis->count() === 1 ? 'papel na empresa' : 'papéis na empresa' }}

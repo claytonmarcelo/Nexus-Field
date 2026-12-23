@@ -285,56 +285,373 @@
 }
 
 /*
- * Rodapé de uma linha: marca e direito autoral à esquerda, na mesma posição de
- * sempre. A altura é a da própria marca mais o forro do pé autenticado (.55rem),
- * para as duas pontas da aplicação fecharem no mesmo corte.
+ * Rodapé em 4 colunas assimétricas + barra inferior (padrão Nexus Control),
+ * usando exclusivamente os tokens verde/preto/branco do NEXUS-FIELD.
  */
+.nf-public-nav {
+    display: none;
+    align-items: center;
+    gap: .25rem;
+}
+
+@media (min-width: 992px) {
+    .nf-public-nav {
+        display: inline-flex;
+    }
+}
+
+.nf-public-nav-link {
+    padding: .35rem .8rem;
+    border-radius: 999px;
+    color: var(--nf-text-muted);
+    font-size: .86rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--nf-duration) var(--nf-ease), background-color var(--nf-duration) var(--nf-ease);
+}
+
+.nf-public-nav-link:hover,
+.nf-public-nav-link:focus-visible {
+    color: var(--nf-text);
+    background: var(--nf-tint);
+}
+
+.nf-public-nav-link.is-active {
+    color: var(--nf-primary);
+    background: var(--nf-primary-soft);
+}
+
+/* Cartão compacto de capacidades reais do hero */
+.nf-hero-capabilities {
+    margin-top: 1rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 28%, var(--nf-line));
+    border-radius: var(--bs-border-radius-lg);
+    background:
+        radial-gradient(80% 100% at 100% 0%, color-mix(in srgb, var(--nf-primary) 10%, transparent), transparent 70%),
+        var(--nf-elevated);
+    box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
+}
+
+.nf-hero-cap-head {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .75rem;
+    font-family: var(--nf-font-mono);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--nf-text-muted);
+}
+
+.nf-hero-cap-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+@media (max-width: 479.98px) {
+    .nf-hero-cap-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.nf-hero-cap-item {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .58rem .68rem;
+    border: 1px solid var(--nf-line);
+    border-radius: var(--bs-border-radius);
+    background: var(--nf-surface);
+    min-width: 0;
+}
+
+.nf-hero-cap-item > i {
+    flex: none;
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: .5rem;
+    display: grid;
+    place-items: center;
+    font-size: .82rem;
+    color: var(--nf-primary);
+    background: var(--nf-primary-soft);
+}
+
+.nf-hero-cap-item > div {
+    min-width: 0;
+}
+
+.nf-hero-cap-item strong {
+    display: block;
+    font-size: .82rem;
+    line-height: 1.2;
+    color: var(--nf-text);
+}
+
+.nf-hero-cap-item span {
+    display: block;
+    font-size: .72rem;
+    color: var(--nf-text-muted);
+}
+
+/* Medalhão dos módulos na boas-vindas */
+.nf-welcome-icon {
+    display: inline-grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 999px;
+    font-size: 1.05rem;
+    color: var(--nf-primary);
+    background: color-mix(in srgb, var(--nf-primary) 13%, var(--nf-surface));
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 28%, transparent);
+}
+
+.nf-welcome-cta {
+    padding: clamp(2rem, 5vw, 3.25rem) clamp(1.25rem, 4vw, 2.5rem);
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 26%, var(--nf-line));
+    border-radius: var(--bs-border-radius-xl);
+    background:
+        radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--nf-primary) 12%, transparent), transparent 72%),
+        var(--nf-elevated);
+    box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
+}
+
+.nf-welcome-cta .nf-section-text {
+    max-width: 54ch;
+}
+
+.nf-plans-compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    gap: .9rem;
+}
+
 .nf-public-footer {
     border-top: 1px solid var(--nf-line);
     background: var(--nf-surface);
-    /* O forro do rodapé autenticado é a régua das duas pontas da aplicação:
-       com a marca no tamanho certo, 0.75rem fecha a mesma altura dos dois lados. */
-    padding-block: .75rem;
-    font-size: .78rem;
+    padding-block: clamp(2.25rem, 4.5vw, 3.25rem) 1.5rem;
+    font-size: .86rem;
+    color: var(--nf-text-muted);
 }
 
-.nf-public-footer-row {
-    display: flex;
-    flex-wrap: wrap;
+.nf-footer-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    padding-bottom: 1.75rem;
+    border-bottom: 1px solid var(--nf-line);
+}
+
+@media (min-width: 576px) {
+    .nf-footer-top {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 992px) {
+    .nf-footer-top {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, .95fr) minmax(0, .95fr) minmax(0, 1.2fr);
+        gap: 2rem;
+    }
+}
+
+.nf-footer-brand-link {
+    display: inline-flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: .3rem 1rem;
+    gap: .7rem;
+    color: var(--nf-text);
+    text-decoration: none;
+    margin-bottom: .9rem;
 }
 
-.nf-public-footer-left {
+.nf-footer-brand-name {
+    display: block;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: .02em;
+    line-height: 1.15;
+}
+
+.nf-footer-brand-tag {
+    display: block;
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--nf-primary);
+}
+
+.nf-footer-desc {
+    max-width: 34ch;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+}
+
+.nf-footer-more {
+    color: var(--nf-text);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.nf-footer-more:hover {
+    color: var(--nf-primary);
+    text-decoration: underline;
+}
+
+.nf-footer-shortcuts {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: .3rem .8rem;
+    gap: .55rem;
 }
 
-.nf-public-footer .nf-brand-mark {
-    width: 1.375rem;
-    height: 1.375rem;
+.nf-footer-shortcuts a {
+    display: inline-grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border: 1px solid var(--nf-line);
+    border-radius: 50%;
+    background: var(--nf-elevated);
+    color: var(--nf-text-muted);
+    text-decoration: none;
+    transition: border-color var(--nf-duration) var(--nf-ease), color var(--nf-duration) var(--nf-ease), transform var(--nf-duration) var(--nf-ease);
 }
 
-.nf-public-footer .nf-wordmark {
-    font-size: .82rem;
-    letter-spacing: .03em;
+.nf-footer-shortcuts a:hover,
+.nf-footer-shortcuts a:focus-visible {
+    border-color: var(--nf-primary);
+    color: var(--nf-primary);
+    transform: translateY(-2px);
 }
 
-.nf-public-footer-brand {
+.nf-footer-heading {
+    margin: 0 0 .9rem;
+    font-size: .92rem;
+    font-weight: 750;
+    color: var(--nf-text);
+}
+
+.nf-footer-links,
+.nf-footer-contact {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: .55rem;
+}
+
+.nf-footer-links a,
+.nf-footer-contact a {
+    color: var(--nf-text-muted);
+    text-decoration: none;
+    transition: color var(--nf-duration) var(--nf-ease);
+}
+
+.nf-footer-links a:hover,
+.nf-footer-contact a:hover {
+    color: var(--nf-primary);
+}
+
+.nf-footer-accent-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--nf-primary) !important;
+    font-weight: 650;
+}
+
+.nf-footer-contact li {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    line-height: 1.45;
+}
+
+.nf-footer-contact i {
+    flex: none;
+    margin-top: .22rem;
+    color: var(--nf-primary);
+}
+
+.nf-footer-status {
+    display: inline-flex;
+    align-items: center;
     gap: .5rem;
+    margin-top: 1rem;
+    padding: .4rem .85rem;
+    border: 1px solid var(--nf-line);
+    border-radius: 999px;
+    background: var(--nf-elevated);
+    color: var(--nf-text);
+    font-size: .78rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color var(--nf-duration) var(--nf-ease);
 }
 
-.nf-public-footer-copyright {
+.nf-footer-status:hover {
+    border-color: var(--nf-success);
+    color: var(--nf-text);
+}
+
+.nf-footer-status-dot {
+    width: .52rem;
+    height: .52rem;
+    border-radius: 50%;
+    flex: none;
+    background: var(--nf-success);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nf-success) 24%, transparent);
+}
+
+.nf-footer-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1.25rem;
+    padding-top: 1.15rem;
+    font-size: .8rem;
+}
+
+.nf-footer-copy {
     color: var(--nf-text-muted);
 }
 
-/* Crédito no canto direito do mesmo rodapé, sem deslocar a marca à esquerda. */
-.nf-public-footer-credit {
-    margin-left: auto;
-    color: var(--nf-text-muted);
+.nf-footer-credit {
+    color: var(--nf-primary);
+    font-weight: 650;
+}
+
+/* Botão flutuante discreto de voltar ao topo */
+.nf-back-top {
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    z-index: 1010;
+    display: inline-grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 42%, var(--nf-line));
+    border-radius: 50%;
+    background: var(--nf-elevated);
+    color: var(--nf-primary);
+    box-shadow: var(--nf-shadow-md);
+    text-decoration: none;
+    transition: transform var(--nf-duration) var(--nf-ease), background-color var(--nf-duration) var(--nf-ease), color var(--nf-duration) var(--nf-ease);
+}
+
+.nf-back-top:hover,
+.nf-back-top:focus-visible {
+    background: var(--nf-primary);
+    color: var(--nf-on-brand);
+    transform: translateY(-2px);
 }
 
 

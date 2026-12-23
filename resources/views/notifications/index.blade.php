@@ -1,11 +1,22 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $kpisAvisos = [
+        ['label' => 'Total de avisos', 'value' => $avisos->total(), 'hint' => 'Histórico completo desta conta', 'icon' => 'fa-regular fa-bell', 'tone' => 'open'],
+        ['label' => 'Pendentes de leitura', 'value' => $pendentes, 'hint' => 'Aguardando confirmação', 'icon' => 'fa-solid fa-envelope-open-text', 'tone' => $pendentes > 0 ? 'waiting' : 'done'],
+        ['label' => 'Lidos (estimativa)', 'value' => max(0, $avisos->total() - (int) $pendentes), 'hint' => 'Registros já conferidos', 'icon' => 'fa-solid fa-check-double', 'tone' => 'done'],
+        ['label' => 'Tipos de evento', 'value' => count($tipos), 'hint' => 'Categorias monitoradas', 'icon' => 'fa-solid fa-list', 'tone' => 'progress'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Notificações"
     subtitle="A sua bandeja: cada linha é um aviso que a operação deu a esta conta, no momento em que o fato aconteceu."
     :trilha="['Gestão' => null, 'Notificações' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisAvisos" variant="governance" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $avisos->total() }} {{ $avisos->total() === 1 ? 'aviso' : 'avisos' }}

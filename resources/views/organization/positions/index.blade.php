@@ -5,6 +5,7 @@
     title="Cargos"
     subtitle="A função na estrutura. O cargo sugere um papel; quem concede acesso é o papel da conta."
     :trilha="['Organização' => route('organization.index'), 'Cargos' => null]"
+    modulo="catalogo"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

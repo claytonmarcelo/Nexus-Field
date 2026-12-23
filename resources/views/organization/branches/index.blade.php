@@ -5,6 +5,7 @@
     title="Filiais"
     subtitle="Matriz e filiais da empresa: a base da estrutura, com seus setores e vínculos."
     :trilha="['Organização' => route('organization.index'), 'Filiais' => null]"
+    modulo="catalogo"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

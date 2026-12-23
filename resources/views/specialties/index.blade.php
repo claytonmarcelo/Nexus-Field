@@ -4,6 +4,7 @@
     title="Especialidades"
     subtitle="Competência que um técnico pode ter: é por aqui que a ordem encontra o alguém certo."
     :trilha="['Cadastros' => null, 'Especialidades' => null]"
+    modulo="catalogo"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

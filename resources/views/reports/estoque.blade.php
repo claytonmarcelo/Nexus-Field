@@ -4,6 +4,7 @@
     :title="$relatorio['rotulo']"
     :subtitle="$relatorio['pergunta']"
     :trilha="['Gestão' => route('reports.index'), 'Relatórios' => route('reports.index'), $relatorio['aba'] => null]"
+    modulo="financeiro"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

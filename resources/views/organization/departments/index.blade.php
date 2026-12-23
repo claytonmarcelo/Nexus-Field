@@ -5,6 +5,7 @@
     title="Setores"
     subtitle="A árvore interna da empresa: filial, setor pai, profundidade e quem responde por cada área."
     :trilha="['Organização' => route('organization.index'), 'Setores' => null]"
+    modulo="catalogo"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

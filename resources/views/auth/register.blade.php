@@ -13,7 +13,7 @@
             name="name"
             required
             autocomplete="name"
-            placeholder="Seu nome"
+            placeholder="Seu nome completo"
         />
 
         <x-ui.input
@@ -34,6 +34,7 @@
             type="password"
             required
             autocomplete="new-password"
+            placeholder="Crie uma senha forte"
             hint="Mínimo de 10 caracteres, com letras e números."
         />
 
@@ -44,18 +45,22 @@
             type="password"
             required
             autocomplete="new-password"
+            placeholder="Repita sua senha"
         />
 
         <x-ui.button type="submit" variant="primary" size="lg" wide>
-            Criar conta
+            Criar minha conta
         </x-ui.button>
     </form>
 
-    <p class="nf-cadastro-dica">
-        O cadastro da empresa vem depois, em <strong>Cadastros › Empresas</strong>, dentro do painel.
+    <p class="nf-cadastro-dica text-center">
+        Após criar o acesso, você escolhe o plano desejado em <strong>Assinatura</strong> para liberar os módulos operacionais.
     </p>
 
-    <p class="nf-auth-back">
-        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'login') : route('login') }}">Já tem uma conta? Entrar</a>
+    <hr class="nf-auth-divider">
+
+    <p class="nf-auth-back mt-0">
+        Já tem conta?
+        <a href="{{ ($preview ?? false) ? route('platform.cms.preview', 'login') : route('login') }}">Fazer login</a>
     </p>
 </x-auth-shell>

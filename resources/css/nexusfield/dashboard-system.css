@@ -860,6 +860,42 @@
     }
 }
 
+/* Refinamento global de fichas (show), formulários (form) e telas de erro */
+.nf-dl > div {
+    padding-block: .42rem;
+    border-bottom: 1px solid var(--nf-etch);
+}
+
+.nf-dl > div:last-child {
+    border-bottom: 0;
+}
+
+.nf-form-secao {
+    padding-top: 1.15rem;
+    margin-top: 1.15rem;
+    border-top: 1px solid var(--nf-line);
+}
+
+.nf-form-secao:first-child {
+    padding-top: 0;
+    margin-top: 0;
+    border-top: 0;
+}
+
+.nf-form-acoes {
+    padding-top: 1rem;
+    margin-top: 1.15rem;
+    border-top: 1px solid var(--nf-line);
+}
+
+.nf-error-card,
+.nf-state-error {
+    border-radius: calc(var(--nf-radius) + .2rem);
+    border: 1px solid var(--nf-line);
+    background: var(--nf-elevated);
+    box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
+}
+
 /* Telas de acesso no padrão Nexus: vitrine + formulário (desktop), cartão único (mobile). */
 .nf-auth { gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; padding-inline: 1rem; }
 .nf-auth-showcase { display: none; max-width: 30rem; }
