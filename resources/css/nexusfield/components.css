@@ -347,7 +347,9 @@
 }
 
 .app-sidebar .sidebar-menu .nav-link.active {
-    box-shadow: inset 2px 0 0 var(--lte-sidebar-menu-active-color);
+    background: linear-gradient(90deg, var(--nf-primary) 0%, color-mix(in srgb, var(--nf-primary) 82%, #052e16) 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--nf-primary) 65%, transparent);
 }
 
 .app-content-header {
@@ -3094,4 +3096,78 @@
     .nf-preloader-brand {
         animation: none;
     }
+}
+
+/* ------------------------------------------------------------------ *
+ * Evolução Executiva Global (Navbar Search, Sidebar Ativa, Cards & Tabelas)
+ * 100% na paleta oficial verde/preto/branco do NEXUS-FIELD (Claro + Escuro)
+ * ------------------------------------------------------------------ */
+.nf-nav-search {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .42rem .85rem;
+    border-radius: 999px;
+    border: 1px solid var(--nf-line);
+    background: var(--nf-elevated);
+    color: var(--nf-text-muted);
+    font-size: .84rem;
+    transition: border-color var(--nf-duration) var(--nf-ease), box-shadow var(--nf-duration) var(--nf-ease);
+}
+
+.nf-nav-search:hover,
+.nf-nav-search:focus-visible {
+    border-color: var(--nf-primary);
+    color: var(--nf-text);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nf-primary) 16%, transparent);
+    outline: none;
+}
+
+.nf-nav-search span {
+    flex: 1;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nf-nav-search kbd {
+    font-size: .7rem;
+    padding: .1rem .4rem;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--nf-line) 65%, transparent);
+    color: var(--nf-text-muted);
+}
+
+.app-sidebar .sidebar-menu .nav-link.active .nav-icon,
+.app-sidebar .sidebar-menu .nav-link.active p {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+[data-bs-theme="dark"] .nf-content .card {
+    background: linear-gradient(180deg, rgba(22, 27, 24, .96) 0%, rgba(13, 17, 15, .98) 100%);
+    border-color: rgba(255, 255, 255, .09);
+    box-shadow: 0 10px 28px -18px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+[data-bs-theme="dark"] .nf-content .card:hover {
+    border-color: color-mix(in srgb, var(--nf-primary) 42%, rgba(255, 255, 255, .12));
+}
+
+.nf-kpi .nf-icon-tile {
+    border-radius: 999px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--nf-primary) 12%, transparent);
+}
+
+.nf-content .table thead th {
+    font-size: .72rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--nf-text-muted);
+    border-bottom-width: 1px;
+}
+
+.nf-content .table tbody tr:hover {
+    background-color: color-mix(in srgb, var(--nf-primary) 6%, transparent);
 }

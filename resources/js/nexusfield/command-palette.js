@@ -128,6 +128,10 @@ function initCommandPalette() {
         });
     }
 
+    document.querySelectorAll('[data-nf-cmd-open]').forEach((btn) => {
+        btn.addEventListener('click', open);
+    });
+
     document.addEventListener('keydown', (event) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
             event.preventDefault();

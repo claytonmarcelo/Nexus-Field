@@ -41,6 +41,14 @@
             </li>
         </ul>
 
+        <div class="d-none d-md-flex align-items-center ms-3 flex-grow-1" style="max-width: 24rem;">
+            <button type="button" class="nf-nav-search w-100" data-nf-cmd-open aria-label="Pesquisar módulos e telas (Ctrl+K)">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <span>Pesquisar módulos, ordens, clientes…</span>
+                <kbd>Ctrl K</kbd>
+            </button>
+        </div>
+
         <ul class="navbar-nav ms-auto d-flex align-items-center">
             <li class="nav-item nf-nav-item-toggle d-flex align-items-center">
                 <x-ui.theme-toggle />

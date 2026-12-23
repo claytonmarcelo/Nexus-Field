@@ -253,6 +253,144 @@
         </section>
     @endif
 
+    @if (($painel['clientes_recentes'] ?? []) !== [] || ($painel['servicos_destaque'] ?? []) !== [] || $usuario->hasPermission('reports.view'))
+        <section class="nf-dashboard-section" aria-labelledby="nf-dashboard-comercial">
+            <div class="nf-dashboard-section-head">
+                <h2 class="nf-dashboard-section-title" id="nf-dashboard-comercial">Carteira, catálogo e inteligência</h2>
+                <p class="nf-dashboard-section-note">Clientes recentes, serviços ativos e atalhos de relatórios</p>
+            </div>
+
+            <div class="row g-3">
+                @if ($usuario->hasPermission('clients.view'))
+                    <div class="col-12 col-xl-4">
+                        <x-ui.card title="Clientes recentes" subtitle="Últimas empresas e contatos cadastrados.">
+                            @if (($painel['clientes_recentes'] ?? []) === [])
+                                <x-ui.state tone="empty" title="Nenhum cliente cadastrado"
+                                    text="Cadastre o primeiro cliente para abrir ordens de serviço e agendamentos." />
+                            @else
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Cliente</th>
+                                                <th>Contato</th>
+                                                <th class="text-end">OS</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($painel['clientes_recentes'] as $cli)
+                                                <tr>
+                                                    <td class="fw-semibold">
+                                                        <a href="{{ route('clients.show', $cli['id']) }}">{{ $cli['name'] }}</a>
+                                                    </td>
+                                                    <td class="small nf-text-muted-2">{{ $cli['phone'] ?: ($cli['email'] ?: '—') }}</td>
+                                                    <td class="text-end nf-mono small">{{ $cli['service_orders_count'] ?? 0 }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+
+                            @if ($usuario->hasPermission('clients.create'))
+                                <div class="d-grid mt-3">
+                                    <x-ui.button :href="route('clients.create')" variant="primary" size="sm" icon="fa-solid fa-plus">
+                                        Adicionar novo cliente
+                                    </x-ui.button>
+                                </div>
+                            @endif
+
+                            <x-slot:tools>
+                                <a class="nf-text-muted-2" href="{{ route('clients.index') }}">Ver todos</a>
+                            </x-slot:tools>
+                        </x-ui.card>
+                    </div>
+                @endif
+
+                @if ($usuario->hasPermission('services.view'))
+                    <div class="col-12 col-xl-4">
+                        <x-ui.card title="Serviços em destaque" subtitle="Catálogo ativo com valor padrão e duração.">
+                            @if (($painel['servicos_destaque'] ?? []) === [])
+                                <x-ui.state tone="empty" title="Catálogo de serviços vazio"
+                                    text="Cadastre os serviços prestados para padronizar orçamentos e ordens." />
+                            @else
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Serviço</th>
+                                                <th class="text-end">Valor</th>
+                                                <th class="text-end">Duração</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($painel['servicos_destaque'] as $srv)
+                                                <tr>
+                                                    <td class="fw-semibold">
+                                                        <a href="{{ route('services.show', $srv['id']) }}">{{ $srv['name'] }}</a>
+                                                    </td>
+                                                    <td class="text-end nf-mono small">{{ Formatters::money($srv['price']) }}</td>
+                                                    <td class="text-end nf-mono small nf-text-muted-2">{{ $srv['estimated_minutes'] ? $srv['estimated_minutes'].' min' : '—' }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+
+                            @if ($usuario->hasPermission('services.create'))
+                                <div class="d-grid mt-3">
+                                    <x-ui.button :href="route('services.create')" variant="primary" size="sm" icon="fa-solid fa-screwdriver-wrench">
+                                        Adicionar novo serviço
+                                    </x-ui.button>
+                                </div>
+                            @endif
+
+                            <x-slot:tools>
+                                <a class="nf-text-muted-2" href="{{ route('services.index') }}">Ver todos</a>
+                            </x-slot:tools>
+                        </x-ui.card>
+                    </div>
+                @endif
+
+                <div class="col-12 col-xl-4">
+                    <x-ui.card title="Relatórios & Campo ao vivo" subtitle="Acesso rápido a relatórios executivos e GPS em tempo real.">
+                        <ul class="nf-fact-list mb-0">
+                            @if ($usuario->hasPermission('reports.view') && PlanCatalog::allowsFeature($usuario, 'reports'))
+                                <li>
+                                    <span>Relatório financeiro</span>
+                                    <x-ui.button :href="route('reports.financeiro')" variant="ghost" size="sm">Abrir</x-ui.button>
+                                </li>
+                                <li>
+                                    <span>Desempenho operacional</span>
+                                    <x-ui.button :href="route('reports.operacao')" variant="ghost" size="sm">Abrir</x-ui.button>
+                                </li>
+                                <li>
+                                    <span>Chamados e SLA</span>
+                                    <x-ui.button :href="route('reports.chamados')" variant="ghost" size="sm">Abrir</x-ui.button>
+                                </li>
+                                <li>
+                                    <span>Posição de estoque</span>
+                                    <x-ui.button :href="route('reports.estoque')" variant="ghost" size="sm">Abrir</x-ui.button>
+                                </li>
+                            @endif
+                            @if ($usuario->hasPermission('orders.view') && PlanCatalog::allowsFeature($usuario, 'gps'))
+                                <li>
+                                    <span>Mapa GPS em tempo real</span>
+                                    <x-ui.button :href="route('gps.index')" variant="soft-primary" size="sm" icon="fa-solid fa-map-location-dot">Mapa</x-ui.button>
+                                </li>
+                                <li>
+                                    <span>Aplicativo de Campo (PWA)</span>
+                                    <x-ui.button :href="route('field.app')" variant="soft-primary" size="sm" icon="fa-solid fa-mobile-screen-button">App</x-ui.button>
+                                </li>
+                            @endif
+                        </ul>
+                    </x-ui.card>
+                </div>
+            </div>
+        </section>
+    @endif
+
     @if ($painel['agenda'] !== [] || $painel['ordens'] !== [])
         <section class="nf-dashboard-section" aria-labelledby="nf-dashboard-fila">
             <div class="nf-dashboard-section-head">

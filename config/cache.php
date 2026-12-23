@@ -10,6 +10,7 @@ use App\Models\Permission;
 use App\Models\Plan;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\Service;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderItem;
 use App\Models\StockMovement;
@@ -163,6 +164,7 @@ return [
         Plan::class,
         Product::class,
         Role::class,
+        Service::class,
         ServiceOrder::class,
         ServiceOrderItem::class,
         StockMovement::class,
