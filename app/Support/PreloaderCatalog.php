@@ -26,42 +26,51 @@ final class PreloaderCatalog
 
     public const DEFAULTS = ['variant' => 'orbital-gold', 'label' => 'Carregando ambiente operacional…', 'show_brand' => true, 'enabled' => true, 'speed' => 100];
 
-    /** @var array<string, array{nome: string, descricao: string}> */
+    /** @var array<string, array{nome: string, tag: string, descricao: string}> */
     public const VARIANTES = [
         'orbital-gold' => [
             'nome' => 'Órbita Esmeralda',
+            'tag' => 'CLÁSSICO OPERACIONAL',
             'descricao' => 'Anel orbital contínuo girando ao redor da marca oficial.',
         ],
         'hex-pulse' => [
             'nome' => 'Pulso Hexagonal',
+            'tag' => 'TELEMETRIA VIVA',
             'descricao' => 'Moldura geométrica pulsante de alta precisão.',
         ],
         'gold-bars' => [
             'nome' => 'Barras de Sinal',
+            'tag' => 'RITMO DE CAMPO',
             'descricao' => 'Equalizador ritmado inspirado em telemetria de campo.',
         ],
         'prism-orbit' => [
             'nome' => 'Órbita Prisma',
+            'tag' => 'ÓRBITA DUPLA',
             'descricao' => 'Dois arcos contrarrotativos com aceleração suave.',
         ],
         'shimmer-bar' => [
             'nome' => 'Barra Luminosa',
+            'tag' => 'MINIMALISTA EXECUTIVO',
             'descricao' => 'Faixa de progresso contínua sob a marca transparente.',
         ],
         'morph-rings' => [
             'nome' => 'Anéis Dinâmicos',
+            'tag' => 'ENGENHARIA ATIVA',
             'descricao' => 'Anéis concêntricos alternados com respiração orgânica.',
         ],
         'coin-flip' => [
             'nome' => 'Giro 3D da Marca',
+            'tag' => 'EMBLEMA ESPACIAL',
             'descricao' => 'Rotação tridimensional suave do emblema NEXUS-FIELD.',
         ],
         'radar-sweep' => [
             'nome' => 'Varredura Radar GPS',
+            'tag' => 'ESCUDO GPS 360°',
             'descricao' => 'Radar de rastreamento em tempo real para equipes externas.',
         ],
         'halo-breath' => [
             'nome' => 'Halo Respirante',
+            'tag' => 'PRESENÇA ELEVADA',
             'descricao' => 'Brilho sutil de foco ao redor da marca sem distrações.',
         ],
     ];

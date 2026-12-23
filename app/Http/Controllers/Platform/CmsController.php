@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Support\Auditor;
+use App\Support\PlanCatalog;
 use App\Support\PreloaderCatalog;
 use App\Support\SiteContent;
 use App\Support\TenantContext;
@@ -65,7 +66,25 @@ class CmsController extends Controller
         $campos = SiteContent::SECTIONS[$aba] ?? [];
         $longos = ['hero_text', 'hero_text_2', 'stats_text', 'steps_text', 'features_text', 'presentation_mission', 'presentation_pillars', 'presentation_modules', 'plans_text', 'plans_comparison_text', 'plans_faq_text', 'footer_description', 'og_description', 'auth_showcase_subtitle'];
         $toggles = ['show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'emblem_visible'];
-        $opcoes = ['auth_background_preset' => ['padrao' => 'Esmeralda Profunda', 'escuro' => 'Ônix Sólido', 'claro' => 'Marfim Claro', 'gradiente' => 'Aurora Verde'], 'auth_tone' => ['auto' => 'Automático', 'escuro' => 'Sempre escuro', 'claro' => 'Sempre claro'], 'emblem_source' => ['logo' => 'Automático', 'oficial' => 'Emblema N oficial', 'imagem' => 'Imagem exclusiva'], 'emblem_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'], 'emblem_align_v' => ['topo' => 'Topo', 'centro' => 'Centro', 'base' => 'Base'], 'brand_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'], 'brand_auth_position' => ['topo' => 'Topo da capa', 'centro' => 'Centro da capa', 'formulario' => 'Acima do formulário'], 'brand_frame' => ['destaque' => 'Com moldura', 'nenhuma' => 'Sem moldura']];
+        $opcoes = [
+            'auth_background_preset' => [
+                'padrao' => 'Esmeralda Profunda',
+                'gradiente' => 'Aurora Verde',
+                'floresta' => 'Floresta Densa',
+                'ardosia' => 'Ardósia & Esmeralda',
+                'escuro' => 'Ônix Sólido',
+                'obsidiana' => 'Obsidiana Noturna',
+                'claro' => 'Marfim Claro',
+                'menta' => 'Menta Serena',
+            ],
+            'auth_tone' => ['auto' => 'Automático', 'escuro' => 'Sempre escuro', 'claro' => 'Sempre claro'],
+            'emblem_source' => ['logo' => 'Automático', 'oficial' => 'Emblema N oficial', 'imagem' => 'Imagem exclusiva'],
+            'emblem_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'],
+            'emblem_align_v' => ['topo' => 'Topo', 'centro' => 'Centro', 'base' => 'Base'],
+            'brand_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'],
+            'brand_auth_position' => ['topo' => 'Topo da capa', 'centro' => 'Centro da capa', 'formulario' => 'Acima do formulário'],
+            'brand_frame' => ['destaque' => 'Com moldura', 'nenhuma' => 'Sem moldura'],
+        ];
         $uploads = ['acesso' => ['upload_logo' => 'Upload da logo', 'upload_cover' => 'Upload da capa', 'upload_emblem' => 'Upload do emblema'], 'rodape' => ['upload_logo' => 'Upload da logo', 'upload_og' => 'Upload da imagem OG']][$aba] ?? [];
 
         return view('platform.cms.index', [
@@ -74,7 +93,14 @@ class CmsController extends Controller
             'variantes' => PreloaderCatalog::VARIANTES,
             'preloader' => PreloaderCatalog::current($companyId, fresh: true),
             'site' => SiteContent::current($companyId, fresh: true),
-            'rotulos' => $rotulos, 'campos' => $campos, 'longos' => $longos, 'toggles' => $toggles, 'uploads' => $uploads, 'opcoes' => $opcoes, 'planosCms' => $aba === 'precos' ? Plan::query()->orderBy('sort_order')->orderBy('id')->get() : collect(),
+            'rotulos' => $rotulos,
+            'campos' => $campos,
+            'longos' => $longos,
+            'toggles' => $toggles,
+            'uploads' => $uploads,
+            'opcoes' => $opcoes,
+            'planosCms' => $aba === 'precos' ? Plan::query()->orderBy('sort_order')->orderBy('id')->get() : collect(),
+            'recursosPlanos' => PlanCatalog::FEATURES,
         ]);
     }
 
@@ -141,6 +167,10 @@ class CmsController extends Controller
         $regras['upload_cover'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
         $regras['upload_emblem'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'];
         $regras['upload_og'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
+        $regras['remove_logo'] = ['nullable', 'boolean'];
+        $regras['remove_cover'] = ['nullable', 'boolean'];
+        $regras['remove_emblem'] = ['nullable', 'boolean'];
+        $regras['remove_og'] = ['nullable', 'boolean'];
         if ($secao === 'precos') {
             $regras['planos'] = ['nullable', 'array'];
             $regras['planos.*.name'] = ['required', 'string', 'max:120'];
@@ -161,6 +191,13 @@ class CmsController extends Controller
                 'sort_order' => (int) ($dados['sort_order'] ?? 0),
             ]);
         }
+        // Remoção explícita de imagens antes do processamento de uploads.
+        foreach (['remove_logo' => 'logo_url', 'remove_cover' => 'auth_cover_image', 'remove_emblem' => 'emblem_image', 'remove_og' => 'og_image'] as $flag => $campo) {
+            if ($request->boolean($flag)) {
+                $validado[$campo] = '';
+            }
+            unset($validado[$flag]);
+        }
         // Upload vira data URL validada (container efêmero, sem disco).
         foreach (['upload_logo' => 'logo_url', 'upload_cover' => 'auth_cover_image', 'upload_emblem' => 'emblem_image', 'upload_og' => 'og_image'] as $file => $campo) {
             if ($request->hasFile($file)) {
@@ -170,7 +207,7 @@ class CmsController extends Controller
             unset($validado[$file]);
         }
         foreach (['show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'emblem_visible'] as $toggle) {
-            if (array_key_exists($toggle, $validado) || in_array($toggle, SiteContent::SECTIONS[$secao], true)) {
+            if ($request->has($toggle)) {
                 $validado[$toggle] = $request->boolean($toggle) ? '1' : '0';
             }
         }

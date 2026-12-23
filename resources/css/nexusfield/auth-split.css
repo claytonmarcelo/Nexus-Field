@@ -417,6 +417,31 @@
         radial-gradient(40rem 28rem at 30% 20%, color-mix(in srgb, var(--nf-brand-vivid) 52%, transparent), transparent 60%),
         linear-gradient(150deg, var(--nf-brand-deep), #000000);
 }
+.nf-auth-preset-floresta {
+    background:
+        radial-gradient(36rem 24rem at 75% 18%, color-mix(in srgb, #15803d 34%, transparent), transparent 62%),
+        linear-gradient(165deg, #0b3b20 0%, #051c10 58%, #020a06 100%);
+}
+.nf-auth-preset-ardosia {
+    background:
+        radial-gradient(38rem 26rem at 25% 25%, color-mix(in srgb, #22c55e 16%, transparent), transparent 64%),
+        linear-gradient(160deg, #1b2420 0%, #0f1512 58%, #080b09 100%);
+}
+.nf-auth-preset-menta {
+    background:
+        radial-gradient(36rem 24rem at 20% 15%, rgba(255, 255, 255, .75), transparent 60%),
+        linear-gradient(160deg, #e5f5ea 0%, #c8e8d3 100%);
+    color: #0e2015;
+}
+.nf-auth-preset-menta .nf-auth-showcase-text,
+.nf-auth-preset-menta .nf-auth-secure { color: color-mix(in srgb, #0e2015 80%, transparent); border-top-color: color-mix(in srgb, #0e2015 16%, transparent); }
+.nf-auth-preset-menta .nf-auth-brand-tag,
+.nf-auth-preset-menta .nf-label { color: var(--nf-brand-deep); }
+.nf-auth-preset-obsidiana {
+    background:
+        radial-gradient(34rem 24rem at 50% 35%, color-mix(in srgb, var(--nf-brand-vivid) 14%, transparent), transparent 65%),
+        linear-gradient(180deg, #090c0a 0%, #030404 100%);
+}
 .nf-auth-tone-claro { color: #102015; }
 
 @media (min-width: 992px) and (max-height: 760px) {

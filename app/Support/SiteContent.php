@@ -109,7 +109,7 @@ final class SiteContent
         'aparencia' => ['brand_name', 'primary_color', 'logo_url', 'login_title', 'login_subtitle'],
         'boas-vindas' => ['hero_label', 'hero_title', 'hero_text', 'hero_text_2', 'hero_cta_primary', 'hero_cta_secondary', 'show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'stats_text', 'steps_text', 'features_text', 'presentation_eyebrow', 'presentation_title', 'presentation_subtitle', 'presentation_mission', 'presentation_pillars', 'presentation_modules'],
         'precos' => ['plans_label', 'plans_title', 'plans_text', 'plans_annual_label', 'plans_theme_color', 'plans_comparison_text', 'plans_faq_text'],
-        'rodape' => ['footer_description', 'footer_copyright', 'footer_credit', 'contact_email', 'contact_phone', 'contact_address', 'contact_hours', 'logo_url', 'og_title', 'og_description', 'og_image'],
+        'rodape' => ['brand_name', 'brand_tagline', 'footer_description', 'footer_copyright', 'footer_credit', 'contact_email', 'contact_phone', 'contact_address', 'contact_hours', 'logo_url', 'og_title', 'og_description', 'og_image'],
     ];
 
     private static function key(string $field): string
