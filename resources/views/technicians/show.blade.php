@@ -95,6 +95,15 @@
                         <dd class="nf-mono">{{ $tecnico->phone ?: Formatters::TIME_NULL }}</dd>
                     </div>
                     <div>
+                        <dt>Aparelho cadastrado</dt>
+                        <dd>
+                            {{ $tecnico->device_model ?: Formatters::TIME_NULL }}
+                            @if ($tecnico->battery_level !== null)
+                                · <span class="nf-mono small">Bateria {{ $tecnico->battery_level }}%</span>
+                            @endif
+                        </dd>
+                    </div>
+                    <div>
                         <dt>E-mail</dt>
                         <dd>{{ $tecnico->email ?: Formatters::TIME_NULL }}</dd>
                     </div>
@@ -557,6 +566,42 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+                </x-ui.card>
+            </div>
+        </div>
+    @endif
+    @if (isset($evidencias) && $evidencias->isNotEmpty())
+        <div class="row g-3 mt-1">
+            <div class="col-12">
+                <x-ui.card title="Comprovações fotográficas de entrega" subtitle="Fachada e produto entregue com carimbo via satélite, armazenados diretamente neste perfil.">
+                    <div class="d-grid gap-3">
+                        @foreach ($evidencias as $ev)
+                            <article class="nf-fr-ev-card">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <strong>{{ $ev->serviceOrder?->number ?? 'Ordem #'.$ev->service_order_id }} — {{ $ev->serviceOrder?->title ?? '' }}</strong>
+                                    <span class="nf-status nf-status-done">{{ $ev->receiverRoleLabel() }}</span>
+                                </div>
+                                <p class="small mb-2">
+                                    <strong>Recebido por:</strong> {{ $ev->receiver_name }}
+                                    · <span class="nf-mono">{{ Formatters::decimal($ev->latitude, 5) }}, {{ Formatters::decimal($ev->longitude, 5) }}</span>
+                                    · {{ Formatters::dateTime($ev->captured_at) }}
+                                    @if ($ev->distance_meters !== null)
+                                        · {{ Formatters::decimal($ev->distance_meters, 1) }} m
+                                    @endif
+                                </p>
+                                <div class="nf-fr-ev-photos">
+                                    <figure class="m-0">
+                                        <img src="{{ $ev->facade_photo_data }}" alt="Fachada do local">
+                                        <figcaption>1. Fachada do local</figcaption>
+                                    </figure>
+                                    <figure class="m-0">
+                                        <img src="{{ $ev->product_photo_data }}" alt="Produto entregue">
+                                        <figcaption>2. Produto entregue</figcaption>
+                                    </figure>
+                                </div>
+                            </article>
+                        @endforeach
                     </div>
                 </x-ui.card>
             </div>

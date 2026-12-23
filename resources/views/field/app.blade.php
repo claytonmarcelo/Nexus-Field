@@ -1,18 +1,33 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $paradasJson = json_encode($paradas ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+@endphp
+
 <x-layouts.app
     title="Aplicativo de Campo"
     subtitle="Instale o NEXUS-FIELD no celular, use o mesmo login e transmita sua rota GPS em tempo real para a empresa."
     :trilha="['Operação' => null, 'Aplicativo de Campo' => null]"
 >
-    <div class="row g-3">
+    <div class="row g-3"
+        data-nf-field-app
+        data-nf-company-id="{{ $companyId ?? '' }}"
+        data-nf-token="{{ csrf_token() }}"
+        data-nf-tech-name="{{ $tecnico?->name ?? $usuario->name }}"
+        data-nf-location-url="{{ $rotaCompartilhamento }}"
+        data-nf-sync-url="{{ $rotaSincronizar ?? route('gps.sync') }}"
+        data-nf-evidence-base="{{ $rotaEvidenciaBase ?? url('campo/ordens') }}"
+        data-nf-live-url="{{ $rotaAoVivo ?? route('gps.live') }}"
+        data-nf-geofence-radius="{{ $raioGeofence ?? 50 }}"
+        data-nf-stops="{{ $paradasJson }}"
+    >
         <div class="col-12 col-xl-5">
             <x-ui.card title="Instalar no celular (App PWA)"
                 subtitle="Acesso direto pela tela inicial do Android ou iPhone com o mesmo e‑mail e senha do sistema.">
                 <p class="small nf-text-muted-2 mb-3">
                     Ao instalar o aplicativo no celular cadastrado, o técnico abre suas ordens de serviço, registra
-                    chegada/saída e compartilha o trajeto em tempo real sem depender de loja de aplicativos.
+                    comprovações fotográficas exclusivas pela câmera e compartilha o trajeto em tempo real com buffer offline automático.
                 </p>
 
                 <div class="d-grid gap-2 mb-3">
@@ -30,16 +45,14 @@
                 </div>
             </x-ui.card>
 
-            <x-ui.card title="Rastreamento GPS em tempo real"
-                subtitle="Envia automaticamente sua localização e grava o percurso até o local do atendimento."
+            <x-ui.card title="Rastreamento GPS &amp; Buffer Offline"
+                subtitle="Envia automaticamente coordenadas, bateria e desvios; armazena localmente se ficar sem sinal."
                 class="mt-3">
                 @if ($tecnico === null)
                     <x-ui.state tone="no-results" title="Conta sem ficha de técnico vinculada"
                         text="Para transmitir localização GPS em tempo real pelo celular, vincule esta conta a um técnico em Cadastros › Técnicos." />
                 @else
-                    <div id="nf-field-tracker"
-                        data-url="{{ $rotaCompartilhamento }}"
-                        data-token="{{ csrf_token() }}">
+                    <div id="nf-field-tracker">
                         <div class="mb-3">
                             <label for="nf-field-ordem" class="form-label">Ordem de serviço em deslocamento (opcional)</label>
                             <select id="nf-field-ordem" class="form-select">
@@ -65,6 +78,18 @@
                                 <strong class="nf-mono small" id="nf-field-gps-state">Inativo</strong>
                             </li>
                             <li>
+                                <span>Raio de geofencing (Haversine)</span>
+                                <strong class="nf-mono small">{{ $raioGeofence ?? 50 }} m</strong>
+                            </li>
+                            <li>
+                                <span>Bateria do aparelho</span>
+                                <strong class="nf-mono small" id="nf-field-battery">Lendo…</strong>
+                            </li>
+                            <li>
+                                <span>Buffer offline</span>
+                                <strong class="nf-mono small" id="nf-field-offline-queue">Sincronizado</strong>
+                            </li>
+                            <li>
                                 <span>Pontos enviados hoje</span>
                                 <strong class="nf-mono" id="nf-field-gps-count">{{ $pontosHoje }}</strong>
                             </li>
@@ -81,6 +106,14 @@
         </div>
 
         <div class="col-12 col-xl-7">
+            @if ($tecnico !== null)
+                <x-ui.card title="Sequência de rota &amp; comprovação (Geofence {{ $raioGeofence ?? 50 }} m)"
+                    subtitle="A próxima parada só libera após finalizar a anterior com 2 fotos pela câmera integrada (galeria bloqueada)."
+                    class="mb-3">
+                    <div class="d-grid gap-2" id="nf-field-stops-list"></div>
+                </x-ui.card>
+            @endif
+
             <x-ui.card title="Ordens em aberto para atendimento ({{ $ordens->count() }})"
                 subtitle="Toque na ordem para ver endereço, itens e registrar chegada (check‑in) ou saída.">
                 @if ($ordens->isEmpty())
@@ -133,96 +166,4 @@
             </x-ui.card>
         </div>
     </div>
-
-    <script>
-        (function () {
-            let deferredPrompt = null;
-            const installBtn = document.getElementById('nf-pwa-install-btn');
-
-            window.addEventListener('beforeinstallprompt', function (event) {
-                event.preventDefault();
-                deferredPrompt = event;
-                if (installBtn) {
-                    installBtn.hidden = false;
-                }
-            });
-
-            if (installBtn) {
-                installBtn.addEventListener('click', async function () {
-                    if (!deferredPrompt) return;
-                    deferredPrompt.prompt();
-                    await deferredPrompt.userChoice;
-                    deferredPrompt = null;
-                    installBtn.hidden = true;
-                });
-            }
-
-            const tracker = document.getElementById('nf-field-tracker');
-            const toggleBtn = document.getElementById('nf-field-gps-toggle');
-            const stateEl = document.getElementById('nf-field-gps-state');
-            const countEl = document.getElementById('nf-field-gps-count');
-            const lastEl = document.getElementById('nf-field-gps-last');
-            const ordemEl = document.getElementById('nf-field-ordem');
-
-            if (!tracker || !toggleBtn || !navigator.geolocation) return;
-
-            let watchId = null;
-            let lastSent = 0;
-
-            async function sendPosition(coords) {
-                const now = Date.now();
-                if (now - lastSent < 15000) return;
-                lastSent = now;
-
-                try {
-                    const body = {
-                        latitude: Number(coords.latitude.toFixed(7)),
-                        longitude: Number(coords.longitude.toFixed(7)),
-                        accuracy: coords.accuracy ? Math.round(coords.accuracy) : null,
-                        speed: coords.speed && coords.speed >= 0 ? Number(coords.speed.toFixed(2)) : null,
-                        service_order_id: ordemEl && ordemEl.value ? Number(ordemEl.value) : null,
-                    };
-
-                    const res = await fetch(tracker.dataset.url, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': tracker.dataset.token,
-                            'X-Requested-With': 'XMLHttpRequest',
-                        },
-                        body: JSON.stringify(body),
-                    });
-
-                    if (!res.ok) throw new Error('Falha no envio');
-
-                    if (stateEl) stateEl.textContent = 'Ativo · ±' + (body.accuracy ?? 0) + 'm';
-                    if (lastEl) lastEl.textContent = new Date().toLocaleTimeString('pt-BR');
-                    if (countEl) countEl.textContent = String((parseInt(countEl.textContent || '0', 10) || 0) + 1);
-                } catch {
-                    if (stateEl) stateEl.textContent = 'Aguardando sinal...';
-                }
-            }
-
-            toggleBtn.addEventListener('click', function () {
-                if (watchId !== null) {
-                    navigator.geolocation.clearWatch(watchId);
-                    watchId = null;
-                    toggleBtn.setAttribute('aria-pressed', 'false');
-                    toggleBtn.textContent = 'Ativar rastreamento GPS ao vivo';
-                    if (stateEl) stateEl.textContent = 'Pausado';
-                    return;
-                }
-
-                if (stateEl) stateEl.textContent = 'Obtendo localização...';
-                toggleBtn.setAttribute('aria-pressed', 'true');
-                toggleBtn.textContent = 'Pausar rastreamento GPS';
-
-                watchId = navigator.geolocation.watchPosition(
-                    (pos) => sendPosition(pos.coords),
-                    () => { if (stateEl) stateEl.textContent = 'Permissão de GPS negada'; },
-                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-                );
-            });
-        })();
-    </script>
 </x-layouts.app>

@@ -14,7 +14,7 @@
 >
     <x-ui.card>
         <form method="POST" action="{{ $editando ? route('technicians.update', $tecnico) : route('technicians.store') }}"
-            data-nf-guard novalidate>
+            enctype="multipart/form-data" data-nf-guard novalidate>
             @csrf
             @if ($editando)
                 @method('PUT')
@@ -43,6 +43,23 @@
                 <div class="nf-form-grade">
                     <x-ui.input label="Telefone" name="phone" :value="$tecnico->phone" inputmode="tel"
                         placeholder="(11) 90000-0000" />
+
+                    <x-ui.input label="Modelo do aparelho cadastrado" name="device_model" :value="$tecnico->device_model"
+                        placeholder="Ex.: Samsung Galaxy A55 / iPhone 14"
+                        hint="Exibido nos marcadores do mapa e no Radar de Campo." />
+
+                    <div>
+                        <label class="form-label" for="avatar_file">Foto original do rosto (Avatar de segurança)</label>
+                        <div class="d-flex align-items-center gap-3">
+                            @if (! empty($tecnico->avatar_data))
+                                <img class="nf-fr-avatar is-lg" src="{{ $tecnico->avatar_data }}" alt="{{ $tecnico->name }}">
+                            @else
+                                <span class="nf-fr-avatar nf-fr-avatar--fallback is-lg" aria-hidden="true">{{ mb_strtoupper(mb_substr($tecnico->name ?: 'NF', 0, 2)) }}</span>
+                            @endif
+                            <input class="form-control" type="file" id="avatar_file" name="avatar_file" accept="image/png,image/jpeg,image/webp">
+                        </div>
+                        <p class="form-text mb-0">PNG, JPG ou WebP até 512 KB. Armazenada no perfil da empresa.</p>
+                    </div>
 
                     <x-ui.input label="E-mail" name="email" type="email" :value="$tecnico->email"
                         placeholder="tecnico@empresa.com.br" autocomplete="off" />

@@ -77,6 +77,10 @@ if (document.querySelector('[data-nf-cms-root]')) {
     import('./nexusfield/cms').then((modulo) => modulo.init());
 }
 
+if (document.querySelector('[data-nf-field-radar], [data-nf-field-app]')) {
+    import('./nexusfield/field-radar').then((modulo) => modulo.init());
+}
+
 initCommandPalette();
 
 if ('serviceWorker' in navigator) {

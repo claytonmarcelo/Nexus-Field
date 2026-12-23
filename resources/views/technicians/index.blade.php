@@ -102,13 +102,25 @@
                         @foreach ($tecnicos as $tecnico)
                             <tr>
                                 <td>
-                                    <a class="fw-semibold" href="{{ route('technicians.show', $tecnico) }}">{{ $tecnico->name }}</a>
-                                    <div class="nf-text-muted-2 nf-mono">{{ $tecnico->document ?: Formatters::TIME_NULL }}</div>
-                                    @if ($tecnico->trashed())
-                                        <div class="nf-status nf-status-canceled">
-                                            Excluído em {{ Formatters::date($tecnico->deleted_at) }}
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (! empty($tecnico->avatar_data))
+                                            <img class="nf-fr-avatar" src="{{ $tecnico->avatar_data }}" alt="{{ $tecnico->name }}">
+                                        @else
+                                            <span class="nf-fr-avatar nf-fr-avatar--fallback" aria-hidden="true">{{ mb_strtoupper(mb_substr($tecnico->name, 0, 2)) }}</span>
+                                        @endif
+                                        <div class="min-w-0">
+                                            <a class="fw-semibold" href="{{ route('technicians.show', $tecnico) }}">{{ $tecnico->name }}</a>
+                                            <div class="nf-text-muted-2 nf-mono">{{ $tecnico->document ?: Formatters::TIME_NULL }}</div>
+                                            @if (! empty($tecnico->device_model))
+                                                <div class="nf-text-muted-2 small"><i class="fa-solid fa-mobile-screen-button me-1" aria-hidden="true"></i>{{ $tecnico->device_model }}</div>
+                                            @endif
+                                            @if ($tecnico->trashed())
+                                                <div class="nf-status nf-status-canceled">
+                                                    Excluído em {{ Formatters::date($tecnico->deleted_at) }}
+                                                </div>
+                                            @endif
                                         </div>
-                                    @endif
+                                    </div>
                                 </td>
                                 <td>
                                     @forelse ($tecnico->specialties as $especialidade)

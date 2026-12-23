@@ -1,0 +1,796 @@
+/*
+ * Controlador UI modular do Radar de Atividade em Campo & Validação de Rotas.
+ * - No `/dashboard` (`[data-nf-field-radar]`): alterna entre o Radar Tático e o
+ *   Mapa Satélite ao vivo (Leaflet + Esri World Imagery / OSM), exibindo trilha
+ *   completa (breadcrumbs e desvios), avatar original do rosto, aparelho, telefone,
+ *   nível de bateria (%) e modal de evidências fotográficas.
+ * - No `/campo` (`[data-nf-field-app]`): instala PWA, lê GPS + bateria + modelo
+ *   do aparelho, gerencia buffer offline com sincronização automática, aplica a
+ *   trava sequencial de rota via Haversine (`GEOFENCE_RADIUS_METERS = 50` padrão)
+ *   e captura as 2 fotos obrigatórias EXCLUSIVAMENTE pela câmera integrada
+ *   (`getUserMedia`, sem upload de galeria e sem salvar arquivos no aparelho),
+ *   com carimbo automático via satélite (nome, data, horário e coordenadas).
+ */
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+import type { DeliveryEvidence, FieldAgent, ReceiverRole, RouteStop } from '../types/fieldRadar';
+import {
+    createFieldRadarService,
+    detectDeviceModel,
+    readDeviceBattery,
+} from '../services/fieldRadarService';
+import {
+    evaluateRouteSequenceLock,
+    GEOFENCE_RADIUS_METERS,
+    validateGeofencePresence,
+} from '../utils/geofencing';
+
+const ROUTE_COLORS = ['#16a34a', '#2563eb', '#0891b2', '#9333ea', '#ea580c', '#dc2626'];
+const TRACKING_MIN_INTERVAL_MS = 15000;
+
+function esc(value: string | number | null | undefined): string {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function initials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'NF';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function batteryBadgeHtml(level: number | null, charging: boolean | null): string {
+    if (level === null || level === undefined) {
+        return '<span class="nf-fr-battery is-unknown"><i class="fa-solid fa-battery-half" aria-hidden="true"></i> N/D</span>';
+    }
+    const tone = level <= 20 ? 'is-low' : (level <= 50 ? 'is-mid' : 'is-high');
+    const icon = charging
+        ? 'fa-bolt'
+        : (level >= 80 ? 'fa-battery-full' : (level >= 50 ? 'fa-battery-three-quarters' : (level >= 25 ? 'fa-battery-half' : 'fa-battery-quarter')));
+    return `<span class="nf-fr-battery ${tone}"><i class="fa-solid ${icon}" aria-hidden="true"></i> ${level}%${charging ? ' ⚡' : ''}</span>`;
+}
+
+function avatarHtml(agent: FieldAgent, sizeClass = ''): string {
+    if (agent.avatar) {
+        return `<img class="nf-fr-avatar ${sizeClass}" src="${esc(agent.avatar)}" alt="${esc(agent.nome)}">`;
+    }
+    return `<span class="nf-fr-avatar nf-fr-avatar--fallback ${sizeClass}" aria-hidden="true">${esc(initials(agent.nome))}</span>`;
+}
+
+function signalLabel(status: string | undefined): string {
+    switch (status) {
+        case 'offline_buffered':
+            return 'Buffer offline';
+        case 'reconnected':
+            return 'Reconectado';
+        case 'power_off':
+            return 'Desligado';
+        default:
+            return 'Online';
+    }
+}
+
+function addBaseLayers(map: L.Map, mode: 'satellite' | 'street'): { satellite: L.TileLayer; street: L.TileLayer } {
+    const satellite = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { attribution: 'Tiles &copy; Esri', maxZoom: 19 },
+    );
+    const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19,
+    });
+    if (mode === 'satellite') {
+        satellite.addTo(map);
+    } else {
+        street.addTo(map);
+    }
+    return { satellite, street };
+}
+
+function openEvidenceModal(agentName: string, evidences: DeliveryEvidence[]): void {
+    const existing = document.getElementById('nf-fr-evidence-modal');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'nf-fr-evidence-modal';
+    modal.className = 'nf-fr-modal-backdrop';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', `Evidências de ${agentName}`);
+
+    const cards = evidences.length === 0
+        ? '<p class="nf-text-muted-2 mb-0">Nenhuma comprovação fotográfica registrada para este colaborador ainda.</p>'
+        : evidences.map((ev) => `
+            <article class="nf-fr-ev-card">
+                <header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <strong>${esc(ev.order_number || `Ordem #${ev.service_order_id}`)} — ${esc(ev.order_title || '')}</strong>
+                    <span class="nf-status nf-status-done">${esc(ev.receiver_role_label || (ev.receiver_role === 'owner' ? 'Proprietário' : 'Funcionário'))}</span>
+                </header>
+                <p class="small mb-2">
+                    <strong>Recebido por:</strong> ${esc(ev.receiver_name)} ·
+                    <span class="nf-mono">${esc(Number(ev.latitude).toFixed(5))}, ${esc(Number(ev.longitude).toFixed(5))}</span>
+                    ${ev.distance_meters !== null && ev.distance_meters !== undefined ? ` · ${esc(Number(ev.distance_meters).toFixed(1))} m` : ''}
+                    ${ev.battery_level !== null && ev.battery_level !== undefined ? ` · Bateria ${esc(ev.battery_level)}%` : ''}
+                </p>
+                <div class="nf-fr-ev-photos">
+                    <figure class="m-0">
+                        <img src="${esc(ev.facade_photo_data)}" alt="Fachada do local">
+                        <figcaption>1. Fachada do local</figcaption>
+                    </figure>
+                    <figure class="m-0">
+                        <img src="${esc(ev.product_photo_data)}" alt="Produto entregue">
+                        <figcaption>2. Produto entregue</figcaption>
+                    </figure>
+                </div>
+            </article>
+        `).join('');
+
+    modal.innerHTML = `
+        <div class="nf-fr-modal">
+            <div class="nf-fr-modal-head">
+                <div>
+                    <h4 class="h6 fw-bold mb-0">Comprovações fotográficas — ${esc(agentName)}</h4>
+                    <small class="nf-text-muted-2">Armazenadas diretamente no perfil do colaborador (sem galeria local).</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-fr-close>Fechar</button>
+            </div>
+            <div class="nf-fr-modal-body">${cards}</div>
+        </div>
+    `;
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal || (e.target as HTMLElement).closest('[data-nf-fr-close]')) {
+            modal.remove();
+        }
+    });
+    document.body.appendChild(modal);
+}
+
+function initDashboardRadar(root: HTMLElement): void {
+    const liveUrl = root.dataset.nfLiveUrl || '/gps/ao-vivo';
+    const radius = Number(root.dataset.nfGeofenceRadius || GEOFENCE_RADIUS_METERS);
+    const service = createFieldRadarService({ liveUrl, geofenceRadiusMeters: radius });
+
+    const tacticPane = root.querySelector<HTMLElement>('[data-nf-radar-pane="tactic"]');
+    const satPane = root.querySelector<HTMLElement>('[data-nf-radar-pane="satellite"]');
+    const mapEl = root.querySelector<HTMLElement>('#nf-dash-radar-map');
+    const agentsList = root.querySelector<HTMLElement>('[data-nf-radar-agents]');
+
+    let map: L.Map | null = null;
+    let layers: { satellite: L.TileLayer; street: L.TileLayer } | null = null;
+    let markerLayer: L.LayerGroup | null = null;
+    let lastAgents: FieldAgent[] = [];
+    const markerById = new Map<number, { lat: number; lng: number; marker: L.Marker }>();
+
+    const ensureMap = () => {
+        if (map || !mapEl) return;
+        map = L.map(mapEl, { scrollWheelZoom: false }).setView([-15.78, -47.93], 4);
+        layers = addBaseLayers(map, 'satellite');
+        markerLayer = L.layerGroup().addTo(map);
+        window.setTimeout(() => map?.invalidateSize(), 80);
+    };
+
+    const renderAgents = (agents: FieldAgent[]) => {
+        lastAgents = agents;
+        if (agentsList) {
+            if (agents.length === 0) {
+                agentsList.innerHTML = '<p class="small nf-text-muted-2 mb-0">Nenhum colaborador com sinal GPS registrado ainda.</p>';
+            } else {
+                agentsList.innerHTML = agents.map((agent) => `
+                    <div class="nf-fr-agent-row" data-nf-fr-agent-id="${agent.id}">
+                        <button type="button" class="nf-fr-agent-main" data-nf-fr-focus="${agent.id}">
+                            ${avatarHtml(agent)}
+                            <div class="nf-fr-agent-info">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <strong class="text-truncate">${esc(agent.nome)}</strong>
+                                    ${batteryBadgeHtml(agent.bateria, agent.carregando)}
+                                </div>
+                                <span class="nf-fr-agent-meta text-truncate">
+                                    ${esc(agent.aparelho || 'Aparelho não informado')} · ${esc(agent.telefone || 'Sem telefone')}
+                                </span>
+                                <span class="nf-fr-agent-meta">
+                                    <span class="nf-fr-signal is-${esc(agent.sinal || 'online')}">${esc(signalLabel(agent.sinal))}</span>
+                                    · ${agent.rota.length} ${agent.rota.length === 1 ? 'ponto' : 'pontos'}
+                                    ${agent.evidencias_hoje > 0 ? ` · ${agent.evidencias_hoje} evid.` : ''}
+                                </span>
+                            </div>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary nf-fr-ev-btn" data-nf-fr-evidences="${agent.id}" title="Ver comprovações fotográficas">
+                            <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        if (!map || !markerLayer) return;
+        markerLayer.clearLayers();
+        markerById.clear();
+
+        const bounds: Array<[number, number]> = [];
+        agents.forEach((agent, idx) => {
+            const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
+            const path = agent.rota.map((pt) => [pt.lat, pt.lng] as [number, number]);
+            if (path.length > 1) {
+                L.polyline(path, { color, weight: 3, opacity: 0.85, dashArray: '6 4' }).addTo(markerLayer!);
+            }
+            agent.rota.forEach((pt) => {
+                bounds.push([pt.lat, pt.lng]);
+                L.circleMarker([pt.lat, pt.lng], {
+                    radius: pt.offline_sync ? 4.5 : 3,
+                    color: pt.offline_sync ? '#f59e0b' : color,
+                    weight: 2,
+                    fillOpacity: 0.55,
+                })
+                    .bindPopup(
+                        `<div class="nf-gps-popup"><strong>${esc(agent.nome)}</strong>`
+                        + `<div><strong>Registro:</strong> ${esc(pt.tipo)} (${esc(pt.ordem)})</div>`
+                        + `${pt.bateria !== null && pt.bateria !== undefined ? `<div><strong>Bateria:</strong> ${esc(pt.bateria)}%</div>` : ''}`
+                        + `${pt.hora ? `<div><strong>Horário:</strong> ${esc(new Date(pt.hora).toLocaleString('pt-BR'))}</div>` : ''}`
+                        + `</div>`,
+                    )
+                    .addTo(markerLayer!);
+            });
+
+            const pos = agent.posicao ?? (path.length > 0 ? { lat: path[path.length - 1][0], lng: path[path.length - 1][1] } : null);
+            if (!pos) return;
+            bounds.push([pos.lat, pos.lng]);
+
+            const icon = L.divIcon({
+                className: 'nf-fr-map-pin',
+                html: agent.avatar
+                    ? `<img src="${esc(agent.avatar)}" alt="${esc(agent.nome)}">`
+                    : `<span>${esc(initials(agent.nome))}</span>`,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
+            });
+
+            const marker = L.marker([pos.lat, pos.lng], { icon })
+                .bindPopup(
+                    `<div class="nf-gps-popup">`
+                    + `<div class="d-flex align-items-center gap-2 mb-1">${avatarHtml(agent, 'is-sm')}<strong>${esc(agent.nome)}</strong></div>`
+                    + `<div><strong>Aparelho:</strong> ${esc(agent.aparelho || 'Não informado')}</div>`
+                    + `<div><strong>Telefone:</strong> ${esc(agent.telefone || 'Não cadastrado')}</div>`
+                    + `<div><strong>Bateria:</strong> ${agent.bateria !== null && agent.bateria !== undefined ? `${esc(agent.bateria)}%` : 'N/D'}</div>`
+                    + `<div><strong>Sinal:</strong> ${esc(signalLabel(agent.sinal))}</div>`
+                    + `</div>`,
+                )
+                .addTo(markerLayer!);
+
+            markerById.set(agent.id, { lat: pos.lat, lng: pos.lng, marker });
+        });
+
+        if (bounds.length > 0) {
+            map.fitBounds(L.latLngBounds(bounds).pad(0.22), { maxZoom: 15 });
+        }
+    };
+
+    const loadLive = async () => {
+        try {
+            const snap = await service.fetchSnapshot();
+            if (Array.isArray(snap.tecnicos)) {
+                renderAgents(snap.tecnicos);
+            }
+        } catch {
+            // Mantém último estado visível sem poluir o console.
+        }
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.nfRadarMode;
+            root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-mode]').forEach((other) => {
+                const active = other === btn;
+                other.classList.toggle('btn-primary', active);
+                other.classList.toggle('btn-outline-secondary', !active);
+                other.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            if (tacticPane) tacticPane.hidden = mode !== 'tactic';
+            if (satPane) satPane.hidden = mode !== 'satellite';
+            if (mode === 'satellite') {
+                ensureMap();
+                renderAgents(lastAgents);
+                window.setTimeout(() => map?.invalidateSize(), 100);
+            }
+        });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-layer]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            ensureMap();
+            if (!map || !layers) return;
+            const kind = btn.dataset.nfRadarLayer;
+            if (kind === 'satellite') {
+                if (map.hasLayer(layers.street)) map.removeLayer(layers.street);
+                if (!map.hasLayer(layers.satellite)) layers.satellite.addTo(map);
+            } else {
+                if (map.hasLayer(layers.satellite)) map.removeLayer(layers.satellite);
+                if (!map.hasLayer(layers.street)) layers.street.addTo(map);
+            }
+            root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-layer]').forEach((other) => {
+                const active = other === btn;
+                other.classList.toggle('btn-primary', active);
+                other.classList.toggle('btn-outline-secondary', !active);
+            });
+        });
+    });
+
+    root.addEventListener('click', async (e) => {
+        const focusBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nf-fr-focus]');
+        if (focusBtn) {
+            const id = Number(focusBtn.dataset.nfFrFocus);
+            const satBtn = root.querySelector<HTMLButtonElement>('[data-nf-radar-mode="satellite"]');
+            satBtn?.click();
+            const target = markerById.get(id);
+            if (target && map) {
+                map.setView([target.lat, target.lng], 16);
+                target.marker.openPopup();
+            }
+            return;
+        }
+        const evBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nf-fr-evidences]');
+        if (evBtn) {
+            const id = Number(evBtn.dataset.nfFrEvidences);
+            const agent = lastAgents.find((a) => a.id === id);
+            if (!agent) return;
+            try {
+                const data = await service.fetchAgentEvidences(agent.evidencias_url);
+                openEvidenceModal(agent.nome, data.evidencias || []);
+            } catch {
+                openEvidenceModal(agent.nome, []);
+            }
+        }
+    });
+
+    void loadLive();
+    window.setInterval(() => {
+        if (!document.hidden) void loadLive();
+    }, 15000);
+}
+
+function initFieldApp(root: HTMLElement): void {
+    const tracker = document.getElementById('nf-field-tracker');
+    const toggleBtn = document.getElementById('nf-field-gps-toggle');
+    const stateEl = document.getElementById('nf-field-gps-state');
+    const countEl = document.getElementById('nf-field-gps-count');
+    const lastEl = document.getElementById('nf-field-gps-last');
+    const batteryEl = document.getElementById('nf-field-battery');
+    const queueEl = document.getElementById('nf-field-offline-queue');
+    const ordemEl = document.getElementById('nf-field-ordem') as HTMLSelectElement | null;
+    const stopsList = document.getElementById('nf-field-stops-list');
+
+    const radius = Number(root.dataset.nfGeofenceRadius || GEOFENCE_RADIUS_METERS);
+    const techName = root.dataset.nfTechName || 'Colaborador';
+    const deviceModel = detectDeviceModel();
+
+    const service = createFieldRadarService({
+        companyId: root.dataset.nfCompanyId ? Number(root.dataset.nfCompanyId) : null,
+        csrfToken: root.dataset.nfToken || '',
+        locationUrl: root.dataset.nfLocationUrl || '/gps/localizacao',
+        syncUrl: root.dataset.nfSyncUrl || '/gps/sincronizar',
+        evidenceBaseUrl: root.dataset.nfEvidenceBase || '/campo/ordens',
+        liveUrl: root.dataset.nfLiveUrl || '/gps/ao-vivo',
+        geofenceRadiusMeters: radius,
+    });
+
+    let stops: RouteStop[] = [];
+    try {
+        stops = JSON.parse(root.dataset.nfStops || '[]') as RouteStop[];
+    } catch {
+        stops = [];
+    }
+
+    let currentCoords: GeolocationCoordinates | null = null;
+    let watchId: number | null = null;
+    let lastSentAt = 0;
+
+    // PWA Install prompt
+    let deferredPrompt: { prompt: () => Promise<void>; userChoice: Promise<unknown> } | null = null;
+    const installBtn = document.getElementById('nf-pwa-install-btn');
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredPrompt = event as unknown as { prompt: () => Promise<void>; userChoice: Promise<unknown> };
+        if (installBtn) installBtn.hidden = false;
+    });
+    installBtn?.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        await deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installBtn.hidden = true;
+    });
+
+    const updateQueueBadge = () => {
+        if (!queueEl) return;
+        const size = service.getOfflineQueueSize();
+        queueEl.textContent = size === 0 ? 'Sincronizado' : `${size} pendente(s)`;
+    };
+
+    const refreshBattery = async () => {
+        const bat = await readDeviceBattery();
+        if (batteryEl) {
+            batteryEl.textContent = bat.level !== null ? `${bat.level}%${bat.charging ? ' (carregando)' : ''}` : 'Não informado';
+        }
+        return bat;
+    };
+
+    const renderStops = () => {
+        if (!stopsList) return;
+        if (stops.length === 0) {
+            stopsList.innerHTML = '<p class="small nf-text-muted-2 mb-0">Nenhuma parada sequencial atribuída agora.</p>';
+            return;
+        }
+        stopsList.innerHTML = stops.map((stop) => {
+            const lock = evaluateRouteSequenceLock(stops, stop.ordem_id);
+            const geo = currentCoords
+                ? validateGeofencePresence(currentCoords.latitude, currentCoords.longitude, stop.latitude, stop.longitude, radius)
+                : null;
+            const canOpen = lock.unlocked && (geo ? geo.inside : true);
+            const badgeText = stop.evidencia_id
+                ? 'Comprovada'
+                : (stop.bloqueada ? 'Bloqueada (ordem)' : (geo ? (geo.inside ? 'No raio' : `${geo.distanceMeters.toFixed(0)} m`) : 'Aguardando GPS'));
+            const badgeCls = stop.evidencia_id
+                ? 'nf-status-done'
+                : (stop.bloqueada || (geo && !geo.inside) ? 'nf-status-canceled' : 'nf-status-progress');
+
+            return `
+                <article class="nf-fr-stop${stop.bloqueada ? ' is-locked' : ''}">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <span class="nf-mono small fw-bold">#${stop.sequencia} · ${esc(stop.numero)}</span>
+                            <div class="fw-semibold">${esc(stop.cliente)}</div>
+                            <div class="small nf-text-muted-2">${esc(stop.titulo)}</div>
+                            ${stop.motivo_bloqueio ? `<div class="small text-danger mt-1"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>${esc(stop.motivo_bloqueio)}</div>` : ''}
+                            ${geo && !stop.bloqueada && !stop.evidencia_id ? `<div class="small mt-1 ${geo.inside ? 'text-success' : 'text-warning'}">${esc(geo.message)}</div>` : ''}
+                        </div>
+                        <span class="nf-status ${badgeCls}">${esc(badgeText)}</span>
+                    </div>
+                    ${stop.evidencia_id ? '' : `
+                        <div class="mt-2 d-flex justify-content-end">
+                            <button type="button" class="btn btn-sm ${canOpen ? 'btn-primary' : 'btn-outline-secondary'} rounded-pill"
+                                data-nf-open-evidence="${stop.ordem_id}"
+                                ${lock.unlocked ? '' : 'disabled'}>
+                                <i class="fa-solid fa-camera me-1" aria-hidden="true"></i>
+                                Registrar Entrega (2 fotos)
+                            </button>
+                        </div>
+                    `}
+                </article>
+            `;
+        }).join('');
+    };
+
+    const pushTelemetry = async (coords: GeolocationCoordinates, force = false) => {
+        currentCoords = coords;
+        renderStops();
+        const now = Date.now();
+        if (!force && now - lastSentAt < TRACKING_MIN_INTERVAL_MS) return;
+        lastSentAt = now;
+
+        const bat = await refreshBattery();
+        const result = await service.sendTelemetry({
+            latitude: Number(coords.latitude.toFixed(7)),
+            longitude: Number(coords.longitude.toFixed(7)),
+            accuracy: coords.accuracy ? Math.round(coords.accuracy) : null,
+            speed: coords.speed && coords.speed >= 0 ? Number(coords.speed.toFixed(2)) : null,
+            battery_level: bat.level,
+            battery_charging: bat.charging,
+            event_status: navigator.onLine ? 'online' : 'offline_buffered',
+            device_model: deviceModel,
+            service_order_id: ordemEl && ordemEl.value ? Number(ordemEl.value) : null,
+            recorded_at: new Date().toISOString(),
+        });
+
+        updateQueueBadge();
+        if (stateEl) {
+            stateEl.textContent = result.buffered
+                ? `Buffer offline · ${result.queueSize} pendente(s)`
+                : `Ativo · ±${coords.accuracy ? Math.round(coords.accuracy) : 0}m`;
+        }
+        if (lastEl) lastEl.textContent = new Date().toLocaleTimeString('pt-BR');
+        if (!result.buffered && countEl) {
+            countEl.textContent = String((parseInt(countEl.textContent || '0', 10) || 0) + 1);
+        }
+    };
+
+    // Reconexão automática do buffer offline.
+    window.addEventListener('online', async () => {
+        const synced = await service.flushOfflineQueue();
+        updateQueueBadge();
+        if (synced > 0 && stateEl) {
+            stateEl.textContent = `Reconectado · ${synced} ponto(s) sincronizado(s)`;
+        }
+    });
+
+    // Evento de desligamento/fechamento: guarda último ponto no buffer local.
+    window.addEventListener('pagehide', () => {
+        if (!currentCoords) return;
+        void service.sendTelemetry({
+            latitude: Number(currentCoords.latitude.toFixed(7)),
+            longitude: Number(currentCoords.longitude.toFixed(7)),
+            accuracy: currentCoords.accuracy ? Math.round(currentCoords.accuracy) : null,
+            event_status: 'power_off',
+            device_model: deviceModel,
+            recorded_at: new Date().toISOString(),
+        });
+    });
+
+    // Modal de Câmera Exclusiva (BLOQUEIA galeria: zero <input type="file">).
+    const openCameraEvidenceModal = async (stop: RouteStop) => {
+        const lock = evaluateRouteSequenceLock(stops, stop.ordem_id);
+        if (!lock.unlocked) {
+            window.alert(lock.reason || 'Finalize a parada anterior primeiro.');
+            return;
+        }
+
+        if (!currentCoords && navigator.geolocation) {
+            currentCoords = await new Promise<GeolocationCoordinates | null>((resolve) => {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => resolve(pos.coords),
+                    () => resolve(null),
+                    { enableHighAccuracy: true, timeout: 12000 },
+                );
+            });
+        }
+
+        if (!currentCoords) {
+            window.alert('Não foi possível obter sua localização GPS via satélite. Ative o GPS e tente novamente.');
+            return;
+        }
+
+        const geo = validateGeofencePresence(
+            currentCoords.latitude,
+            currentCoords.longitude,
+            stop.latitude,
+            stop.longitude,
+            radius,
+        );
+        if (!geo.inside) {
+            window.alert(geo.message);
+            return;
+        }
+
+        const bat = await refreshBattery();
+        let facadeData = '';
+        let productData = '';
+        let stream: MediaStream | null = null;
+
+        const modal = document.createElement('div');
+        modal.className = 'nf-fr-modal-backdrop';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.innerHTML = `
+            <div class="nf-fr-modal nf-fr-camera-modal">
+                <div class="nf-fr-modal-head">
+                    <div>
+                        <h4 class="h6 fw-bold mb-0">Comprovação Obrigatória — ${esc(stop.numero)}</h4>
+                        <small class="nf-text-muted-2">Câmera integrada exclusiva (galeria bloqueada). Fotos carimbadas via satélite e enviadas direto ao perfil.</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-cam-close>Fechar</button>
+                </div>
+                <div class="nf-fr-modal-body">
+                    <div class="nf-fr-geo-banner mb-3">${esc(geo.message)}</div>
+                    <div class="nf-fr-video-wrap mb-3">
+                        <video autoplay playsinline muted data-cam-video></video>
+                        <canvas hidden data-cam-canvas></canvas>
+                        <p class="small text-warning mb-0 mt-1" data-cam-error hidden></p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill flex-fill" data-cam-snap="facade">
+                            <i class="fa-solid fa-building me-1" aria-hidden="true"></i>Capturar 1. Fachada
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill flex-fill" data-cam-snap="product">
+                            <i class="fa-solid fa-box-open me-1" aria-hidden="true"></i>Capturar 2. Produto
+                        </button>
+                    </div>
+                    <div class="nf-fr-ev-photos mb-3">
+                        <figure class="m-0"><img data-cam-prev="facade" alt="Fachada" hidden><figcaption>1. Fachada do local <span data-cam-ok="facade" hidden>✓</span></figcaption></figure>
+                        <figure class="m-0"><img data-cam-prev="product" alt="Produto" hidden><figcaption>2. Produto entregue <span data-cam-ok="product" hidden>✓</span></figcaption></figure>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-12 col-sm-7">
+                            <label class="form-label small fw-semibold">Nome de quem recebeu *</label>
+                            <input type="text" class="form-control" data-cam-receiver placeholder="Nome completo do recebedor" required>
+                        </div>
+                        <div class="col-12 col-sm-5">
+                            <label class="form-label small fw-semibold">Vínculo obrigatório *</label>
+                            <select class="form-select" data-cam-role required>
+                                <option value="">Selecione…</option>
+                                <option value="employee">Funcionário da empresa recebedora</option>
+                                <option value="owner">Proprietário</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="small text-danger mb-2" data-cam-submit-err hidden></p>
+                    <button type="button" class="btn btn-primary w-100 rounded-pill" data-cam-submit disabled>
+                        <i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i>Enviar Comprovação e Liberar Próxima Rota
+                    </button>
+                </div>
+            </div>
+        `;
+
+        const stopStream = () => {
+            if (stream) {
+                stream.getTracks().forEach((t) => t.stop());
+                stream = null;
+            }
+        };
+
+        const closeModal = () => {
+            stopStream();
+            modal.remove();
+        };
+
+        const video = modal.querySelector<HTMLVideoElement>('[data-cam-video]')!;
+        const canvas = modal.querySelector<HTMLCanvasElement>('[data-cam-canvas]')!;
+        const camErr = modal.querySelector<HTMLElement>('[data-cam-error]')!;
+        const receiverInput = modal.querySelector<HTMLInputElement>('[data-cam-receiver]')!;
+        const roleSelect = modal.querySelector<HTMLSelectElement>('[data-cam-role]')!;
+        const submitBtn = modal.querySelector<HTMLButtonElement>('[data-cam-submit]')!;
+        const submitErr = modal.querySelector<HTMLElement>('[data-cam-submit-err]')!;
+
+        const updateSubmitState = () => {
+            submitBtn.disabled = !(
+                facadeData &&
+                productData &&
+                receiverInput.value.trim().length >= 3 &&
+                (roleSelect.value === 'employee' || roleSelect.value === 'owner')
+            );
+        };
+
+        receiverInput.addEventListener('input', updateSubmitState);
+        roleSelect.addEventListener('change', updateSubmitState);
+
+        modal.querySelectorAll<HTMLButtonElement>('[data-cam-snap]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!video.videoWidth || !currentCoords) {
+                    camErr.textContent = 'Câmera ainda não está pronta. Aguarde a imagem ao vivo.';
+                    camErr.hidden = false;
+                    return;
+                }
+                const kind = btn.dataset.camSnap as 'facade' | 'product';
+                const targetW = Math.min(960, video.videoWidth);
+                const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                ctx.drawImage(video, 0, 0, targetW, targetH);
+
+                // Carimbo automático via satélite/GPS gravado na imagem.
+                const now = new Date();
+                const stampLines = [
+                    `NEXUS-FIELD · ${kind === 'facade' ? 'FACHADA' : 'PRODUTO ENTREGUE'}`,
+                    `${techName} · ${now.toLocaleDateString('pt-BR')} ${now.toLocaleTimeString('pt-BR')}`,
+                    `GPS: ${currentCoords.latitude.toFixed(6)}, ${currentCoords.longitude.toFixed(6)} (±${Math.round(currentCoords.accuracy || 0)}m)`,
+                    stop.endereco ? stop.endereco : `${stop.cliente} · ${stop.numero}`,
+                ];
+                const barH = Math.max(76, stampLines.length * 19 + 14);
+                ctx.fillStyle = 'rgba(4, 20, 10, 0.78)';
+                ctx.fillRect(0, targetH - barH, targetW, barH);
+                ctx.fillStyle = '#e7f8eb';
+                ctx.font = 'bold 14px Inter, sans-serif';
+                stampLines.forEach((line, i) => {
+                    ctx.fillText(line, 12, targetH - barH + 22 + i * 18, targetW - 24);
+                });
+
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                if (kind === 'facade') facadeData = dataUrl;
+                else productData = dataUrl;
+
+                const prev = modal.querySelector<HTMLImageElement>(`[data-cam-prev="${kind}"]`)!;
+                const ok = modal.querySelector<HTMLElement>(`[data-cam-ok="${kind}"]`)!;
+                prev.src = dataUrl;
+                prev.hidden = false;
+                ok.hidden = false;
+                updateSubmitState();
+            });
+        });
+
+        submitBtn.addEventListener('click', async () => {
+            if (!currentCoords) return;
+            submitBtn.disabled = true;
+            submitErr.hidden = true;
+            try {
+                const response = await service.submitDeliveryEvidence({
+                    service_order_id: stop.ordem_id,
+                    receiver_name: receiverInput.value.trim(),
+                    receiver_role: roleSelect.value as ReceiverRole,
+                    facade_photo_data: facadeData,
+                    product_photo_data: productData,
+                    latitude: Number(currentCoords.latitude.toFixed(7)),
+                    longitude: Number(currentCoords.longitude.toFixed(7)),
+                    address_snapshot: stop.endereco || `${stop.cliente} — ${stop.numero}`,
+                    battery_level: bat.level,
+                    device_model: deviceModel,
+                    captured_at: new Date().toISOString(),
+                });
+                stops = response.paradas || stops;
+                renderStops();
+                closeModal();
+            } catch (err) {
+                submitErr.textContent = err instanceof Error ? err.message : 'Erro ao enviar comprovação.';
+                submitErr.hidden = false;
+                updateSubmitState();
+            }
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal || (e.target as HTMLElement).closest('[data-cam-close]')) {
+                closeModal();
+            }
+        });
+
+        document.body.appendChild(modal);
+
+        try {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Câmera integrada indisponível neste navegador.');
+            }
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' } },
+                audio: false,
+            });
+            video.srcObject = stream;
+        } catch (err) {
+            camErr.textContent = err instanceof Error
+                ? `${err.message} Permita o acesso à câmera para concluir a entrega (upload da galeria bloqueado).`
+                : 'Permita o acesso à câmera integrada.';
+            camErr.hidden = false;
+        }
+    };
+
+    stopsList?.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nf-open-evidence]');
+        if (!btn) return;
+        const orderId = Number(btn.dataset.nfOpenEvidence);
+        const stop = stops.find((s) => s.ordem_id === orderId);
+        if (stop) void openCameraEvidenceModal(stop);
+    });
+
+    if (tracker && toggleBtn && navigator.geolocation) {
+        toggleBtn.addEventListener('click', () => {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+                toggleBtn.setAttribute('aria-pressed', 'false');
+                toggleBtn.textContent = 'Ativar rastreamento GPS ao vivo';
+                if (stateEl) stateEl.textContent = 'Pausado';
+                return;
+            }
+            if (stateEl) stateEl.textContent = 'Obtendo localização...';
+            toggleBtn.setAttribute('aria-pressed', 'true');
+            toggleBtn.textContent = 'Pausar rastreamento GPS';
+            watchId = navigator.geolocation.watchPosition(
+                (pos) => void pushTelemetry(pos.coords),
+                () => {
+                    if (stateEl) stateEl.textContent = 'Permissão de GPS negada';
+                },
+                { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 },
+            );
+        });
+    }
+
+    renderStops();
+    updateQueueBadge();
+    void refreshBattery();
+    void service.flushOfflineQueue().then(updateQueueBadge);
+}
+
+export function init(): void {
+    const dashRadar = document.querySelector<HTMLElement>('[data-nf-field-radar]');
+    if (dashRadar) {
+        initDashboardRadar(dashRadar);
+    }
+
+    const fieldApp = document.querySelector<HTMLElement>('[data-nf-field-app]');
+    if (fieldApp) {
+        initFieldApp(fieldApp);
+    }
+}

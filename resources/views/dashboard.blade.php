@@ -711,89 +711,119 @@
 
                 @if ($painel['equipe'] !== [])
                     <x-ui.card title="Radar de atividade em campo" subtitle="Visão instantânea da cobertura técnica da empresa.">
-                        <div class="nf-radar-box" aria-hidden="true">
-                            <div class="nf-radar-hud">
-                                <span class="nf-radar-hud-pill">
-                                    <span class="nf-radar-hud-dot"></span>
-                                    Telemetria em campo · Ao vivo
-                                </span>
-                                <span class="nf-radar-hud-freq">GPS · 15S</span>
+                        <div class="nf-fr-radar-wrap"
+                            @if ($temGps)
+                                data-nf-field-radar
+                                data-nf-live-url="{{ route('gps.live') }}"
+                                data-nf-geofence-radius="{{ $raioGeofence ?? 50 }}"
+                            @endif
+                        >
+                            @if ($temGps)
+                                <div class="nf-fr-toolbar">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualização do radar">
+                                        <button type="button" class="btn btn-primary" data-nf-radar-mode="tactic" aria-pressed="true">Radar Tático</button>
+                                        <button type="button" class="btn btn-outline-secondary" data-nf-radar-mode="satellite" aria-pressed="false">Mapa Satélite</button>
+                                    </div>
+                                    <span class="small nf-text-muted-2">Geofence: <strong>{{ $raioGeofence ?? 50 }} m</strong></span>
+                                </div>
+                            @endif
+
+                            <div class="nf-radar-box" data-nf-radar-pane="tactic" aria-hidden="true">
+                                <div class="nf-radar-hud">
+                                    <span class="nf-radar-hud-pill">
+                                        <span class="nf-radar-hud-dot"></span>
+                                        Telemetria em campo · Ao vivo
+                                    </span>
+                                    <span class="nf-radar-hud-freq">GPS · 15S</span>
+                                </div>
+
+                                <span class="nf-radar-sweep"></span>
+
+                                <svg viewBox="0 0 400 196" class="nf-radar-svg">
+                                    <g class="nf-radar-grid">
+                                        <line x1="0" y1="49" x2="400" y2="49" />
+                                        <line x1="0" y1="98" x2="400" y2="98" />
+                                        <line x1="0" y1="147" x2="400" y2="147" />
+                                        <line x1="80" y1="0" x2="80" y2="196" />
+                                        <line x1="160" y1="0" x2="160" y2="196" />
+                                        <line x1="240" y1="0" x2="240" y2="196" />
+                                        <line x1="320" y1="0" x2="320" y2="196" />
+                                    </g>
+                                    <path d="M 18 158 Q 112 118 200 134 T 386 78" class="nf-radar-contour" />
+                                    <path d="M 12 42 Q 110 88 206 54 T 390 142" class="nf-radar-contour" />
+                                    <line x1="200" y1="18" x2="200" y2="178" class="nf-radar-axis" />
+                                    <line x1="112" y1="98" x2="288" y2="98" class="nf-radar-axis" />
+                                    <circle cx="200" cy="98" r="28" class="nf-radar-ring is-dashed" />
+                                    <circle cx="200" cy="98" r="56" class="nf-radar-ring" />
+                                    <circle cx="200" cy="98" r="82" class="nf-radar-ring is-dashed" />
+                                    <text x="200" y="14" text-anchor="middle" class="nf-radar-cardinal">N</text>
+                                    <text x="296" y="101" text-anchor="start" class="nf-radar-cardinal">L</text>
+                                    <text x="200" y="191" text-anchor="middle" class="nf-radar-cardinal">S</text>
+                                    <text x="104" y="101" text-anchor="end" class="nf-radar-cardinal">O</text>
+
+                                    <path d="M 134 74 Q 170 64 200 98 T 258 64 L 296 120" class="nf-radar-route" />
+
+                                    <circle cx="200" cy="98" r="3" class="nf-radar-pin" />
+
+                                    <circle cx="134" cy="74" r="9" class="nf-radar-halo" />
+                                    <circle cx="134" cy="74" r="4.5" class="nf-radar-pin" />
+
+                                    <circle cx="258" cy="64" r="10" class="nf-radar-halo delay-1" />
+                                    <circle cx="258" cy="64" r="4.5" class="nf-radar-pin" />
+
+                                    <circle cx="176" cy="136" r="8" class="nf-radar-halo delay-2" />
+                                    <circle cx="176" cy="136" r="4" class="nf-radar-pin" />
+
+                                    <circle cx="296" cy="120" r="8" class="nf-radar-halo delay-3" />
+                                    <circle cx="296" cy="120" r="4" class="nf-radar-pin" />
+                                </svg>
                             </div>
 
-                            <span class="nf-radar-sweep"></span>
+                            @if ($temGps)
+                                <div data-nf-radar-pane="satellite" hidden>
+                                    <div class="d-flex gap-1 mb-2">
+                                        <button type="button" class="btn btn-sm btn-primary rounded-pill" data-nf-radar-layer="satellite">Satélite</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-radar-layer="street">Ruas</button>
+                                    </div>
+                                    <div id="nf-dash-radar-map" class="nf-fr-map" role="img" aria-label="Mapa via satélite da equipe em campo"></div>
+                                </div>
+                            @endif
 
-                            <svg viewBox="0 0 400 196" class="nf-radar-svg">
-                                <g class="nf-radar-grid">
-                                    <line x1="0" y1="49" x2="400" y2="49" />
-                                    <line x1="0" y1="98" x2="400" y2="98" />
-                                    <line x1="0" y1="147" x2="400" y2="147" />
-                                    <line x1="80" y1="0" x2="80" y2="196" />
-                                    <line x1="160" y1="0" x2="160" y2="196" />
-                                    <line x1="240" y1="0" x2="240" y2="196" />
-                                    <line x1="320" y1="0" x2="320" y2="196" />
-                                </g>
-                                <path d="M 18 158 Q 112 118 200 134 T 386 78" class="nf-radar-contour" />
-                                <path d="M 12 42 Q 110 88 206 54 T 390 142" class="nf-radar-contour" />
-                                <line x1="200" y1="18" x2="200" y2="178" class="nf-radar-axis" />
-                                <line x1="112" y1="98" x2="288" y2="98" class="nf-radar-axis" />
-                                <circle cx="200" cy="98" r="28" class="nf-radar-ring is-dashed" />
-                                <circle cx="200" cy="98" r="56" class="nf-radar-ring" />
-                                <circle cx="200" cy="98" r="82" class="nf-radar-ring is-dashed" />
-                                <text x="200" y="14" text-anchor="middle" class="nf-radar-cardinal">N</text>
-                                <text x="296" y="101" text-anchor="start" class="nf-radar-cardinal">L</text>
-                                <text x="200" y="191" text-anchor="middle" class="nf-radar-cardinal">S</text>
-                                <text x="104" y="101" text-anchor="end" class="nf-radar-cardinal">O</text>
-
-                                <path d="M 134 74 Q 170 64 200 98 T 258 64 L 296 120" class="nf-radar-route" />
-
-                                <circle cx="200" cy="98" r="3" class="nf-radar-pin" />
-
-                                <circle cx="134" cy="74" r="9" class="nf-radar-halo" />
-                                <circle cx="134" cy="74" r="4.5" class="nf-radar-pin" />
-
-                                <circle cx="258" cy="64" r="10" class="nf-radar-halo delay-1" />
-                                <circle cx="258" cy="64" r="4.5" class="nf-radar-pin" />
-
-                                <circle cx="176" cy="136" r="8" class="nf-radar-halo delay-2" />
-                                <circle cx="176" cy="136" r="4" class="nf-radar-pin" />
-
-                                <circle cx="296" cy="120" r="8" class="nf-radar-halo delay-3" />
-                                <circle cx="296" cy="120" r="4" class="nf-radar-pin" />
-                            </svg>
-                        </div>
-
-                        <div class="nf-radar-stats">
-                            <div class="nf-radar-stat">
-                                <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
-                                <strong class="nf-mono">{{ $painel['equipe']['total'] }}</strong>
-                                <span>Na escala</span>
-                            </div>
-                            <div class="nf-radar-stat">
-                                <i class="fa-solid fa-user-check" aria-hidden="true"></i>
-                                <strong class="nf-mono">{{ $painel['equipe']['disponiveis'] }}</strong>
-                                <span>Disponíveis</span>
-                            </div>
-                            <div class="nf-radar-stat">
-                                <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-                                <strong class="nf-mono">{{ $painel['equipe']['em_campo'] }}</strong>
-                                <span>Em campo</span>
-                            </div>
-                            @if ($painel['agenda'] !== [])
+                            <div class="nf-radar-stats">
                                 <div class="nf-radar-stat">
-                                    <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
-                                    <strong class="nf-mono">{{ $painel['agenda']['hoje']->count() }}</strong>
-                                    <span>Hoje</span>
+                                    <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
+                                    <strong class="nf-mono">{{ $painel['equipe']['total'] }}</strong>
+                                    <span>Na escala</span>
+                                </div>
+                                <div class="nf-radar-stat">
+                                    <i class="fa-solid fa-user-check" aria-hidden="true"></i>
+                                    <strong class="nf-mono">{{ $painel['equipe']['disponiveis'] }}</strong>
+                                    <span>Disponíveis</span>
+                                </div>
+                                <div class="nf-radar-stat">
+                                    <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                                    <strong class="nf-mono">{{ $painel['equipe']['em_campo'] }}</strong>
+                                    <span>Em campo</span>
+                                </div>
+                                @if ($painel['agenda'] !== [])
+                                    <div class="nf-radar-stat">
+                                        <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+                                        <strong class="nf-mono">{{ $painel['agenda']['hoje']->count() }}</strong>
+                                        <span>Hoje</span>
+                                    </div>
+                                @endif
+                            </div>
+
+                            @if ($temGps)
+                                <div class="nf-fr-agents" data-nf-radar-agents aria-live="polite"></div>
+
+                                <div class="nf-card-cta">
+                                    <x-ui.button :href="route('gps.index')" variant="soft-primary" size="sm" icon="fa-solid fa-map-location-dot">
+                                        Abrir Mapa GPS ao vivo
+                                    </x-ui.button>
                                 </div>
                             @endif
                         </div>
-
-                        @if ($temGps)
-                            <div class="nf-card-cta">
-                                <x-ui.button :href="route('gps.index')" variant="soft-primary" size="sm" icon="fa-solid fa-map-location-dot">
-                                    Abrir Mapa GPS ao vivo
-                                </x-ui.button>
-                            </div>
-                        @endif
                     </x-ui.card>
                 @endif
             </div>

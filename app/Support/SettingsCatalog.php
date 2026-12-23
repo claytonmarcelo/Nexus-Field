@@ -14,6 +14,8 @@ final class SettingsCatalog
 {
     public const RAIO_CHECKIN = 'checkin_raio';
 
+    public const RAIO_GEOFENCE_ROTA = 'geofence_raio_rota';
+
     public const DIAS_ALERTA_VENCIMENTO = 'financeiro_dias_alerta';
 
     public const AVISO_ORDENS_ATRASADAS = 'varredura_ordens_atrasadas';
@@ -40,6 +42,13 @@ final class SettingsCatalog
                 .'Fora deste raio a chegada fica marcada como suspeita. Vazio usa o padrão da casa: 250 m.',
             'padrao' => 250,
             'regras' => ['nullable', 'integer', 'between:50,5000'],
+        ],
+        self::RAIO_GEOFENCE_ROTA => [
+            'rotulo' => 'Raio de geofencing da rota (metros)',
+            'ajuda' => 'Raio Haversine exigido para abrir e concluir cada parada sequencial no Radar de Campo. '
+                .'Padrão inicial: 50 m.',
+            'padrao' => 50,
+            'regras' => ['nullable', 'integer', 'between:10,5000'],
         ],
         self::DIAS_ALERTA_VENCIMENTO => [
             'rotulo' => 'Janela do alerta de vencimento (dias)',

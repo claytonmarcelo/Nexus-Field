@@ -331,6 +331,14 @@ Route::middleware(['auth', 'company'])->group(function () {
             Route::post('localizacao', [GpsController::class, 'localizacao'])
                 ->middleware('throttle:30,1')
                 ->name('localizacao');
+
+            Route::post('sincronizar', [GpsController::class, 'syncOffline'])
+                ->middleware('throttle:30,1')
+                ->name('sync');
+
+            Route::get('evidencias/{tecnico}', [GpsController::class, 'evidences'])
+                ->middleware('permission:orders.view')
+                ->name('evidences');
         });
 
         // Aplicativo mobile (PWA) para técnicos externos: mesmo login e senha,
@@ -338,6 +346,10 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::get('campo', [GpsController::class, 'app'])
             ->middleware(['plan.feature:gps', 'permission:orders.view'])
             ->name('field.app');
+
+        Route::post('campo/ordens/{ordem}/evidencia', [GpsController::class, 'storeEvidence'])
+            ->middleware(['plan.feature:gps', 'permission:orders.execute,orders.update', 'throttle:20,1'])
+            ->name('field.evidence.store');
 
         /*
          * O estoque se escreve por movimentação, não por campo de quantidade: a tela

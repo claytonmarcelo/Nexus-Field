@@ -23,6 +23,11 @@ class TechnicianLocation extends Model
         'longitude',
         'accuracy',
         'speed',
+        'battery_level',
+        'battery_charging',
+        'event_status',
+        'device_model',
+        'is_offline_sync',
         'recorded_at',
     ];
 
@@ -33,6 +38,9 @@ class TechnicianLocation extends Model
             'longitude' => 'float',
             'accuracy' => 'integer',
             'speed' => 'float',
+            'battery_level' => 'integer',
+            'battery_charging' => 'boolean',
+            'is_offline_sync' => 'boolean',
             'recorded_at' => 'datetime',
         ];
     }

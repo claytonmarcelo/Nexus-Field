@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Technicians;
 use App\Http\Controllers\Concerns\EmEdicao;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
+use App\Models\DeliveryEvidence;
 use App\Models\ServiceOrder;
 use App\Models\Specialty;
 use App\Models\Technician;
@@ -17,6 +18,7 @@ use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -121,6 +123,14 @@ class TechnicianController extends Controller
             'carga' => $tecnico->stocks()->comSaldo()->with('product:id,name,sku,unit')
                 ->orderBy('product_id')
                 ->get(),
+            'evidencias' => Schema::hasTable('delivery_evidences')
+                ? DeliveryEvidence::query()
+                    ->with('serviceOrder:id,number,title')
+                    ->where('technician_id', $tecnico->id)
+                    ->latest('captured_at')
+                    ->limit(10)
+                    ->get()
+                : collect(),
         ]);
     }
 
@@ -288,7 +298,7 @@ class TechnicianController extends Controller
     {
         $empresa = TenantContext::id();
 
-        return $request->validate([
+        $validado = $request->validate([
             'name' => ['required', 'string', 'max:180'],
             'document' => [
                 'nullable',
@@ -299,6 +309,8 @@ class TechnicianController extends Controller
                     ->ignore($tecnico?->id),
             ],
             'phone' => ['nullable', 'string', 'max:30'],
+            'device_model' => ['nullable', 'string', 'max:120'],
+            'avatar_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'],
             'email' => ['nullable', 'email', 'max:180'],
             'status' => ['required', Rule::in(array_keys(StatusCatalog::options('technician')))],
             'region' => ['nullable', 'string', 'max:120'],
@@ -317,5 +329,17 @@ class TechnicianController extends Controller
             'document.unique' => 'Este documento já está cadastrado nesta empresa.',
             'user_id.unique' => 'Esta conta de acesso já tem ficha de técnico nesta empresa.',
         ]);
+
+        if ($request->hasFile('avatar_file') && Schema::hasColumn('technicians', 'avatar_data')) {
+            $arquivo = $request->file('avatar_file');
+            $validado['avatar_data'] = 'data:'.$arquivo->getMimeType().';base64,'.base64_encode(file_get_contents($arquivo->getRealPath()));
+        }
+        unset($validado['avatar_file']);
+
+        if (! Schema::hasColumn('technicians', 'device_model')) {
+            unset($validado['device_model']);
+        }
+
+        return $validado;
     }
 }

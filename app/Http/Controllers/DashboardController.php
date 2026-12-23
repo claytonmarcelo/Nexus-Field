@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\Service;
+use App\Services\Field\RouteSequenceValidator;
 use App\Support\DashboardMetrics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -67,6 +68,7 @@ class DashboardController extends Controller
         return view('dashboard', [
             'usuario' => $usuario,
             'painel' => $painel,
+            'raioGeofence' => RouteSequenceValidator::raioConfigurado(),
         ]);
     }
 }

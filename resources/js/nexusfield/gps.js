@@ -34,6 +34,15 @@ function popup(nome, ponto) {
     caixa.appendChild(titulo);
     caixa.appendChild(linha('Ordem:', ponto.ordem));
     caixa.appendChild(linha('Registro:', ponto.tipo));
+    if (ponto.aparelho) {
+        caixa.appendChild(linha('Aparelho:', ponto.aparelho));
+    }
+    if (ponto.telefone) {
+        caixa.appendChild(linha('Telefone:', ponto.telefone));
+    }
+    if (ponto.bateria !== null && ponto.bateria !== undefined) {
+        caixa.appendChild(linha('Bateria:', `${ponto.bateria}%`));
+    }
     if (ponto.hora) {
         caixa.appendChild(linha('Quando:', new Date(ponto.hora).toLocaleString()));
     }
@@ -118,6 +127,9 @@ export function init() {
                 .bindPopup(popup(pessoa.nome, {
                     ordem: 'Posição em tempo real',
                     tipo: pessoa.funcao,
+                    aparelho: pessoa.aparelho,
+                    telefone: pessoa.telefone,
+                    bateria: pessoa.bateria,
                     hora: pessoa.atualizado_em,
                 }))
                 .addTo(camada);

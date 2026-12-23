@@ -3,24 +3,33 @@
 namespace App\Http\Controllers\Field;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeliveryEvidence;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderCheckin;
 use App\Models\Technician;
 use App\Models\TechnicianLocation;
 use App\Models\User;
+use App\Services\Field\RouteSequenceValidator;
+use App\Services\Recusa;
+use App\Support\Auditor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * O mapa do campo e o aplicativo mobile (PWA): quem está na rua, em tempo real,
- * e todo o percurso realizado até cada local de atendimento.
+ * Mapa do campo, Radar de Atividade em Campo, Aplicativo Mobile (PWA),
+ * buffer offline de telemetria e comprovações fotográficas de entrega.
  */
 class GpsController extends Controller
 {
+    private const MAX_PHOTO_DATA_URL_LENGTH = 1_250_000;
+
     public function index(Request $request): View
     {
         $usuario = $request->user();
@@ -31,19 +40,24 @@ class GpsController extends Controller
             'comPartilhar' => $usuario->technician !== null,
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaAoVivo' => route('gps.live'),
+            'rotaSincronizar' => route('gps.sync'),
+            'raioGeofence' => RouteSequenceValidator::raioConfigurado(),
             'totalRotas' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
     }
 
     /**
-     * Feed JSON em tempo real para atualização automática do mapa da empresa.
+     * Feed JSON em tempo real para atualização automática do mapa e do Radar da empresa.
      */
     public function live(Request $request): JsonResponse
     {
-        $tecnicos = $this->carregarTecnicos($request->user());
+        $usuario = $request->user();
+        $tecnicos = $this->carregarTecnicos($usuario);
 
         return response()->json([
             'atualizado_em' => now()->toIso8601String(),
+            'company_id' => $usuario->company_id,
+            'geofence_radius_meters' => RouteSequenceValidator::raioConfigurado(),
             'tecnicos' => $tecnicos,
             'total_pontos' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
@@ -51,16 +65,13 @@ class GpsController extends Controller
 
     /**
      * Aplicativo de Campo (PWA) para celulares de técnicos e funcionários externos.
-     * Utiliza o mesmo login e senha do sistema, permite instalar na tela inicial
-     * e transmite a localização GPS em tempo real para a empresa.
      */
     public function app(Request $request): View
     {
         $usuario = $request->user();
         $tecnico = $usuario->technician;
+        $raioGeofence = RouteSequenceValidator::raioConfigurado();
 
-        // Colunas/relações reais de ServiceOrder: scheduled_starts_at, client,
-        // technician_id direto e assignments (não há address/technicians).
         $ordensQuery = ServiceOrder::query()
             ->with(['client:id,name'])
             ->whereIn('status', ['open', 'in_progress', 'on_hold'])
@@ -87,18 +98,26 @@ class GpsController extends Controller
                 ->count();
         }
 
+        $paradas = $tecnico !== null ? RouteSequenceValidator::paradasDaRota($tecnico) : [];
+
         return view('field.app', [
             'usuario' => $usuario,
             'tecnico' => $tecnico,
             'ordens' => $ordens,
+            'paradas' => $paradas,
             'pontosHoje' => $pontosHoje,
+            'raioGeofence' => $raioGeofence,
+            'companyId' => $usuario->company_id,
             'rotaCompartilhamento' => route('gps.localizacao'),
+            'rotaSincronizar' => route('gps.sync'),
+            'rotaEvidenciaBase' => url('campo/ordens'),
+            'rotaAoVivo' => route('gps.live'),
         ]);
     }
 
     /**
-     * Recebe a posição GPS do celular do técnico, atualiza a posição atual e
-     * registra o ponto no histórico de percurso (`technician_locations`).
+     * Recebe a posição GPS do celular do técnico, telemetria de bateria e modelo do
+     * aparelho, atualiza a posição atual e grava o breadcrumb em `technician_locations`.
      */
     public function localizacao(Request $request): JsonResponse
     {
@@ -108,6 +127,11 @@ class GpsController extends Controller
             'accuracy' => ['nullable', 'integer', 'min:0', 'max:50000'],
             'speed' => ['nullable', 'numeric', 'min:0', 'max:500'],
             'service_order_id' => ['nullable', 'integer'],
+            'battery_level' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'battery_charging' => ['nullable', 'boolean'],
+            'device_model' => ['nullable', 'string', 'max:120'],
+            'event_status' => ['nullable', Rule::in(['online', 'offline_buffered', 'reconnected', 'power_off'])],
+            'recorded_at' => ['nullable', 'date'],
         ]);
 
         $tecnico = $request->user()->technician;
@@ -115,12 +139,29 @@ class GpsController extends Controller
         abort_unless($tecnico !== null, 403, 'Somente quem tem ficha de campo compartilha posição.');
 
         $agora = now();
+        $recordedAt = ! empty($validado['recorded_at'])
+            ? Carbon::parse((string) $validado['recorded_at'])->min($agora)
+            : $agora;
 
-        $tecnico->forceFill([
+        $updateTecnico = [
             'latitude' => $validado['latitude'],
             'longitude' => $validado['longitude'],
             'last_location_at' => $agora,
-        ])->save();
+        ];
+        if (array_key_exists('battery_level', $validado) && $validado['battery_level'] !== null && Schema::hasColumn('technicians', 'battery_level')) {
+            $updateTecnico['battery_level'] = (int) $validado['battery_level'];
+        }
+        if (array_key_exists('battery_charging', $validado) && $validado['battery_charging'] !== null && Schema::hasColumn('technicians', 'battery_charging')) {
+            $updateTecnico['battery_charging'] = (bool) $validado['battery_charging'];
+        }
+        if (! empty($validado['device_model']) && Schema::hasColumn('technicians', 'device_model')) {
+            $updateTecnico['device_model'] = trim((string) $validado['device_model']);
+        }
+        if (! empty($validado['event_status']) && Schema::hasColumn('technicians', 'last_signal_status')) {
+            $updateTecnico['last_signal_status'] = (string) $validado['event_status'];
+        }
+
+        $tecnico->forceFill($updateTecnico)->save();
 
         $ordemId = null;
         if (! empty($validado['service_order_id'])) {
@@ -130,7 +171,7 @@ class GpsController extends Controller
         }
 
         if (Schema::hasTable('technician_locations')) {
-            TechnicianLocation::query()->create([
+            $ponto = [
                 'company_id' => $tecnico->company_id,
                 'technician_id' => $tecnico->id,
                 'service_order_id' => $ordemId,
@@ -138,8 +179,16 @@ class GpsController extends Controller
                 'longitude' => $validado['longitude'],
                 'accuracy' => $validado['accuracy'] ?? null,
                 'speed' => $validado['speed'] ?? null,
-                'recorded_at' => $agora,
-            ]);
+                'recorded_at' => $recordedAt,
+            ];
+            if (Schema::hasColumn('technician_locations', 'battery_level')) {
+                $ponto['battery_level'] = $validado['battery_level'] ?? null;
+                $ponto['battery_charging'] = $validado['battery_charging'] ?? null;
+                $ponto['event_status'] = $validado['event_status'] ?? 'online';
+                $ponto['device_model'] = $validado['device_model'] ?? null;
+                $ponto['is_offline_sync'] = false;
+            }
+            TechnicianLocation::query()->create($ponto);
         }
 
         return response()->json([
@@ -148,10 +197,306 @@ class GpsController extends Controller
         ]);
     }
 
+    /**
+     * Recebe um lote de eventos do buffer offline após reconexão/religamento do aparelho.
+     */
+    public function syncOffline(Request $request): JsonResponse
+    {
+        $validado = $request->validate([
+            'events' => ['required', 'array', 'min:1', 'max:100'],
+            'events.*.latitude' => ['required', 'numeric', 'between:-90,90'],
+            'events.*.longitude' => ['required', 'numeric', 'between:-180,180'],
+            'events.*.accuracy' => ['nullable', 'integer', 'min:0', 'max:50000'],
+            'events.*.speed' => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'events.*.battery_level' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'events.*.battery_charging' => ['nullable', 'boolean'],
+            'events.*.event_status' => ['nullable', Rule::in(['online', 'offline_buffered', 'reconnected', 'power_off'])],
+            'events.*.device_model' => ['nullable', 'string', 'max:120'],
+            'events.*.service_order_id' => ['nullable', 'integer'],
+            'events.*.recorded_at' => ['required', 'date'],
+        ]);
+
+        $tecnico = $request->user()->technician;
+        abort_unless($tecnico !== null, 403, 'Somente quem tem ficha de campo sincroniza telemetria offline.');
+
+        $temTabela = Schema::hasTable('technician_locations');
+        $temExtras = $temTabela && Schema::hasColumn('technician_locations', 'is_offline_sync');
+        $agora = now();
+        $maisRecente = null;
+        $sincronizados = 0;
+
+        $ordemIdsValidas = ServiceOrder::query()
+            ->whereIn('id', collect($validado['events'])->pluck('service_order_id')->filter()->unique()->all())
+            ->pluck('id')
+            ->all();
+        $mapaOrdens = array_flip($ordemIdsValidas);
+
+        DB::transaction(function () use ($validado, $tecnico, $temTabela, $temExtras, $agora, $mapaOrdens, &$maisRecente, &$sincronizados): void {
+            foreach ($validado['events'] as $evt) {
+                $recordedAt = Carbon::parse((string) $evt['recorded_at'])->min($agora);
+                $ordemId = isset($evt['service_order_id'], $mapaOrdens[(int) $evt['service_order_id']])
+                    ? (int) $evt['service_order_id']
+                    : null;
+
+                if ($temTabela) {
+                    $dados = [
+                        'company_id' => $tecnico->company_id,
+                        'technician_id' => $tecnico->id,
+                        'service_order_id' => $ordemId,
+                        'latitude' => round((float) $evt['latitude'], 7),
+                        'longitude' => round((float) $evt['longitude'], 7),
+                        'accuracy' => $evt['accuracy'] ?? null,
+                        'speed' => $evt['speed'] ?? null,
+                        'recorded_at' => $recordedAt,
+                    ];
+                    if ($temExtras) {
+                        $dados['battery_level'] = $evt['battery_level'] ?? null;
+                        $dados['battery_charging'] = $evt['battery_charging'] ?? null;
+                        $dados['event_status'] = $evt['event_status'] ?? 'offline_buffered';
+                        $dados['device_model'] = isset($evt['device_model']) ? trim((string) $evt['device_model']) : null;
+                        $dados['is_offline_sync'] = true;
+                    }
+                    TechnicianLocation::query()->create($dados);
+                }
+
+                if ($maisRecente === null || $recordedAt->greaterThan($maisRecente['recorded_at'])) {
+                    $maisRecente = [
+                        'recorded_at' => $recordedAt,
+                        'latitude' => round((float) $evt['latitude'], 7),
+                        'longitude' => round((float) $evt['longitude'], 7),
+                        'battery_level' => $evt['battery_level'] ?? null,
+                        'battery_charging' => $evt['battery_charging'] ?? null,
+                        'device_model' => $evt['device_model'] ?? null,
+                    ];
+                }
+
+                $sincronizados++;
+            }
+
+            if ($maisRecente !== null) {
+                $atual = $tecnico->last_location_at;
+                if ($atual === null || $maisRecente['recorded_at']->greaterThanOrEqualTo($atual)) {
+                    $update = [
+                        'latitude' => $maisRecente['latitude'],
+                        'longitude' => $maisRecente['longitude'],
+                        'last_location_at' => $maisRecente['recorded_at'],
+                    ];
+                    if ($maisRecente['battery_level'] !== null && Schema::hasColumn('technicians', 'battery_level')) {
+                        $update['battery_level'] = (int) $maisRecente['battery_level'];
+                    }
+                    if ($maisRecente['battery_charging'] !== null && Schema::hasColumn('technicians', 'battery_charging')) {
+                        $update['battery_charging'] = (bool) $maisRecente['battery_charging'];
+                    }
+                    if (! empty($maisRecente['device_model']) && Schema::hasColumn('technicians', 'device_model')) {
+                        $update['device_model'] = trim((string) $maisRecente['device_model']);
+                    }
+                    if (Schema::hasColumn('technicians', 'last_signal_status')) {
+                        $update['last_signal_status'] = 'reconnected';
+                    }
+                    $tecnico->forceFill($update)->save();
+                }
+            }
+        });
+
+        Auditor::gravar(
+            'sincronização GPS offline',
+            $tecnico,
+            [],
+            sprintf('%d ponto(s) offline sincronizados para %s.', $sincronizados, $tecnico->name),
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'sincronizados' => $sincronizados,
+            'atualizado_em' => $agora->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Grava a comprovação fotográfica obrigatória (fachada + produto entregue) com
+     * validação de sequência de rota e geofencing (Haversine 50m configurável) no servidor.
+     */
+    public function storeEvidence(Request $request, ServiceOrder $ordem): JsonResponse
+    {
+        $usuario = $request->user();
+        $tecnico = $usuario->technician;
+
+        abort_unless($tecnico !== null, 403, 'Somente técnicos vinculados podem registrar comprovação de entrega.');
+        abort_unless(Schema::hasTable('delivery_evidences'), 503, 'Módulo de evidências ainda não foi migrado neste ambiente.');
+
+        $validado = $request->validate([
+            'receiver_name' => ['required', 'string', 'max:160'],
+            'receiver_role' => ['required', Rule::in([DeliveryEvidence::ROLE_EMPLOYEE, DeliveryEvidence::ROLE_OWNER])],
+            'facade_photo_data' => [
+                'required',
+                'string',
+                'max:'.self::MAX_PHOTO_DATA_URL_LENGTH,
+                'regex:#^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$#',
+            ],
+            'product_photo_data' => [
+                'required',
+                'string',
+                'max:'.self::MAX_PHOTO_DATA_URL_LENGTH,
+                'regex:#^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$#',
+            ],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'address_snapshot' => ['nullable', 'string', 'max:255'],
+            'battery_level' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'device_model' => ['nullable', 'string', 'max:120'],
+            'captured_at' => ['nullable', 'date'],
+            'synced_from_offline' => ['nullable', 'boolean'],
+        ], [
+            'facade_photo_data.required' => 'A foto da fachada do local de entrega é obrigatória.',
+            'product_photo_data.required' => 'A foto do produto entregue é obrigatória.',
+            'facade_photo_data.regex' => 'A foto da fachada deve ser enviada pela câmera integrada (JPEG, PNG ou WebP).',
+            'product_photo_data.regex' => 'A foto do produto deve ser enviada pela câmera integrada (JPEG, PNG ou WebP).',
+            'receiver_role.in' => 'Selecione se quem recebeu é funcionário da empresa recebedora ou proprietário.',
+        ]);
+
+        try {
+            $validacao = RouteSequenceValidator::validarPresencaESequencia(
+                $tecnico,
+                $ordem,
+                (float) $validado['latitude'],
+                (float) $validado['longitude'],
+            );
+        } catch (Recusa $recusa) {
+            return response()->json([
+                'message' => $recusa->getMessage(),
+                'code' => 'ROUTE_OR_GEOFENCE_BLOCKED',
+                'geofence_radius_meters' => RouteSequenceValidator::raioConfigurado(),
+            ], 422);
+        }
+
+        $agora = now();
+        $capturedAt = ! empty($validado['captured_at'])
+            ? Carbon::parse((string) $validado['captured_at'])->min($agora)
+            : $agora;
+
+        $evidencia = DB::transaction(function () use ($tecnico, $ordem, $usuario, $validado, $validacao, $agora, $capturedAt): DeliveryEvidence {
+            $evidencia = DeliveryEvidence::query()->create([
+                'company_id' => $tecnico->company_id,
+                'technician_id' => $tecnico->id,
+                'service_order_id' => $ordem->id,
+                'receiver_name' => trim((string) $validado['receiver_name']),
+                'receiver_role' => (string) $validado['receiver_role'],
+                'facade_photo_data' => (string) $validado['facade_photo_data'],
+                'product_photo_data' => (string) $validado['product_photo_data'],
+                'latitude' => round((float) $validado['latitude'], 7),
+                'longitude' => round((float) $validado['longitude'], 7),
+                'address_snapshot' => isset($validado['address_snapshot']) ? trim((string) $validado['address_snapshot']) : null,
+                'distance_meters' => $validacao['distancia_metros'],
+                'geofence_radius_meters' => $validacao['raio_metros'],
+                'battery_level' => isset($validado['battery_level']) ? (int) $validado['battery_level'] : null,
+                'device_model' => isset($validado['device_model']) ? trim((string) $validado['device_model']) : null,
+                'captured_at' => $capturedAt,
+                'server_recorded_at' => $agora,
+                'synced_from_offline' => (bool) ($validado['synced_from_offline'] ?? false),
+            ]);
+
+            if ($ordem->podeMudarPara('completed')) {
+                $ordem->mudarStatus(
+                    'completed',
+                    $usuario,
+                    'Entrega comprovada via Radar de Campo com 2 fotos e carimbo via satélite.',
+                );
+            }
+
+            return $evidencia;
+        });
+
+        Auditor::gravar(
+            'comprovação fotográfica registrada',
+            $evidencia,
+            [],
+            sprintf(
+                'Ordem %s comprovada por %s. Recebido por %s (%s).',
+                $ordem->number,
+                $tecnico->name,
+                $evidencia->receiver_name,
+                $evidencia->receiverRoleLabel(),
+            ),
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'evidencia' => [
+                'id' => $evidencia->id,
+                'service_order_id' => $evidencia->service_order_id,
+                'receiver_name' => $evidencia->receiver_name,
+                'receiver_role' => $evidencia->receiver_role,
+                'receiver_role_label' => $evidencia->receiverRoleLabel(),
+                'latitude' => $evidencia->latitude,
+                'longitude' => $evidencia->longitude,
+                'distance_meters' => $evidencia->distance_meters,
+                'geofence_radius_meters' => $evidencia->geofence_radius_meters,
+                'captured_at' => $evidencia->captured_at?->toIso8601String(),
+                'server_recorded_at' => $evidencia->server_recorded_at?->toIso8601String(),
+            ],
+            'paradas' => RouteSequenceValidator::paradasDaRota($tecnico),
+        ], 201);
+    }
+
+    /**
+     * Lista as últimas comprovações fotográficas vinculadas ao perfil do técnico.
+     */
+    public function evidences(Request $request, Technician $tecnico): JsonResponse
+    {
+        $usuario = $request->user();
+        $permitido = $this->tecnicos($usuario)->whereKey($tecnico->id)->exists();
+        abort_unless($permitido, 404, 'Técnico fora do seu alcance.');
+
+        if (! Schema::hasTable('delivery_evidences')) {
+            return response()->json(['evidencias' => []]);
+        }
+
+        $evidencias = DeliveryEvidence::query()
+            ->with('serviceOrder:id,number,title')
+            ->where('technician_id', $tecnico->id)
+            ->latest('captured_at')
+            ->limit(20)
+            ->get()
+            ->map(static fn (DeliveryEvidence $ev): array => [
+                'id' => $ev->id,
+                'service_order_id' => $ev->service_order_id,
+                'order_number' => $ev->serviceOrder?->number,
+                'order_title' => $ev->serviceOrder?->title,
+                'receiver_name' => $ev->receiver_name,
+                'receiver_role' => $ev->receiver_role,
+                'receiver_role_label' => $ev->receiverRoleLabel(),
+                'facade_photo_data' => $ev->facade_photo_data,
+                'product_photo_data' => $ev->product_photo_data,
+                'latitude' => $ev->latitude,
+                'longitude' => $ev->longitude,
+                'address_snapshot' => $ev->address_snapshot,
+                'distance_meters' => $ev->distance_meters,
+                'geofence_radius_meters' => $ev->geofence_radius_meters,
+                'battery_level' => $ev->battery_level,
+                'device_model' => $ev->device_model,
+                'captured_at' => $ev->captured_at?->toIso8601String(),
+                'server_recorded_at' => $ev->server_recorded_at?->toIso8601String(),
+                'synced_from_offline' => $ev->synced_from_offline,
+            ])
+            ->all();
+
+        return response()->json([
+            'tecnico' => [
+                'id' => $tecnico->id,
+                'nome' => $tecnico->name,
+                'telefone' => $tecnico->phone,
+                'aparelho' => $tecnico->device_model ?? null,
+                'avatar' => $tecnico->avatar_data ?? null,
+            ],
+            'evidencias' => $evidencias,
+        ]);
+    }
+
     /** @return array<int, array<string, mixed>> */
     private function carregarTecnicos(User $usuario): array
     {
         $temHistorico = Schema::hasTable('technician_locations');
+        $temEvidencias = Schema::hasTable('delivery_evidences');
 
         $tecnicos = $this->tecnicos($usuario)
             ->with([
@@ -178,8 +523,22 @@ class GpsController extends Controller
                 ->groupBy('technician_id');
         }
 
+        $evidenciasHojePorTecnico = collect();
+        if ($temEvidencias && $tecnicos->isNotEmpty()) {
+            $evidenciasHojePorTecnico = DeliveryEvidence::query()
+                ->whereIn('technician_id', $tecnicos->pluck('id'))
+                ->where('captured_at', '>=', now()->startOfDay())
+                ->selectRaw('technician_id, COUNT(*) as total')
+                ->groupBy('technician_id')
+                ->pluck('total', 'technician_id');
+        }
+
         return $tecnicos
-            ->map(fn (Technician $tecnico) => $this->cartao($tecnico, $trilhasPorTecnico->get($tecnico->id, collect())))
+            ->map(fn (Technician $tecnico) => $this->cartao(
+                $tecnico,
+                $trilhasPorTecnico->get($tecnico->id, collect()),
+                (int) ($evidenciasHojePorTecnico->get($tecnico->id, 0)),
+            ))
             ->values()
             ->all();
     }
@@ -207,7 +566,7 @@ class GpsController extends Controller
      * @param  Collection<int, TechnicianLocation>  $trilha
      * @return array<string, mixed>
      */
-    private function cartao(Technician $tecnico, $trilha): array
+    private function cartao(Technician $tecnico, $trilha, int $evidenciasHoje = 0): array
     {
         $pontosCheckin = $tecnico->checkins
             ->flatMap(fn (ServiceOrderCheckin $visita) => $this->pontos($visita));
@@ -217,7 +576,11 @@ class GpsController extends Controller
             'lng' => (float) $p->longitude,
             'hora' => $p->recorded_at?->toIso8601String(),
             'ordem' => $p->serviceOrder?->number ?? 'Em deslocamento',
-            'tipo' => 'Percurso GPS',
+            'tipo' => $p->is_offline_sync ? 'Sync offline' : 'Percurso GPS',
+            'bateria' => $p->battery_level,
+            'carregando' => $p->battery_charging,
+            'status' => $p->event_status ?? 'online',
+            'offline_sync' => (bool) ($p->is_offline_sync ?? false),
         ]);
 
         $rota = $pontosCheckin
@@ -239,6 +602,14 @@ class GpsController extends Controller
             'nome' => $tecnico->name,
             'funcao' => $tecnico->region !== null && $tecnico->region !== '' ? $tecnico->region : 'Campo',
             'situacao' => $tecnico->status,
+            'telefone' => $tecnico->phone,
+            'aparelho' => $tecnico->device_model ?? null,
+            'avatar' => $tecnico->avatar_data ?? null,
+            'bateria' => $tecnico->battery_level ?? null,
+            'carregando' => $tecnico->battery_charging ?? null,
+            'sinal' => $tecnico->last_signal_status ?? 'online',
+            'evidencias_hoje' => $evidenciasHoje,
+            'evidencias_url' => route('gps.evidences', $tecnico),
             'posicao' => $posicaoAtual,
             'atualizado_em' => $ultimo?->toIso8601String(),
             'rota' => $rota,

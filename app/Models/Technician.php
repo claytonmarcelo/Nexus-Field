@@ -17,8 +17,9 @@ class Technician extends Model
     use Auditable, BelongsToCompany, SoftDeletes, TemEnderecos;
 
     protected $fillable = [
-        'company_id', 'user_id', 'name', 'document', 'phone', 'email', 'status', 'region',
-        'latitude', 'longitude', 'last_location_at', 'admission_date', 'notes',
+        'company_id', 'user_id', 'name', 'document', 'phone', 'device_model', 'email', 'status', 'region',
+        'latitude', 'longitude', 'last_location_at', 'battery_level', 'battery_charging', 'last_signal_status',
+        'admission_date', 'notes', 'avatar_data',
     ];
 
     protected function casts(): array
@@ -27,6 +28,8 @@ class Technician extends Model
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'last_location_at' => 'datetime',
+            'battery_level' => 'integer',
+            'battery_charging' => 'boolean',
             'admission_date' => 'date',
         ];
     }
@@ -71,6 +74,11 @@ class Technician extends Model
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class);
+    }
+
+    public function deliveryEvidences(): HasMany
+    {
+        return $this->hasMany(DeliveryEvidence::class);
     }
 
     public function scopeAvailable(Builder $q): Builder

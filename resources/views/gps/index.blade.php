@@ -65,11 +65,24 @@
                     <ul class="nf-gps-lista">
                         @foreach ($tecnicos as $tecnico)
                             <li>
-                                <button type="button" class="nf-gps-pessoa" data-nf-gps-foco="{{ $tecnico['id'] }}">
-                                    <span class="nf-gps-pessoa-nome">{{ $tecnico['nome'] }}</span>
-                                    <span class="nf-gps-pessoa-meta">
-                                        {{ $tecnico['funcao'] }}
-                                        · {{ count($tecnico['rota']) }} {{ count($tecnico['rota']) === 1 ? 'ponto' : 'pontos' }}
+                                <button type="button" class="nf-gps-pessoa d-flex align-items-center gap-2 text-start" data-nf-gps-foco="{{ $tecnico['id'] }}">
+                                    @if (! empty($tecnico['avatar']))
+                                        <img class="nf-fr-avatar" src="{{ $tecnico['avatar'] }}" alt="{{ $tecnico['nome'] }}">
+                                    @else
+                                        <span class="nf-fr-avatar nf-fr-avatar--fallback" aria-hidden="true">{{ mb_strtoupper(mb_substr($tecnico['nome'], 0, 2)) }}</span>
+                                    @endif
+                                    <span class="min-w-0 flex-grow-1">
+                                        <span class="nf-gps-pessoa-nome d-block">{{ $tecnico['nome'] }}</span>
+                                        <span class="nf-gps-pessoa-meta d-block">
+                                            {{ $tecnico['aparelho'] ?? $tecnico['funcao'] }}
+                                            @if (! empty($tecnico['telefone']))
+                                                · {{ $tecnico['telefone'] }}
+                                            @endif
+                                            · {{ count($tecnico['rota']) }} {{ count($tecnico['rota']) === 1 ? 'ponto' : 'pontos' }}
+                                            @if (isset($tecnico['bateria']) && $tecnico['bateria'] !== null)
+                                                · <i class="fa-solid fa-battery-three-quarters" aria-hidden="true"></i> {{ $tecnico['bateria'] }}%
+                                            @endif
+                                        </span>
                                     </span>
                                 </button>
                             </li>
