@@ -48,6 +48,10 @@ final class SiteContent
         'auth_location' => '',
         'auth_cover_image' => '',
         'auth_background_preset' => 'padrao',
+        'auth_bg_mode' => 'preset',
+        'auth_bg_color_1' => '#05160c',
+        'auth_bg_color_2' => '#000000',
+        'auth_bg_angle' => '160',
         'auth_overlay' => '40',
         'auth_tone' => 'escuro',
         'emblem_visible' => '1',
@@ -104,7 +108,7 @@ final class SiteContent
 
     /** Campos por aba do CMS. @var array<string, list<string>> */
     public const SECTIONS = [
-        'acesso' => ['brand_name', 'brand_tagline', 'primary_color', 'logo_url', 'auth_eyebrow', 'auth_showcase_title', 'auth_showcase_subtitle', 'auth_location', 'auth_cover_image', 'auth_background_preset', 'auth_overlay', 'auth_tone', 'emblem_visible', 'emblem_source', 'emblem_image', 'emblem_size', 'emblem_opacity', 'emblem_align', 'emblem_align_v', 'emblem_offset_x', 'emblem_offset_y', 'emblem_rotate', 'login_title', 'login_subtitle', 'register_title', 'register_subtitle', 'forgot_title', 'forgot_subtitle', 'brand_logo_size', 'brand_align', 'brand_offset_x', 'brand_offset_y', 'brand_auth_position', 'brand_frame'],
+        'acesso' => ['brand_name', 'brand_tagline', 'primary_color', 'logo_url', 'auth_eyebrow', 'auth_showcase_title', 'auth_showcase_subtitle', 'auth_location', 'auth_cover_image', 'auth_background_preset', 'auth_bg_mode', 'auth_bg_color_1', 'auth_bg_color_2', 'auth_bg_angle', 'auth_overlay', 'auth_tone', 'emblem_visible', 'emblem_source', 'emblem_image', 'emblem_size', 'emblem_opacity', 'emblem_align', 'emblem_align_v', 'emblem_offset_x', 'emblem_offset_y', 'emblem_rotate', 'login_title', 'login_subtitle', 'register_title', 'register_subtitle', 'forgot_title', 'forgot_subtitle', 'brand_logo_size', 'brand_align', 'brand_offset_x', 'brand_offset_y', 'brand_auth_position', 'brand_frame'],
         'aparencia' => ['brand_name', 'primary_color', 'logo_url', 'login_title', 'login_subtitle'],
         'boas-vindas' => ['hero_label', 'hero_title', 'hero_text', 'hero_text_2', 'hero_cta_primary', 'hero_cta_secondary', 'show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'stats_text', 'steps_text', 'features_text', 'presentation_eyebrow', 'presentation_title', 'presentation_subtitle', 'presentation_mission', 'presentation_pillars', 'presentation_modules'],
         'precos' => ['plans_label', 'plans_title', 'plans_text', 'plans_annual_label', 'plans_theme_color', 'plans_comparison_text', 'plans_faq_text'],
@@ -169,6 +173,18 @@ final class SiteContent
             if (! preg_match('/^#[0-9a-fA-F]{6}$/', $config['primary_color'])) {
                 $config['primary_color'] = self::DEFAULTS['primary_color'];
             }
+            if (! in_array($config['auth_bg_mode'], ['preset', 'solid', 'gradient'], true)) {
+                $config['auth_bg_mode'] = self::DEFAULTS['auth_bg_mode'];
+            }
+            if (! preg_match('/^#[0-9a-fA-F]{6}$/', $config['auth_bg_color_1'])) {
+                $config['auth_bg_color_1'] = self::DEFAULTS['auth_bg_color_1'];
+            }
+            if (! preg_match('/^#[0-9a-fA-F]{6}$/', $config['auth_bg_color_2'])) {
+                $config['auth_bg_color_2'] = self::DEFAULTS['auth_bg_color_2'];
+            }
+            $config['auth_bg_color_1'] = strtolower($config['auth_bg_color_1']);
+            $config['auth_bg_color_2'] = strtolower($config['auth_bg_color_2']);
+            $config['auth_bg_angle'] = (string) max(0, min(360, (int) $config['auth_bg_angle']));
 
             return $config;
         };
@@ -191,6 +207,34 @@ final class SiteContent
             ->whereIn('key', array_map(self::key(...), $fields))->delete();
         unset(self::$memo[$companyId]);
         Cache::forget(self::CACHE_KEY.':'.$companyId);
+    }
+
+    /**
+     * Retorna o CSS `background` personalizado das telas de acesso (Login, Cadastro e Recuperar Senha)
+     * quando o modo for cor sólida ou degradê; retorna `null` quando estiver em modo `preset`.
+     *
+     * @param  array<string, string>  $site
+     */
+    public static function authBackgroundCss(array $site): ?string
+    {
+        $mode = $site['auth_bg_mode'] ?? 'preset';
+        if ($mode === 'preset') {
+            return null;
+        }
+
+        $c1 = $site['auth_bg_color_1'] ?? self::DEFAULTS['auth_bg_color_1'];
+        $c2 = $site['auth_bg_color_2'] ?? self::DEFAULTS['auth_bg_color_2'];
+        if (! preg_match('/^#[0-9a-fA-F]{6}$/', $c1)) {
+            $c1 = self::DEFAULTS['auth_bg_color_1'];
+        }
+        if (! preg_match('/^#[0-9a-fA-F]{6}$/', $c2)) {
+            $c2 = self::DEFAULTS['auth_bg_color_2'];
+        }
+        $angle = max(0, min(360, (int) ($site['auth_bg_angle'] ?? self::DEFAULTS['auth_bg_angle'])));
+
+        return $mode === 'solid'
+            ? strtolower($c1)
+            : "linear-gradient({$angle}deg, ".strtolower($c1).' 0%, '.strtolower($c2).' 100%)';
     }
 
     /** Lista editável: uma linha por item, partes separadas por |. @return list<list<string>> */

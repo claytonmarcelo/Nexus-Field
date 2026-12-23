@@ -5,16 +5,26 @@
     'label' => 'Carregando ambiente operacional…',
     'showBrand' => true,
     'speed' => 100,
+    'logoSize' => null,
+    'bgStyle' => null,
 ])
 
 @php
     $variante = array_key_exists($variant, \App\Support\PreloaderCatalog::VARIANTES) ? $variant : 'orbital-gold';
-    $lado = $mode === 'full' ? 42 : 28;
+    $lado = $mode === 'full'
+        ? ($logoSize !== null ? max(24, min(140, (int) $logoSize)) : 48)
+        : 28;
+    $stagePx = max(72, $lado + 34);
+    $factor = max(25, min(200, (int) $speed)) / 100;
+    $inlineStyle = '--nf-preloader-speed:'.$factor.';--nf-preloader-stage:'.$stagePx.'px;--nf-preloader-logo:'.$lado.'px;';
+    if (is_string($bgStyle) && trim($bgStyle) !== '') {
+        $inlineStyle .= 'background:'.trim($bgStyle).';';
+    }
 @endphp
 
 <div {{ $attributes->merge([
     'class' => "nf-preloader nf-preloader--{$variante} nf-preloader--{$mode} nf-preloader--{$tone}",
-    'style' => '--nf-preloader-speed:'.max(25,min(200,(int)$speed))/100,
+    'style' => $inlineStyle,
 ]) }}>
     <div class="nf-preloader-stage" aria-hidden="true">
         <span class="nf-preloader-ring nf-preloader-ring--a"></span>

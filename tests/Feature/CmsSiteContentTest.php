@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompanySetting;
+use App\Models\User;
+use App\Support\PreloaderCatalog;
 use App\Support\SiteContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\CreatesFixtures;
@@ -15,7 +18,7 @@ class CmsSiteContentTest extends TestCase
 {
     use CreatesFixtures, RefreshDatabase;
 
-    private function rootUser(): \App\Models\User
+    private function rootUser(): User
     {
         $this->seedPermissions();
         $root = $this->makeUser('administrator', $this->makeCompany('cms-raiz'), 'raiz-cms@test.local');
@@ -29,7 +32,7 @@ class CmsSiteContentTest extends TestCase
         $this->get(route('welcome'))->assertOk()
             ->assertSee('Gestão de campo sem planilhas paralelas')
             ->assertSee('© 2026 NEXUS-FIELD');
-        $this->get(route('login'))->assertOk()->assertSee('Seja bem‑vindo');
+        $this->get(route('login'))->assertOk()->assertSee('Bem-vindo de volta');
         $this->get(route('plans.index'))->assertOk()
             ->assertSee('Capacidade alinhada à sua operação');
     }
@@ -114,7 +117,7 @@ class CmsSiteContentTest extends TestCase
     {
         $root = $this->rootUser();
 
-        foreach (['login' => 'Seja bem‑vindo', 'cadastro' => 'Criar conta', 'recuperar' => 'Recuperar senha'] as $tela => $titulo) {
+        foreach (['login' => 'Bem-vindo de volta', 'cadastro' => 'Criar conta', 'recuperar' => 'Recuperar senha'] as $tela => $titulo) {
             $this->actingAs($root)->get(route('platform.cms.preview', $tela))
                 ->assertOk()
                 ->assertSee($titulo)
@@ -131,10 +134,10 @@ class CmsSiteContentTest extends TestCase
     public function test_listas_e_toggles_refletem_na_home(): void
     {
         $this->actingAs($this->rootUser())->put(route('platform.cms.section.update', 'boas-vindas'), [
-            'stats_text' => "Indicador X | detalhe X",
-            'steps_text' => "Passo unico CMS",
-            'features_text' => "Recurso CMS | descricao CMS",
-            'presentation_pillars' => "Pilar CMS | texto pilar",
+            'stats_text' => 'Indicador X | detalhe X',
+            'steps_text' => 'Passo unico CMS',
+            'features_text' => 'Recurso CMS | descricao CMS',
+            'presentation_pillars' => 'Pilar CMS | texto pilar',
             'show_stats' => '1', 'show_steps' => '1', 'show_features' => '1',
             'show_presentation' => '1', 'show_pricing' => '1', 'show_cta' => '1',
         ])->assertRedirect();
@@ -149,10 +152,12 @@ class CmsSiteContentTest extends TestCase
             'variant' => 'radar-sweep', 'label' => 'Sincronizando…',
             'show_brand' => '0', 'enabled' => '1', 'speed' => 150,
         ])->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
-        foreach (['cms_preloader_variant'=>'radar-sweep','cms_preloader_label'=>'Sincronizando…','cms_preloader_show_brand'=>'0','cms_preloader_enabled'=>'1','cms_preloader_speed'=>'150'] as $k=>$v) {
-            $this->assertDatabaseHas('company_settings', ['company_id'=>$root->company_id,'key'=>$k,'value'=>$v]);
+        foreach (['cms_preloader_variant' => 'radar-sweep', 'cms_preloader_label' => 'Sincronizando…', 'cms_preloader_show_brand' => '0', 'cms_preloader_enabled' => '1', 'cms_preloader_speed' => '150'] as $k => $v) {
+            $raw = CompanySetting::query()->anyCompany()->where('company_id', $root->company_id)->where('key', $k)->value('value');
+            $valorSalvo = is_array($raw) ? ($raw['value'] ?? null) : $raw;
+            $this->assertSame($v, (string) $valorSalvo);
         }
-        $cfg = \App\Support\PreloaderCatalog::current();
+        $cfg = PreloaderCatalog::current();
         $this->assertSame('radar-sweep', $cfg['variant']);
         $this->assertFalse($cfg['show_brand']);
         $this->assertSame(150, $cfg['speed']);
@@ -160,12 +165,87 @@ class CmsSiteContentTest extends TestCase
         $this->get(route('login'))->assertOk()->assertSee('nf-preloader--radar-sweep', false)->assertSee('Sincronizando…');
         $this->actingAs($root)->post(route('platform.cms.restore', 'preloader'))
             ->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
-        $this->assertSame(\App\Support\PreloaderCatalog::DEFAULTS, \App\Support\PreloaderCatalog::current());
+        $this->assertSame(PreloaderCatalog::DEFAULTS, PreloaderCatalog::current());
         // Desativado: some do carregamento real.
         $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
-            'variant'=>'orbital-gold','label'=>'Carregando…','speed'=>100,
+            'variant' => 'orbital-gold', 'label' => 'Carregando…', 'speed' => 100,
         ])->assertRedirect();
         $this->post(route('logout'));
         $this->get(route('login'))->assertOk()->assertDontSee('nf-loading-screen', false);
+    }
+
+    public function test_preloader_controla_tamanho_da_logo_e_fundo_solido_e_degrade_nas_telas_de_acesso(): void
+    {
+        $root = $this->rootUser();
+
+        // 1. Modo cor sólida + tamanho de logo ampliado (acima do antigo limite de 280px).
+        $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
+            'variant' => 'orbital-gold',
+            'label' => 'Carregando sistema…',
+            'show_brand' => '1',
+            'enabled' => '1',
+            'speed' => 100,
+            'logo_size' => 76,
+            'bg_mode' => 'solid',
+            'bg_color_1' => '#0b2b18',
+            'bg_color_2' => '#000000',
+            'bg_angle' => 160,
+            'emblem_size' => 440,
+            'auth_bg_mode' => 'solid',
+            'auth_bg_color_1' => '#102a1a',
+            'auth_bg_color_2' => '#000000',
+            'auth_bg_angle' => 160,
+            'auth_tone' => 'escuro',
+        ])->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
+
+        $this->post(route('logout'));
+
+        foreach (['login', 'register', 'password.request'] as $rota) {
+            $this->get(route($rota))
+                ->assertOk()
+                ->assertSee('--nf-emblem-w:440px', false)
+                ->assertSee('background:#102a1a', false)
+                ->assertSee('--nf-preloader-logo:76px', false)
+                ->assertSee('background:#0b2b18', false);
+        }
+
+        // 2. Modo degradê limpo personalizado em todas as telas de acesso e no Preloader.
+        $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
+            'variant' => 'radar-sweep',
+            'label' => 'Sincronizando operação…',
+            'show_brand' => '1',
+            'enabled' => '1',
+            'speed' => 120,
+            'logo_size' => 92,
+            'bg_mode' => 'gradient',
+            'bg_color_1' => '#14532d',
+            'bg_color_2' => '#020604',
+            'bg_angle' => 135,
+            'emblem_size' => 380,
+            'auth_bg_mode' => 'gradient',
+            'auth_bg_color_1' => '#14532d',
+            'auth_bg_color_2' => '#000000',
+            'auth_bg_angle' => 135,
+            'auth_tone' => 'escuro',
+        ])->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
+
+        $this->post(route('logout'));
+
+        foreach (['login', 'register', 'password.request'] as $rota) {
+            $this->get(route($rota))
+                ->assertOk()
+                ->assertSee('--nf-emblem-w:380px', false)
+                ->assertSee('background:linear-gradient(135deg, #14532d 0%, #000000 100%)', false)
+                ->assertSee('--nf-preloader-logo:92px', false)
+                ->assertSee('background:linear-gradient(135deg, #14532d 0%, #020604 100%)', false);
+        }
+
+        // 3. Rejeita cores hexadecimais inválidas.
+        $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
+            'variant' => 'orbital-gold',
+            'label' => 'Teste',
+            'bg_color_1' => 'verde',
+            'auth_bg_color_1' => '123456',
+        ])->assertSessionHasErrors(['bg_color_1', 'auth_bg_color_1']);
     }
 }

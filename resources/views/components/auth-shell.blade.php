@@ -1,6 +1,9 @@
 {{-- Telas de acesso split screen (48% / 52%) no padrão Nexus Control, mantendo paleta e CMS do NEXUS-FIELD. --}}
 @props(['title', 'subtitle' => null, 'back' => null, 'label' => 'Ver site'])
-@php($nfAuth = \App\Support\SiteContent::current())
+@php
+    $nfAuth = \App\Support\SiteContent::current();
+    $nfAuthCustomBg = \App\Support\SiteContent::authBackgroundCss($nfAuth);
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @isset($previewTema) data-bs-theme="{{ $previewTema }}" @endisset>
 <head>
@@ -11,7 +14,7 @@
 <body>
     <x-skip-links />
     <div class="nf-auth-split">
-        <aside class="nf-auth-showcase nf-auth-preset-{{ $nfAuth['auth_background_preset'] }} nf-auth-tone-{{ $nfAuth['auth_tone'] }}">
+        <aside class="nf-auth-showcase nf-auth-preset-{{ $nfAuth['auth_background_preset'] }} nf-auth-tone-{{ $nfAuth['auth_tone'] }}" @if ($nfAuthCustomBg !== null) style="background:{{ $nfAuthCustomBg }}" @endif>
             @if ($nfAuth['auth_cover_image'])
                 <img class="nf-auth-cover" src="{{ $nfAuth['auth_cover_image'] }}" alt="" style="opacity:{{ 1 - max(0, min(90, (int) $nfAuth['auth_overlay'])) / 100 }}">
             @endif
@@ -26,7 +29,7 @@
 
             @if ($nfAuth['emblem_visible'] === '1')
                 <div class="nf-auth-emblem nf-auth-emblem--{{ $nfAuth['emblem_align'] }} nf-auth-emblemv--{{ $nfAuth['emblem_align_v'] ?? 'centro' }}" aria-hidden="true" style="opacity:{{ max(0, min(100, (int) $nfAuth['emblem_opacity'])) / 100 }};transform:translate({{ (int) $nfAuth['emblem_offset_x'] }}px,{{ (int) $nfAuth['emblem_offset_y'] }}px) rotate({{ (int) $nfAuth['emblem_rotate'] }}deg)">
-                    @php($nfEmblemW = max(80, min(420, (int) $nfAuth['emblem_size'])))
+                    @php($nfEmblemW = max(80, min(500, (int) $nfAuth['emblem_size'])))
                     @if ($nfAuth['emblem_source'] === 'imagem' && $nfAuth['emblem_image'])
                         <img src="{{ $nfAuth['emblem_image'] }}" alt="" width="{{ $nfEmblemW }}" style="--nf-emblem-w:{{ $nfEmblemW }}px">
                     @elseif ($nfAuth['emblem_source'] === 'oficial')

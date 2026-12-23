@@ -46,7 +46,9 @@ class CmsController extends Controller
         $rotulos = [
             'brand_name' => 'Nome da marca', 'brand_tagline' => 'Slogan', 'primary_color' => 'Cor primária', 'logo_url' => 'Logo (URL ou data URL)',
             'auth_eyebrow' => 'Etiqueta (eyebrow)', 'auth_showcase_title' => 'Título da vitrine de acesso', 'auth_showcase_subtitle' => 'Subtítulo da vitrine',
-            'auth_location' => 'Localização exibida', 'auth_cover_image' => 'Imagem de capa (URL)', 'auth_background_preset' => 'Preset de fundo', 'auth_overlay' => 'Overlay (%)', 'auth_tone' => 'Tom',
+            'auth_location' => 'Localização exibida', 'auth_cover_image' => 'Imagem de capa (URL)', 'auth_background_preset' => 'Preset de fundo',
+            'auth_bg_mode' => 'Modo de fundo das telas de acesso', 'auth_bg_color_1' => 'Cor principal / sólida do fundo', 'auth_bg_color_2' => 'Cor final do degradê', 'auth_bg_angle' => 'Ângulo do degradê (°)',
+            'auth_overlay' => 'Overlay (%)', 'auth_tone' => 'Tom',
             'emblem_visible' => 'Emblema visível', 'emblem_source' => 'Fonte do emblema', 'emblem_image' => 'Imagem do emblema (URL)', 'emblem_size' => 'Tamanho do emblema (px)',
             'emblem_opacity' => 'Opacidade do emblema (%)', 'emblem_align' => 'Alinhamento do emblema', 'emblem_align_v' => 'Alinhamento vertical do emblema', 'emblem_offset_x' => 'Deslocamento X', 'emblem_offset_y' => 'Deslocamento Y', 'emblem_rotate' => 'Rotação (graus)',
             'login_title' => 'Título do login', 'login_subtitle' => 'Subtítulo do login', 'register_title' => 'Título do cadastro', 'register_subtitle' => 'Subtítulo do cadastro',
@@ -77,6 +79,7 @@ class CmsController extends Controller
                 'claro' => 'Marfim Claro',
                 'menta' => 'Menta Serena',
             ],
+            'auth_bg_mode' => ['preset' => 'Preset do tema', 'solid' => 'Cor sólida', 'gradient' => 'Degradê personalizado'],
             'auth_tone' => ['auto' => 'Automático', 'escuro' => 'Sempre escuro', 'claro' => 'Sempre claro'],
             'emblem_source' => ['logo' => 'Automático', 'oficial' => 'Emblema N oficial', 'imagem' => 'Imagem exclusiva'],
             'emblem_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'],
@@ -112,6 +115,17 @@ class CmsController extends Controller
             'show_brand' => ['nullable', 'boolean'],
             'enabled' => ['nullable', 'boolean'],
             'speed' => ['nullable', 'integer', 'min:25', 'max:200'],
+            'logo_size' => ['nullable', 'integer', 'min:24', 'max:140'],
+            'bg_mode' => ['nullable', 'string', Rule::in(['solid', 'gradient'])],
+            'bg_color_1' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'bg_color_2' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'bg_angle' => ['nullable', 'integer', 'min:0', 'max:360'],
+            'emblem_size' => ['nullable', 'integer', 'min:80', 'max:500'],
+            'auth_bg_mode' => ['nullable', 'string', Rule::in(['preset', 'solid', 'gradient'])],
+            'auth_bg_color_1' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'auth_bg_color_2' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'auth_bg_angle' => ['nullable', 'integer', 'min:0', 'max:360'],
+            'auth_tone' => ['nullable', 'string', Rule::in(['auto', 'escuro', 'claro'])],
         ]);
 
         $labelLimpa = trim((string) $validado['label']);
@@ -122,6 +136,7 @@ class CmsController extends Controller
         $companyId = PreloaderCatalog::resolveCompanyId(TenantContext::id() ?? $request->user()?->company_id);
         abort_unless($companyId !== null, 403, 'Empresa não identificada para gravar a configuração.');
 
+        $atual = PreloaderCatalog::current($companyId, fresh: true);
         $showBrand = $request->boolean('show_brand');
         $enabled = $request->boolean('enabled');
 
@@ -131,14 +146,34 @@ class CmsController extends Controller
             $labelLimpa,
             $showBrand,
             $enabled,
-            (int) ($validado['speed'] ?? 100),
+            (int) ($validado['speed'] ?? $atual['speed']),
+            (int) ($validado['logo_size'] ?? $atual['logo_size']),
+            (string) ($validado['bg_mode'] ?? $atual['bg_mode']),
+            (string) ($validado['bg_color_1'] ?? $atual['bg_color_1']),
+            (string) ($validado['bg_color_2'] ?? $atual['bg_color_2']),
+            (int) ($validado['bg_angle'] ?? $atual['bg_angle']),
         );
+
+        // Sincroniza tamanho da logo e fundo personalizado das telas de Login, Cadastro e Recuperar Senha.
+        $authData = [];
+        foreach (['emblem_size', 'auth_bg_mode', 'auth_bg_color_1', 'auth_bg_color_2', 'auth_bg_angle', 'auth_tone'] as $campoAuth) {
+            if (array_key_exists($campoAuth, $validado) && $validado[$campoAuth] !== null) {
+                $val = $validado[$campoAuth];
+                if (in_array($campoAuth, ['auth_bg_color_1', 'auth_bg_color_2'], true)) {
+                    $val = strtolower((string) $val);
+                }
+                $authData[$campoAuth] = (string) $val;
+            }
+        }
+        if ($authData !== []) {
+            SiteContent::save($companyId, $authData);
+        }
 
         Auditor::gravar(
             'preloader atualizado',
             'CMS',
             ['variant' => [null, $validado['variant']], 'enabled' => [null, $enabled]],
-            'Configuração do Preloader & Animações atualizada no CMS.',
+            'Configuração do Preloader, logo e fundos das telas de acesso atualizada no CMS.',
         );
 
         return redirect()
@@ -155,6 +190,9 @@ class CmsController extends Controller
         foreach (SiteContent::SECTIONS[$secao] as $campo) {
             $regras[$campo] = match (true) {
                 in_array($campo, ['primary_color', 'plans_theme_color'], true) => [$campo === 'primary_color' ? 'required' : 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+                in_array($campo, ['auth_bg_color_1', 'auth_bg_color_2'], true) => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+                $campo === 'auth_bg_mode' => ['nullable', 'string', Rule::in(['preset', 'solid', 'gradient'])],
+                $campo === 'auth_bg_angle' => ['nullable', 'integer', 'min:0', 'max:360'],
                 in_array($campo, ['logo_url', 'auth_cover_image', 'emblem_image', 'og_image'], true) => ['nullable', 'string', 'max:700000', 'regex:#^(https?://|data:image/(png|jpeg|webp|svg\+xml);base64,)#'],
                 $campo === 'contact_email' => ['nullable', 'email', 'max:160'],
                 str_starts_with($campo, 'show_') || $campo === 'emblem_visible' => ['nullable', 'boolean'],

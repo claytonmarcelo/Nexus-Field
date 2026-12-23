@@ -35,6 +35,16 @@
         'oficial' => $logoPadrao,
         default => $logoPreview,
     };
+    $authBgModeAtual = $v('auth_bg_mode', 'preset');
+    $authBgColor1Atual = $v('auth_bg_color_1', '#05160c');
+    $authBgColor2Atual = $v('auth_bg_color_2', '#000000');
+    $authBgAngleAtual = (int) $v('auth_bg_angle', '160');
+    $authCustomBgCss = \App\Support\SiteContent::authBackgroundCss([
+        'auth_bg_mode' => $authBgModeAtual,
+        'auth_bg_color_1' => $authBgColor1Atual,
+        'auth_bg_color_2' => $authBgColor2Atual,
+        'auth_bg_angle' => (string) $authBgAngleAtual,
+    ]);
 @endphp
 
 <div class="nf-cms-grid nf-cms-grid--split" data-nf-cms-acesso data-nf-default-logo="{{ $logoPadrao }}">
@@ -152,7 +162,7 @@
             </div>
 
             <div class="nf-sliders-stack mt-3">
-                {!! $slider('emblem_size', 'Tamanho da logo central', 80, 420, 'px') !!}
+                {!! $slider('emblem_size', 'Tamanho da logo central', 80, 500, 'px') !!}
                 {!! $slider('emblem_opacity', 'Opacidade (visibilidade)', 0, 100, '%') !!}
                 <div class="row g-3">
                     <div class="col-md-6">{!! $slider('emblem_offset_x', 'Posição Horizontal (X)', -200, 200, 'px') !!}</div>
@@ -170,18 +180,45 @@
                 </div>
             </div>
 
-            <p class="form-label mt-2">Estilo do plano de fundo</p>
-            <div class="nf-presets">
-                @foreach ($presetsMeta as $valor => [$nome, $desc, $fundo])
-                    <label class="nf-preset">
-                        <input type="radio" name="auth_background_preset" value="{{ $valor }}" @checked($v('auth_background_preset', 'padrao') === $valor)>
-                        <span class="nf-preset-swatch" style="background:{{ $fundo }}" aria-hidden="true"></span>
-                        <span>
-                            <strong class="d-block">{{ $nome }}</strong>
-                            <small class="nf-cms-hint">{{ $desc }}</small>
-                        </span>
-                    </label>
-                @endforeach
+            <p class="form-label mt-2">Origem do fundo</p>
+            {!! $seg('auth_bg_mode', $opcoes['auth_bg_mode']) !!}
+
+            <div class="mt-3" data-nf-acesso-bg-preset @if($authBgModeAtual !== 'preset') hidden @endif>
+                <p class="form-label">Estilo do plano de fundo</p>
+                <div class="nf-presets">
+                    @foreach ($presetsMeta as $valor => [$nome, $desc, $fundo])
+                        <label class="nf-preset">
+                            <input type="radio" name="auth_background_preset" value="{{ $valor }}" @checked($v('auth_background_preset', 'padrao') === $valor)>
+                            <span class="nf-preset-swatch" style="background:{{ $fundo }}" aria-hidden="true"></span>
+                            <span>
+                                <strong class="d-block">{{ $nome }}</strong>
+                                <small class="nf-cms-hint">{{ $desc }}</small>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="mt-3" data-nf-acesso-bg-custom @if($authBgModeAtual === 'preset') hidden @endif>
+                <div class="row g-3 align-items-end">
+                    <div class="col-sm-6 col-md-4">
+                        <label class="form-label" for="cms-auth_bg_color_1">Cor principal / sólida</label>
+                        <div class="nf-color-combo">
+                            <input class="form-control form-control-color" type="color" id="cms-auth_bg_color_1" name="auth_bg_color_1" value="{{ $authBgColor1Atual }}" data-nf-color-picker="cms-auth_bg_color_1_hex">
+                            <input class="form-control font-monospace" type="text" id="cms-auth_bg_color_1_hex" value="{{ $authBgColor1Atual }}" maxlength="7" data-nf-color-hex="cms-auth_bg_color_1" aria-label="Hexadecimal da cor principal das telas de acesso">
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4" data-nf-acesso-bg-gradient-only @if($authBgModeAtual === 'solid') hidden @endif>
+                        <label class="form-label" for="cms-auth_bg_color_2">Cor final do degradê</label>
+                        <div class="nf-color-combo">
+                            <input class="form-control form-control-color" type="color" id="cms-auth_bg_color_2" name="auth_bg_color_2" value="{{ $authBgColor2Atual }}" data-nf-color-picker="cms-auth_bg_color_2_hex">
+                            <input class="form-control font-monospace" type="text" id="cms-auth_bg_color_2_hex" value="{{ $authBgColor2Atual }}" maxlength="7" data-nf-color-hex="cms-auth_bg_color_2" aria-label="Hexadecimal da cor final do degradê das telas de acesso">
+                        </div>
+                    </div>
+                    <div class="col-md-4" data-nf-acesso-bg-gradient-only @if($authBgModeAtual === 'solid') hidden @endif>
+                        {!! $slider('auth_bg_angle', 'Ângulo do degradê', 0, 360, '°', 5) !!}
+                    </div>
+                </div>
             </div>
 
             <div class="mt-3">
@@ -257,7 +294,7 @@
         </div>
 
         <div class="nf-auth-live-stage" id="nf-cms-preview" data-preview-tela="login" data-preview-tema="escuro" style="--nf-live-primary:{{ $v('primary_color', '#1c6b28') }}">
-            <div class="nf-auth-live-showcase nf-auth-preset-{{ $v('auth_background_preset', 'padrao') }} nf-auth-tone-{{ $v('auth_tone', 'escuro') }}" data-pv="showcase">
+            <div class="nf-auth-live-showcase nf-auth-preset-{{ $v('auth_background_preset', 'padrao') }} nf-auth-tone-{{ $v('auth_tone', 'escuro') }}" data-pv="showcase" @if($authCustomBgCss !== null) style="background:{{ $authCustomBgCss }}" @endif>
                 <img class="nf-auth-live-cover" data-pv="cover" src="{{ $coverPreview }}" alt="" @unless($coverPreview) hidden @endunless style="opacity:{{ 1 - max(0, min(90, (int) $v('auth_overlay', '40'))) / 100 }}">
 
                 <div class="nf-auth-live-brand nf-auth-brand--{{ $v('brand_align', 'esquerda') }} nf-auth-brandpos--{{ $v('brand_auth_position', 'topo') }}{{ $v('brand_frame') === 'destaque' ? ' nf-auth-brand--frame' : '' }}" data-pv="brand-wrap" style="transform:translate({{ (int) $v('brand_offset_x', '0') * 0.45 }}px,{{ (int) $v('brand_offset_y', '0') * 0.45 }}px)">

@@ -23,7 +23,28 @@ final class PreloaderCatalog
 
     public const KEY_SPEED = 'cms_preloader_speed';
 
-    public const DEFAULTS = ['variant' => 'orbital-gold', 'label' => 'Carregando ambiente operacional…', 'show_brand' => true, 'enabled' => true, 'speed' => 100];
+    public const KEY_LOGO_SIZE = 'cms_preloader_logo_size';
+
+    public const KEY_BG_MODE = 'cms_preloader_bg_mode';
+
+    public const KEY_BG_COLOR_1 = 'cms_preloader_bg_color_1';
+
+    public const KEY_BG_COLOR_2 = 'cms_preloader_bg_color_2';
+
+    public const KEY_BG_ANGLE = 'cms_preloader_bg_angle';
+
+    public const DEFAULTS = [
+        'variant' => 'orbital-gold',
+        'label' => 'Carregando ambiente operacional…',
+        'show_brand' => true,
+        'enabled' => true,
+        'speed' => 100,
+        'logo_size' => 48,
+        'bg_mode' => 'gradient',
+        'bg_color_1' => '#05160c',
+        'bg_color_2' => '#000000',
+        'bg_angle' => 160,
+    ];
 
     /** @var array<string, array{nome: string, tag: string, descricao: string}> */
     public const VARIANTES = [
@@ -96,7 +117,30 @@ final class PreloaderCatalog
         return $companyId ?? SiteContent::ownerCompanyId() ?? TenantContext::id() ?? auth()->user()?->company_id;
     }
 
-    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int} */
+    /**
+     * Retorna o CSS `background` limpo (cor sólida ou degradê linear) do Preloader.
+     *
+     * @param  array<string, mixed>  $cfg
+     */
+    public static function backgroundCss(array $cfg): string
+    {
+        $c1 = (string) ($cfg['bg_color_1'] ?? self::DEFAULTS['bg_color_1']);
+        $c2 = (string) ($cfg['bg_color_2'] ?? self::DEFAULTS['bg_color_2']);
+        if (! preg_match('/^#[0-9a-fA-F]{6}$/', $c1)) {
+            $c1 = self::DEFAULTS['bg_color_1'];
+        }
+        if (! preg_match('/^#[0-9a-fA-F]{6}$/', $c2)) {
+            $c2 = self::DEFAULTS['bg_color_2'];
+        }
+        $mode = (string) ($cfg['bg_mode'] ?? self::DEFAULTS['bg_mode']);
+        $angle = max(0, min(360, (int) ($cfg['bg_angle'] ?? self::DEFAULTS['bg_angle'])));
+
+        return $mode === 'solid'
+            ? strtolower($c1)
+            : "linear-gradient({$angle}deg, ".strtolower($c1).' 0%, '.strtolower($c2).' 100%)';
+    }
+
+    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int, logo_size: int, bg_mode: string, bg_color_1: string, bg_color_2: string, bg_angle: int} */
     public static function current(?int $companyId = null, bool $fresh = false): array
     {
         $id = self::resolveCompanyId($companyId);
@@ -112,7 +156,18 @@ final class PreloaderCatalog
 
         $loader = static function () use ($id): array {
             $defaults = self::DEFAULTS;
-            $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED];
+            $chaves = [
+                self::KEY_VARIANT,
+                self::KEY_LABEL,
+                self::KEY_SHOW_BRAND,
+                self::KEY_ENABLED,
+                self::KEY_SPEED,
+                self::KEY_LOGO_SIZE,
+                self::KEY_BG_MODE,
+                self::KEY_BG_COLOR_1,
+                self::KEY_BG_COLOR_2,
+                self::KEY_BG_ANGLE,
+            ];
             $rows = CompanySetting::query()
                 ->anyCompany()
                 ->where('company_id', $id)
@@ -131,6 +186,21 @@ final class PreloaderCatalog
                 $variant = $defaults['variant'];
             }
 
+            $bgMode = (string) ($valores[self::KEY_BG_MODE] ?? $defaults['bg_mode']);
+            if (! in_array($bgMode, ['solid', 'gradient'], true)) {
+                $bgMode = $defaults['bg_mode'];
+            }
+
+            $bgColor1 = (string) ($valores[self::KEY_BG_COLOR_1] ?? $defaults['bg_color_1']);
+            if (! preg_match('/^#[0-9a-fA-F]{6}$/', $bgColor1)) {
+                $bgColor1 = $defaults['bg_color_1'];
+            }
+
+            $bgColor2 = (string) ($valores[self::KEY_BG_COLOR_2] ?? $defaults['bg_color_2']);
+            if (! preg_match('/^#[0-9a-fA-F]{6}$/', $bgColor2)) {
+                $bgColor2 = $defaults['bg_color_2'];
+            }
+
             return [
                 'variant' => $variant,
                 'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
@@ -141,6 +211,11 @@ final class PreloaderCatalog
                     ? filter_var($valores[self::KEY_ENABLED], FILTER_VALIDATE_BOOLEAN)
                     : $defaults['enabled'],
                 'speed' => max(25, min(200, (int) ($valores[self::KEY_SPEED] ?? $defaults['speed']))),
+                'logo_size' => max(24, min(140, (int) ($valores[self::KEY_LOGO_SIZE] ?? $defaults['logo_size']))),
+                'bg_mode' => $bgMode,
+                'bg_color_1' => strtolower($bgColor1),
+                'bg_color_2' => strtolower($bgColor2),
+                'bg_angle' => max(0, min(360, (int) ($valores[self::KEY_BG_ANGLE] ?? $defaults['bg_angle']))),
             ];
         };
 
@@ -155,14 +230,32 @@ final class PreloaderCatalog
         }
     }
 
-    public static function save(int $companyId, string $variant, string $label, bool $showBrand, bool $enabled, int $speed = 100): void
-    {
+    public static function save(
+        int $companyId,
+        string $variant,
+        string $label,
+        bool $showBrand,
+        bool $enabled,
+        int $speed = 100,
+        int $logoSize = 48,
+        string $bgMode = 'gradient',
+        string $bgColor1 = '#05160c',
+        string $bgColor2 = '#000000',
+        int $bgAngle = 160,
+    ): void {
+        $c1 = preg_match('/^#[0-9a-fA-F]{6}$/', $bgColor1) ? strtolower($bgColor1) : self::DEFAULTS['bg_color_1'];
+        $c2 = preg_match('/^#[0-9a-fA-F]{6}$/', $bgColor2) ? strtolower($bgColor2) : self::DEFAULTS['bg_color_2'];
         $pares = [
             self::KEY_VARIANT => array_key_exists($variant, self::VARIANTES) ? $variant : 'orbital-gold',
             self::KEY_LABEL => trim($label) !== '' ? trim($label) : 'Carregando ambiente operacional…',
             self::KEY_SHOW_BRAND => $showBrand ? '1' : '0',
             self::KEY_ENABLED => $enabled ? '1' : '0',
             self::KEY_SPEED => (string) max(25, min(200, $speed)),
+            self::KEY_LOGO_SIZE => (string) max(24, min(140, $logoSize)),
+            self::KEY_BG_MODE => in_array($bgMode, ['solid', 'gradient'], true) ? $bgMode : 'gradient',
+            self::KEY_BG_COLOR_1 => $c1,
+            self::KEY_BG_COLOR_2 => $c2,
+            self::KEY_BG_ANGLE => (string) max(0, min(360, $bgAngle)),
         ];
 
         $agora = now();
@@ -177,7 +270,7 @@ final class PreloaderCatalog
             ];
         }
 
-        // 1 único round-trip no TiDB/MySQL em vez de 10 queries separadas.
+        // 1 único round-trip no TiDB/MySQL em vez de múltiplas queries separadas.
         CompanySetting::query()->anyCompany()->upsert($rows, ['company_id', 'key'], ['value', 'updated_at']);
         CompanySetting::flushCompanyCache($companyId);
         self::forgetCache($companyId);
@@ -187,7 +280,18 @@ final class PreloaderCatalog
     {
         $id = self::resolveCompanyId($companyId) ?? $companyId;
         CompanySetting::query()->anyCompany()->where('company_id', $id)
-            ->whereIn('key', [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED])
+            ->whereIn('key', [
+                self::KEY_VARIANT,
+                self::KEY_LABEL,
+                self::KEY_SHOW_BRAND,
+                self::KEY_ENABLED,
+                self::KEY_SPEED,
+                self::KEY_LOGO_SIZE,
+                self::KEY_BG_MODE,
+                self::KEY_BG_COLOR_1,
+                self::KEY_BG_COLOR_2,
+                self::KEY_BG_ANGLE,
+            ])
             ->delete();
         CompanySetting::flushCompanyCache($id);
         self::forgetCache($id);

@@ -2875,6 +2875,17 @@
     height: 3.4rem;
 }
 
+.nf-preloader--full .nf-preloader-stage {
+    width: var(--nf-preloader-stage, 4.5rem);
+    height: var(--nf-preloader-stage, 4.5rem);
+}
+
+.nf-preloader--full .nf-preloader-brand img {
+    width: var(--nf-preloader-logo, 48px) !important;
+    height: var(--nf-preloader-logo, 48px) !important;
+    object-fit: contain;
+}
+
 .nf-preloader-ring {
     position: absolute;
     inset: 0;
