@@ -5,7 +5,18 @@
     title="Assinatura e Planos"
     subtitle="Escolha o plano ideal para liberar os módulos operacionais da sua empresa."
     :trilha="['Assinatura' => null]"
+    modulo="financeiro"
 >
+    @php
+        $kpisAssinatura = [
+            ['label' => 'Plano atual', 'value' => $empresa?->plan?->name ?? 'Pendente', 'hint' => $empresa?->name ?? 'Empresa', 'icon' => 'fa-solid fa-crown', 'tone' => $acessoLiberado ? 'done' : 'waiting'],
+            ['label' => 'Status', 'value' => StatusCatalog::label('subscription', (string) ($empresa?->subscription_status ?? 'pending_payment')), 'hint' => 'Validado no servidor', 'icon' => 'fa-solid fa-shield-halved', 'tone' => $acessoLiberado ? 'done' : 'canceled'],
+            ['label' => 'Validade', 'value' => $empresa?->expires_at ? Formatters::date($empresa->expires_at) : 'Sem termo', 'hint' => 'Renovação via gateway', 'icon' => 'fa-regular fa-calendar', 'tone' => 'open'],
+            ['label' => 'Pagamentos', 'value' => $pagamentos->count(), 'hint' => 'Registros desta empresa', 'icon' => 'fa-solid fa-receipt', 'tone' => 'progress'],
+        ];
+    @endphp
+
+    <x-ui.kpi-strip :items="$kpisAssinatura" variant="financial" />
     @unless ($acessoLiberado)
         <x-ui.card>
             <x-ui.state

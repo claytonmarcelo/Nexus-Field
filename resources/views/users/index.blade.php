@@ -1,11 +1,25 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $usrPag = $contas->getCollection();
+    $usrAtivas = $usrPag->where('status', 'active')->count();
+    $usrTec = $usrPag->filter(static fn ($u): bool => $u->technician !== null)->count();
+    $kpisUsuarios = [
+        ['label' => 'Contas na folha', 'value' => $contas->total(), 'hint' => 'Usuários sob os filtros ativos', 'icon' => 'fa-solid fa-users-gear', 'tone' => 'open'],
+        ['label' => 'Limite do plano', 'value' => $teto !== null ? $teto : 'Ilimitado', 'hint' => 'Teto contratado pela empresa', 'icon' => 'fa-solid fa-gauge', 'tone' => 'progress'],
+        ['label' => 'Ativas (página)', 'value' => $usrAtivas, 'hint' => 'Com login liberado no sistema', 'icon' => 'fa-solid fa-user-check', 'tone' => 'done'],
+        ['label' => 'Com ficha técnica', 'value' => $usrTec, 'hint' => 'Vinculadas à operação de campo', 'icon' => 'fa-solid fa-helmet-safety', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Usuários"
     subtitle="Folha de ponto do acesso: quem entra nesta empresa, com que papéis e pela última vez quando."
     :trilha="['Gestão' => null, 'Usuários' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisUsuarios" variant="governance" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $contas->total() }} {{ $contas->total() === 1 ? 'conta ativa na folha' : 'contas na folha' }}

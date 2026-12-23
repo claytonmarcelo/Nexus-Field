@@ -14,6 +14,7 @@
     title="Agenda"
     :subtitle="$rotuloAlcance"
     :trilha="['Operação' => null, 'Agenda' => null]"
+    modulo="operacao"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

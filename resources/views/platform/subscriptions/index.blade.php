@@ -5,71 +5,64 @@
     title="Assinaturas da Plataforma"
     subtitle="Indicadores de receita recorrente (MRR), gestão de empresas assinantes, suspensão e webhooks."
     :trilha="['Plataforma' => route('platform.plans.index'), 'Assinaturas' => null]"
+    modulo="financeiro"
 >
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card nf-kpi tone-done h-100">
-                <div class="card-body">
-                    <div class="d-flex gap-3 align-items-start">
-                        <span class="nf-icon-tile tone-done" aria-hidden="true">
-                            <i class="fa-solid fa-chart-line"></i>
-                        </span>
-                        <div class="flex-grow-1 nf-kpi-body">
-                            <p class="nf-kpi-label mb-1">Receita recorrente mensal (MRR)</p>
-                            <p class="nf-kpi-value nf-kpi-value-money mb-0">{{ Formatters::money($resumo['mrr']) }}</p>
-                            <p class="nf-kpi-hint mb-0 mt-2">Assinaturas ativas e em carência</p>
-                        </div>
+    <div class="nf-kpi-grid is-top-strip mb-4">
+        <div class="card nf-kpi tone-done">
+            <div class="card-body">
+                <div class="d-flex gap-3 align-items-start">
+                    <span class="nf-icon-tile tone-done" aria-hidden="true">
+                        <i class="fa-solid fa-chart-line"></i>
+                    </span>
+                    <div class="flex-grow-1 nf-kpi-body">
+                        <p class="nf-kpi-label mb-1">Receita recorrente mensal (MRR)</p>
+                        <p class="nf-kpi-value nf-kpi-value-money mb-0">{{ Formatters::money($resumo['mrr']) }}</p>
+                        <p class="nf-kpi-hint mb-0 mt-2">Assinaturas ativas e em carência</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card nf-kpi tone-open h-100">
-                <div class="card-body">
-                    <div class="d-flex gap-3 align-items-start">
-                        <span class="nf-icon-tile tone-open" aria-hidden="true">
-                            <i class="fa-solid fa-sack-dollar"></i>
-                        </span>
-                        <div class="flex-grow-1 nf-kpi-body">
-                            <p class="nf-kpi-label mb-1">Receita (30 dias)</p>
-                            <p class="nf-kpi-value nf-kpi-value-money mb-0">{{ Formatters::money($resumo['receita_30d']) }}</p>
-                            <p class="nf-kpi-hint mb-0 mt-2">{{ $resumo['pagamentos_30d'] }} pagamento(s) aprovado(s)</p>
-                        </div>
+        <div class="card nf-kpi tone-open">
+            <div class="card-body">
+                <div class="d-flex gap-3 align-items-start">
+                    <span class="nf-icon-tile tone-open" aria-hidden="true">
+                        <i class="fa-solid fa-sack-dollar"></i>
+                    </span>
+                    <div class="flex-grow-1 nf-kpi-body">
+                        <p class="nf-kpi-label mb-1">Receita (30 dias)</p>
+                        <p class="nf-kpi-value nf-kpi-value-money mb-0">{{ Formatters::money($resumo['receita_30d']) }}</p>
+                        <p class="nf-kpi-hint mb-0 mt-2">{{ $resumo['pagamentos_30d'] }} pagamento(s) aprovado(s)</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card nf-kpi tone-waiting h-100">
-                <div class="card-body">
-                    <div class="d-flex gap-3 align-items-start">
-                        <span class="nf-icon-tile tone-waiting" aria-hidden="true">
-                            <i class="fa-solid fa-building-circle-check"></i>
-                        </span>
-                        <div class="flex-grow-1 nf-kpi-body">
-                            <p class="nf-kpi-label mb-1">Assinaturas ativas</p>
-                            <p class="nf-kpi-value mb-0">{{ $resumo['ativas'] }}</p>
-                            <p class="nf-kpi-hint mb-0 mt-2">{{ $resumo['pendentes'] }} aguardando · {{ $resumo['risco'] }} em risco</p>
-                        </div>
+        <div class="card nf-kpi tone-waiting">
+            <div class="card-body">
+                <div class="d-flex gap-3 align-items-start">
+                    <span class="nf-icon-tile tone-waiting" aria-hidden="true">
+                        <i class="fa-solid fa-building-circle-check"></i>
+                    </span>
+                    <div class="flex-grow-1 nf-kpi-body">
+                        <p class="nf-kpi-label mb-1">Assinaturas ativas</p>
+                        <p class="nf-kpi-value mb-0">{{ $resumo['ativas'] }}</p>
+                        <p class="nf-kpi-hint mb-0 mt-2">{{ $resumo['pendentes'] }} aguardando · {{ $resumo['risco'] }} em risco</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card nf-kpi tone-{{ $resumo['webhooks_falha'] > 0 ? 'canceled' : 'progress' }} h-100">
-                <div class="card-body">
-                    <div class="d-flex gap-3 align-items-start">
-                        <span class="nf-icon-tile tone-{{ $resumo['webhooks_falha'] > 0 ? 'canceled' : 'progress' }}" aria-hidden="true">
-                            <i class="fa-solid fa-bolt"></i>
-                        </span>
-                        <div class="flex-grow-1 nf-kpi-body">
-                            <p class="nf-kpi-label mb-1">Webhooks recentes</p>
-                            <p class="nf-kpi-value mb-0">{{ $resumo['webhooks_total'] }}</p>
-                            <p class="nf-kpi-hint mb-0 mt-2">{{ $resumo['webhooks_falha'] }} com falha ou pendente</p>
-                        </div>
+        <div class="card nf-kpi tone-{{ $resumo['webhooks_falha'] > 0 ? 'canceled' : 'progress' }}">
+            <div class="card-body">
+                <div class="d-flex gap-3 align-items-start">
+                    <span class="nf-icon-tile tone-{{ $resumo['webhooks_falha'] > 0 ? 'canceled' : 'progress' }}" aria-hidden="true">
+                        <i class="fa-solid fa-bolt"></i>
+                    </span>
+                    <div class="flex-grow-1 nf-kpi-body">
+                        <p class="nf-kpi-label mb-1">Webhooks recentes</p>
+                        <p class="nf-kpi-value mb-0">{{ $resumo['webhooks_total'] }}</p>
+                        <p class="nf-kpi-hint mb-0 mt-2">{{ $resumo['webhooks_falha'] }} com falha ou pendente</p>
                     </div>
                 </div>
             </div>

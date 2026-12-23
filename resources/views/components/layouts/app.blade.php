@@ -5,6 +5,7 @@
     'title',
     'subtitle' => null,
     'trilha' => [],
+    'modulo' => 'geral',
 ])
 
 @php($usuario = auth()->user())
@@ -21,7 +22,7 @@
         <x-app.sidebar :user="$usuario" />
         <x-app.navbar :user="$usuario" />
 
-        <main class="app-main" id="conteudo">
+        <main class="app-main" id="conteudo" data-nf-module="{{ $modulo }}">
             <x-app.content-header :title="$title" :subtitle="$subtitle" :trilha="$trilha" />
 
             <div class="app-content">

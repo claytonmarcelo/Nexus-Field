@@ -2,11 +2,25 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $prodPag = $produtos->getCollection();
+    $prodAbaixo = $prodPag->filter(static fn ($p): bool => (float) $p->reorder_point > 0 && (float) $p->central_balance < (float) $p->reorder_point)->count();
+    $prodMedia = $prodPag->isNotEmpty() ? (float) $prodPag->avg('price') : 0.0;
+    $kpisProdutos = [
+        ['label' => 'Produtos cadastrados', 'value' => $produtos->total(), 'hint' => 'SKUs no catálogo filtrado', 'icon' => 'fa-solid fa-boxes-stacked', 'tone' => 'open'],
+        ['label' => 'Abaixo do ponto (página)', 'value' => $prodAbaixo, 'hint' => 'Itens que pedem reposição', 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => $prodAbaixo > 0 ? 'canceled' : 'done'],
+        ['label' => 'Preço médio (página)', 'value' => Formatters::money($prodMedia), 'hint' => 'Valor de venda nas linhas exibidas', 'icon' => 'fa-solid fa-barcode', 'tone' => 'done'],
+        ['label' => 'Unidades de medida', 'value' => count($unidades), 'hint' => 'Tipos ativos no catálogo', 'icon' => 'fa-solid fa-ruler-combined', 'tone' => 'progress'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Produtos"
     subtitle="Catálogo do estoque: SKU, custo, preço e o saldo que as movimentações montam no banco."
     :trilha="['Catálogo' => null, 'Produtos' => null]"
+    modulo="catalogo"
 >
+    <x-ui.kpi-strip :items="$kpisProdutos" variant="catalog" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $produtos->total() }} {{ $produtos->total() === 1 ? 'produto cadastrado' : 'produtos cadastrados' }}

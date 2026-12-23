@@ -1,11 +1,25 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $cliPag = $clientes->getCollection();
+    $cliAtivos = $cliPag->where('status', 'active')->count();
+    $cliOrdens = (int) $cliPag->sum('service_orders_count');
+    $kpisClientes = [
+        ['label' => 'Clientes cadastrados', 'value' => $clientes->total(), 'hint' => 'Carteira sob os filtros ativos', 'icon' => 'fa-solid fa-building-user', 'tone' => 'open'],
+        ['label' => 'Ativos (página)', 'value' => $cliAtivos, 'hint' => 'Liberados para novas ordens', 'icon' => 'fa-solid fa-circle-check', 'tone' => 'done'],
+        ['label' => 'Ordens vinculadas', 'value' => $cliOrdens, 'hint' => 'Soma das linhas exibidas', 'icon' => 'fa-solid fa-clipboard-list', 'tone' => 'progress'],
+        ['label' => 'Cidades no filtro', 'value' => count($cidades), 'hint' => 'Praças atendidas pela empresa', 'icon' => 'fa-solid fa-map-location-dot', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Clientes"
     subtitle="Carteira da empresa: quem somos obrigados a atender, com endereço, contato e situação."
     :trilha="['Cadastros' => null, 'Clientes' => null]"
+    modulo="catalogo"
 >
+    <x-ui.kpi-strip :items="$kpisClientes" variant="catalog" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $clientes->total() }} {{ $clientes->total() === 1 ? 'cliente cadastrado' : 'clientes cadastrados' }}

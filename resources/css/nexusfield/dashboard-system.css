@@ -1,14 +1,14 @@
 /*
- * Sistema visual denso/elegante (modelo de dashboard com KPIs, gráficos e
- * tabelas), nas cores originais do NEXUS-FIELD (verde/preto/branco) e nos
- * tokens dark/light existentes. Propaga por componentes compartilhados:
- * cards, KPI, tabelas, sidebar, headers e animações leves em todas as páginas.
+ * Sistema visual executivo do NEXUS-FIELD (cores originais verde/preto/branco).
+ * Dark e Light respeitam integralmente os tokens definidos em tokens.css.
+ * Cada família de módulo (operacao, financeiro, catalogo, governanca) possui
+ * acabamento e anatomia de KPIs próprios, coerentes com a tarefa da página.
  */
 
 :root {
     --nf-radius: .875rem;
     --nf-radius-sm: .625rem;
-    --nf-density-pad: .9rem 1rem;
+    --nf-density-pad: .95rem 1.05rem;
     --nf-ease: cubic-bezier(.22, .61, .36, 1);
 }
 
@@ -22,16 +22,16 @@
     to { stroke-dashoffset: 0; }
 }
 
-@keyframes nf-bar-grow {
-    from { transform: scaleY(0); }
-    to { transform: scaleY(1); }
+@keyframes nf-dot-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .55; transform: scale(.86); }
 }
 
 /* Entrada suave das páginas (conteúdo principal e telas públicas/auth). */
 .app-main .app-content,
 .nf-public main,
 .nf-auth-card {
-    animation: nf-rise .45s var(--nf-ease) both;
+    animation: nf-rise .42s var(--nf-ease) both;
 }
 
 /* Cards: superfície elevada, fio de luz no topo, hover discreto. */
@@ -40,68 +40,752 @@
     border: 1px solid var(--nf-line);
     background: var(--nf-elevated);
     box-shadow: var(--nf-shadow-sm), inset 0 1px 0 var(--nf-sheen);
-    transition: transform .25s var(--nf-ease), box-shadow .25s var(--nf-ease), border-color .25s var(--nf-ease);
+    transition: transform .22s var(--nf-ease), box-shadow .22s var(--nf-ease), border-color .22s var(--nf-ease);
 }
 
 .card:hover {
     transform: translateY(-2px);
     box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
-    border-color: color-mix(in srgb, var(--nf-primary) 35%, var(--nf-line));
+    border-color: color-mix(in srgb, var(--nf-primary) 34%, var(--nf-line));
 }
 
 .card .card-header {
     background: linear-gradient(180deg, var(--nf-tint), transparent);
     border-bottom: 1px solid var(--nf-etch);
-    padding: var(--nf-density-pad);
+    padding: .85rem 1.05rem;
 }
 
 .card .card-body { padding: var(--nf-density-pad); }
 
-/* KPI denso com grade fluida (sem colunas vazias) e barra de acento na cor do tom. */
+/* ------------------------------------------------------------------ *
+ * Dashboard Executivo — Hero, Faixas de KPI e Medalhões Circulares
+ * ------------------------------------------------------------------ */
+.nf-dash-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem 1.25rem;
+    padding: 1rem 1.2rem;
+    margin-bottom: 1rem;
+    border-radius: var(--nf-radius);
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 24%, var(--nf-line));
+    background:
+        radial-gradient(60% 140% at 100% 0%, color-mix(in srgb, var(--nf-primary) 13%, transparent) 0%, transparent 72%),
+        linear-gradient(180deg, var(--nf-tint), transparent 60%),
+        var(--nf-elevated);
+    box-shadow: var(--nf-shadow-sm), inset 0 1px 0 var(--nf-sheen);
+}
+
+.nf-dash-greeting {
+    font-family: var(--nf-font-display);
+    font-size: clamp(1.3rem, 1.05rem + .8vw, 1.75rem);
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    color: var(--nf-text);
+}
+
+.nf-dash-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+.nf-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1.1rem;
+}
+
+.nf-sub-label {
+    font-family: var(--nf-font-mono);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--nf-text-muted);
+}
+
+/* Grades fluidas de KPI (sem colunas vazias em nenhuma quantidade). */
 .nf-kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(15.5rem, 100%), 1fr));
-    gap: 1rem;
+    gap: .95rem;
     align-items: stretch;
 }
+
+.nf-kpi-grid.is-top-strip {
+    grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
+}
+
+.nf-kpi-grid.is-bottom-strip {
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+/* Card KPI executivo limpo (sem barra lateral grossa). */
 .nf-kpi {
     position: relative;
     overflow: hidden;
     height: 100%;
-    min-height: 7.5rem;
+    min-height: 7.25rem;
     display: flex;
     flex-direction: column;
     justify-content: center;
+    background:
+        radial-gradient(80% 100% at 0% 0%, color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 8%, transparent) 0%, transparent 65%),
+        var(--nf-elevated);
 }
+
 .nf-kpi::before {
     content: "";
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 4px;
-    background: var(--nf-gradient-brand);
+    inset: auto 0 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--nf-tone, var(--nf-primary)), transparent 88%);
+    opacity: .42;
+    transition: opacity .22s var(--nf-ease);
 }
-.nf-kpi.tone-canceled::before { background: var(--nf-danger); }
-.nf-kpi.tone-waiting::before { background: var(--nf-warning); }
-.nf-kpi.tone-done::before { background: var(--nf-success); }
-.nf-kpi-value { font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
-.nf-kpi-label { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; color: var(--nf-text-muted); }
+
+.nf-kpi:hover::before {
+    opacity: .95;
+}
+
+.nf-kpi .card-body {
+    padding: 1rem 1.05rem;
+}
+
+.nf-kpi-value {
+    font-size: clamp(1.35rem, 1.05rem + .85vw, 1.75rem);
+    font-weight: 750;
+    letter-spacing: -.025em;
+    line-height: 1.12;
+    font-variant-numeric: tabular-nums;
+}
+
+.nf-kpi-value-money {
+    font-size: clamp(1.12rem, .95rem + .55vw, 1.42rem);
+}
+
+.nf-kpi-label {
+    text-transform: uppercase;
+    letter-spacing: .065em;
+    font-size: .7rem;
+    font-weight: 700;
+    color: var(--nf-text-muted);
+}
+
+/* Medalhão circular luminoso no tom semântico do KPI. */
 .nf-icon-tile {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     border-radius: 999px;
     flex: none;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--nf-primary) 12%, var(--nf-surface));
-    color: var(--nf-primary);
-    transition: transform .25s var(--nf-ease);
+    font-size: 1.1rem;
+    color: var(--nf-tone, var(--nf-primary));
+    background: color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 14%, var(--nf-surface));
+    border: 1px solid color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 32%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 10%, transparent);
+    transition: transform .24s var(--nf-ease), box-shadow .24s var(--nf-ease);
 }
-.card:hover .nf-icon-tile { transform: scale(1.06) rotate(-2deg); }
-.nf-dashboard-section .row > [class*="col-"] > .card { height: 100%; }
+
+.card:hover .nf-icon-tile {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 16%, transparent);
+}
+
+/* ------------------------------------------------------------------ *
+ * Dashboard — Grades Analítica (4 col), Operacional (3 col) e Intel
+ * ------------------------------------------------------------------ */
+.nf-dash-analytics {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .95rem;
+    align-items: stretch;
+}
+
+@media (min-width: 768px) {
+    .nf-dash-analytics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1400px) {
+    .nf-dash-analytics {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.nf-dash-ops {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .95rem;
+    align-items: stretch;
+}
+
+@media (min-width: 1200px) {
+    .nf-dash-ops {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.nf-dash-intel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .95rem;
+    align-items: stretch;
+}
+
+@media (min-width: 1200px) {
+    .nf-dash-intel {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.nf-dash-analytics > .card,
+.nf-dash-ops > .card,
+.nf-dash-intel > .card,
+.nf-dashboard-section .row > [class*="col-"] > .card {
+    height: 100%;
+    min-width: 0;
+}
+
+.nf-dash-analytics > .card .card-body,
+.nf-dash-ops > .card .card-body,
+.nf-dash-intel > .card .card-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.nf-card-cta {
+    margin-top: auto;
+    padding-top: .85rem;
+    display: grid;
+}
+
+.nf-exec-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem .65rem;
+    margin-bottom: .5rem;
+}
+
+.nf-exec-headline strong {
+    font-family: var(--nf-font-display);
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--nf-text);
+}
+
+.nf-exec-headline span {
+    font-size: .78rem;
+    color: var(--nf-text-muted);
+}
+
+/* Principais serviços (barras horizontais verdes com ícone). */
+.nf-top-services {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .75rem;
+}
+
+.nf-top-services li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .25rem .65rem;
+    align-items: center;
+}
+
+.nf-top-services-icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: var(--nf-radius-sm);
+    display: grid;
+    place-items: center;
+    font-size: .8rem;
+    color: var(--nf-primary);
+    background: color-mix(in srgb, var(--nf-primary) 12%, var(--nf-surface));
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 24%, transparent);
+    grid-row: 1 / span 2;
+}
+
+.nf-top-services-name {
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--nf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nf-top-services-val {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--nf-text);
+    white-space: nowrap;
+}
+
+.nf-top-services-bar {
+    grid-column: 2 / span 2;
+    height: .36rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--nf-line) 75%, transparent);
+    overflow: hidden;
+}
+
+.nf-top-services-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    width: var(--nf-svc-w, 0%);
+    background: var(--nf-gradient-brand);
+}
+
+/* Donut dividido com legenda lateral. */
+.nf-donut-split {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-block: auto;
+}
+
+.nf-donut-legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .45rem;
+    min-width: 8.5rem;
+    flex: 1 1 8.5rem;
+}
+
+.nf-donut-legend li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .45rem;
+    font-size: .78rem;
+}
+
+.nf-donut-dot {
+    width: .58rem;
+    height: .58rem;
+    border-radius: 999px;
+    background: var(--nf-tone, var(--nf-primary));
+    flex: none;
+}
+
+.nf-donut-legend-name {
+    color: var(--nf-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nf-donut-legend-val {
+    font-weight: 600;
+    color: var(--nf-text);
+    white-space: nowrap;
+}
+
+/* Lista executiva de relatórios. */
+.nf-report-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .55rem;
+}
+
+.nf-report-list li {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .6rem .75rem;
+    border-radius: var(--nf-radius-sm);
+    border: 1px solid var(--nf-line);
+    background: linear-gradient(180deg, var(--nf-tint), transparent), var(--nf-surface);
+    transition: border-color .18s var(--nf-ease), transform .18s var(--nf-ease);
+}
+
+.nf-report-list li:hover {
+    border-color: color-mix(in srgb, var(--nf-primary) 38%, var(--nf-line));
+    transform: translateX(2px);
+}
+
+.nf-report-icon {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: var(--nf-radius-sm);
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-size: .88rem;
+    color: var(--nf-primary);
+    background: color-mix(in srgb, var(--nf-primary) 13%, var(--nf-surface));
+}
+
+.nf-report-meta {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.nf-report-meta strong {
+    display: block;
+    font-size: .86rem;
+    line-height: 1.25;
+    color: var(--nf-text);
+}
+
+.nf-report-meta span {
+    display: block;
+    font-size: .75rem;
+    color: var(--nf-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Radar de atividade em campo (SVG estilizado esmeralda). */
+.nf-radar-box {
+    position: relative;
+    border-radius: var(--nf-radius-sm);
+    border: 1px solid color-mix(in srgb, var(--nf-primary) 28%, var(--nf-line));
+    background:
+        radial-gradient(60% 80% at 50% 45%, color-mix(in srgb, var(--nf-primary) 16%, transparent) 0%, transparent 72%),
+        var(--nf-surface);
+    overflow: hidden;
+    min-height: 9.5rem;
+    display: grid;
+    place-items: center;
+}
+
+.nf-radar-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 9.5rem;
+    max-height: 12rem;
+}
+
+.nf-radar-grid {
+    stroke: color-mix(in srgb, var(--nf-primary) 20%, var(--nf-line));
+    stroke-width: 1;
+    fill: none;
+}
+
+.nf-radar-ring {
+    stroke: color-mix(in srgb, var(--nf-primary) 30%, transparent);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+    fill: none;
+}
+
+.nf-radar-pin {
+    fill: var(--nf-primary);
+}
+
+.nf-radar-halo {
+    fill: color-mix(in srgb, var(--nf-primary) 28%, transparent);
+    animation: nf-dot-pulse 2.2s ease-in-out infinite;
+    transform-origin: center;
+}
+
+.nf-radar-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+    gap: .55rem;
+    margin-top: .85rem;
+}
+
+.nf-radar-stat {
+    padding: .55rem .65rem;
+    border-radius: var(--nf-radius-sm);
+    border: 1px solid var(--nf-line);
+    background: var(--nf-surface);
+    text-align: center;
+}
+
+.nf-radar-stat strong {
+    display: block;
+    font-size: 1.15rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--nf-text);
+}
+
+.nf-radar-stat span {
+    font-size: .68rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--nf-text-muted);
+}
 
 /* Gráficos SVG existentes ganham traço animado. */
 .nf-exec-line { stroke-dasharray: 1200; animation: nf-draw 1.4s var(--nf-ease) both; }
 .nf-exec-dot { transition: r .2s var(--nf-ease); }
+
+/* ------------------------------------------------------------------ *
+ * KPIs Modulares Diferenciados por Domínio (nf-mod-kpis)
+ * 4 identidades visuais distintas — mesma paleta, anatomia própria.
+ * ------------------------------------------------------------------ */
+.nf-mod-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13.5rem, 100%), 1fr));
+    gap: .85rem;
+    margin-bottom: 1rem;
+    align-items: stretch;
+}
+
+.nf-mod-kpi {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    min-width: 0;
+    padding: .85rem 1rem;
+    border-radius: var(--nf-radius);
+    border: 1px solid var(--nf-line);
+    background: var(--nf-elevated);
+    box-shadow: var(--nf-shadow-sm), inset 0 1px 0 var(--nf-sheen);
+    text-decoration: none;
+    color: inherit;
+    transition: transform .2s var(--nf-ease), border-color .2s var(--nf-ease), box-shadow .2s var(--nf-ease);
+}
+
+.nf-mod-kpi-link:hover,
+.nf-mod-kpi:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 45%, var(--nf-line));
+    box-shadow: var(--nf-shadow-md), inset 0 1px 0 var(--nf-sheen);
+    color: inherit;
+}
+
+.nf-mod-kpi-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--nf-tone, var(--nf-primary));
+    background: var(--nf-tone-soft, color-mix(in srgb, var(--nf-primary) 12%, var(--nf-surface)));
+    transition: transform .2s var(--nf-ease);
+}
+
+.nf-mod-kpi:hover .nf-mod-kpi-icon {
+    transform: scale(1.05);
+}
+
+.nf-mod-kpi-body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.nf-mod-kpi-label {
+    margin: 0 0 .2rem;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--nf-text-muted);
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.nf-mod-kpi-value-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .3rem .55rem;
+}
+
+.nf-mod-kpi-value {
+    margin: 0;
+    font-size: 1.32rem;
+    font-weight: 750;
+    line-height: 1.15;
+    color: var(--nf-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.nf-mod-kpi-badge {
+    font-size: .68rem;
+    font-weight: 700;
+    padding: .1rem .45rem;
+    border-radius: 999px;
+    color: var(--nf-tone, var(--nf-primary));
+    background: color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 14%, transparent);
+    white-space: nowrap;
+}
+
+.nf-mod-kpi-hint {
+    margin: .22rem 0 0;
+    font-size: .76rem;
+    line-height: 1.3;
+    color: var(--nf-text-muted);
+}
+
+/* 1) OPERAÇÃO — Telemetria horizontal compacta com faixa inferior no tom */
+.nf-mod-kpis.is-operational .nf-mod-kpi {
+    overflow: hidden;
+    padding: .78rem .95rem;
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 5%, transparent), transparent 65%),
+        var(--nf-elevated);
+}
+
+.nf-mod-kpis.is-operational .nf-mod-kpi::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: var(--nf-tone, var(--nf-primary));
+    opacity: .75;
+}
+
+.nf-mod-kpis.is-operational .nf-mod-kpi-icon {
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 30%, transparent);
+    font-size: .92rem;
+}
+
+.nf-mod-kpis.is-operational .nf-mod-kpi-label {
+    font-family: var(--nf-font-mono);
+    letter-spacing: .08em;
+}
+
+/* 2) FINANCEIRO & COMERCIAL — Cartão contábil vertical com borda superior fina */
+.nf-mod-kpis.is-financial {
+    grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
+}
+
+.nf-mod-kpis.is-financial .nf-mod-kpi {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
+    padding: 1rem 1.1rem;
+    border-top: 2px solid var(--nf-tone, var(--nf-primary));
+    background:
+        linear-gradient(180deg, var(--nf-tint), transparent 55%),
+        var(--nf-elevated);
+}
+
+.nf-mod-kpis.is-financial .nf-mod-kpi-icon {
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: var(--nf-radius-sm);
+    font-size: .88rem;
+}
+
+.nf-mod-kpis.is-financial .nf-mod-kpi-value {
+    font-family: var(--nf-font-display);
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -.02em;
+}
+
+.nf-mod-kpis.is-financial .nf-mod-kpi-hint {
+    margin-top: .5rem;
+    padding-top: .45rem;
+    border-top: 1px solid var(--nf-etch);
+}
+
+/* 3) CATÁLOGO & CADASTROS — Cartão diretório compacto com ícone quadrado suave */
+.nf-mod-kpis.is-catalog .nf-mod-kpi {
+    padding: .75rem .9rem;
+    border-radius: var(--nf-radius-sm);
+    border-style: solid;
+    background: var(--nf-surface);
+}
+
+.nf-mod-kpis.is-catalog .nf-mod-kpi:hover {
+    border-style: solid;
+    background: var(--nf-elevated);
+}
+
+.nf-mod-kpis.is-catalog .nf-mod-kpi-icon {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: .65rem;
+    border: 1px solid var(--nf-line);
+    font-size: 1rem;
+}
+
+.nf-mod-kpis.is-catalog .nf-mod-kpi-value {
+    font-size: 1.25rem;
+}
+
+/* 4) GOVERNANÇA & PLATAFORMA — Instrumento técnico com ponto indicador pulsante */
+.nf-mod-kpis.is-governance .nf-mod-kpi {
+    padding: .8rem .95rem;
+    background:
+        repeating-linear-gradient(
+            90deg,
+            transparent,
+            transparent 23px,
+            color-mix(in srgb, var(--nf-line) 24%, transparent) 24px
+        ),
+        var(--nf-surface);
+    border-left: 2px solid var(--nf-tone, var(--nf-primary));
+}
+
+.nf-mod-kpis.is-governance .nf-mod-kpi-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .5rem;
+    font-size: .9rem;
+}
+
+.nf-mod-kpis.is-governance .nf-mod-kpi-label {
+    font-family: var(--nf-font-mono);
+    font-size: .66rem;
+    letter-spacing: .09em;
+}
+
+.nf-mod-dot {
+    width: .48rem;
+    height: .48rem;
+    border-radius: 999px;
+    background: var(--nf-tone, var(--nf-primary));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nf-tone, var(--nf-primary)) 22%, transparent);
+    animation: nf-dot-pulse 2.4s ease-in-out infinite;
+    flex: none;
+}
+
+/* Diferenciação sutil por contexto de módulo na casca autenticada. */
+.app-main[data-nf-module="operacao"] .app-content-header {
+    border-bottom-color: color-mix(in srgb, var(--nf-primary) 32%, var(--nf-line));
+}
+
+.app-main[data-nf-module="financeiro"] .app-content-header {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--nf-success) 7%, transparent), transparent 60%);
+}
+
+.app-main[data-nf-module="catalogo"] .nf-filters {
+    border-radius: var(--nf-radius-sm);
+    background: var(--nf-surface);
+}
+
+.app-main[data-nf-module="governanca"] .app-content-header {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--nf-info) 6%, transparent), transparent 55%);
+}
+
+.app-main[data-nf-module="governanca"] .card {
+    border-radius: var(--nf-radius-sm);
+}
 
 /* Tabelas densas e legíveis nos dois temas. */
 .table {
@@ -137,9 +821,9 @@
 }
 
 /* Headers de página/seção e ações rápidas. */
-.nf-dashboard-section { animation: nf-rise .5s var(--nf-ease) both; }
-.nf-dashboard-section:nth-of-type(2) { animation-delay: .06s; }
-.nf-dashboard-section:nth-of-type(3) { animation-delay: .12s; }
+.nf-dashboard-section { animation: nf-rise .48s var(--nf-ease) both; }
+.nf-dashboard-section:nth-of-type(2) { animation-delay: .05s; }
+.nf-dashboard-section:nth-of-type(3) { animation-delay: .1s; }
 .nf-dashboard-section-title { font-weight: 750; letter-spacing: -.015em; }
 .nf-quick-actions .btn, .btn {
     border-radius: var(--nf-radius-sm);

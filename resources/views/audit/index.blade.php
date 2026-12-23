@@ -1,10 +1,21 @@
 @use('App\Support\Formatters')
 
+@php
+    $kpisAuditoria = [
+        ['label' => 'Atos registrados', 'value' => $atos->total(), 'hint' => 'Eventos sob os filtros ativos', 'icon' => 'fa-solid fa-shield-cat', 'tone' => 'open'],
+        ['label' => 'Integridade', 'value' => 'Append-only', 'hint' => 'Sem edição ou exclusão por tela', 'icon' => 'fa-solid fa-lock', 'tone' => 'done'],
+        ['label' => 'Entidades auditáveis', 'value' => count($entidades), 'hint' => 'Módulos cobertos no filtro', 'icon' => 'fa-solid fa-cubes', 'tone' => 'progress'],
+        ['label' => 'Contas na trilha', 'value' => count($quem), 'hint' => 'Autores disponíveis para busca', 'icon' => 'fa-solid fa-user-clock', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Auditoria"
     subtitle="O que cada conta fez nesta empresa, quando, de onde e o que mudou. A trilha não se edita por tela: só se consulta."
     :trilha="['Gestão' => null, 'Auditoria' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisAuditoria" variant="governance" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $atos->total() }} {{ $atos->total() === 1 ? 'ato registrado' : 'atos registrados' }}

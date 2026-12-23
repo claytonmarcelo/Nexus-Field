@@ -1,11 +1,25 @@
 @use('App\Support\Formatters')
 @use('App\Support\StatusCatalog')
 
+@php
+    $tecPag = $tecnicos->getCollection();
+    $tecDisp = $tecPag->where('status', 'available')->count();
+    $tecGps = $tecPag->filter(static fn ($t): bool => $t->last_location_at !== null)->count();
+    $kpisTecnicos = [
+        ['label' => 'Técnicos na escala', 'value' => $tecnicos->total(), 'hint' => 'Equipe sob os filtros ativos', 'icon' => 'fa-solid fa-helmet-safety', 'tone' => 'open'],
+        ['label' => 'Disponíveis (página)', 'value' => $tecDisp, 'hint' => 'Prontos para novas ordens', 'icon' => 'fa-solid fa-user-check', 'tone' => 'done'],
+        ['label' => 'Com GPS recente', 'value' => $tecGps, 'hint' => 'Localização lida na página', 'icon' => 'fa-solid fa-location-crosshairs', 'tone' => 'progress'],
+        ['label' => 'Regiões cadastradas', 'value' => count($regioes), 'hint' => 'Áreas de cobertura da equipe', 'icon' => 'fa-solid fa-map', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Técnicos"
     subtitle="Quem atende em campo: escala, região, especialidade e a última localização medida."
     :trilha="['Cadastros' => null, 'Técnicos' => null]"
+    modulo="catalogo"
 >
+    <x-ui.kpi-strip :items="$kpisTecnicos" variant="catalog" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $tecnicos->total() }} {{ $tecnicos->total() === 1 ? 'técnico na escala' : 'técnicos na escala' }}

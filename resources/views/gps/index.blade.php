@@ -1,12 +1,20 @@
 @php
     $dados = json_encode($tecnicos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $kpisGps = [
+        ['label' => 'Técnicos no mapa', 'value' => count($tecnicos), 'hint' => 'Equipes com rota ou sinal recente', 'icon' => 'fa-solid fa-helmet-safety', 'tone' => 'open'],
+        ['label' => 'Pontos registrados', 'value' => $totalRotas, 'hint' => 'Coordenadas gravadas no percurso', 'icon' => 'fa-solid fa-map-pin', 'tone' => 'progress'],
+        ['label' => 'Atualização ao vivo', 'value' => '15 s', 'hint' => 'Consulta automática em tempo real', 'icon' => 'fa-solid fa-satellite-dish', 'tone' => 'done'],
+        ['label' => 'Aplicativo de Campo', 'value' => 'PWA', 'hint' => 'Check-in mobile com GPS integrado', 'icon' => 'fa-solid fa-mobile-screen-button', 'tone' => 'waiting', 'href' => route('field.app')],
+    ];
 @endphp
 
 <x-layouts.app
     title="Mapa GPS"
     subtitle="Quem está em campo e por onde passou: a posição e a rota lidas do banco desta empresa."
     :trilha="['Operação' => null, 'Mapa GPS' => null]"
+    modulo="operacao"
 >
+    <x-ui.kpi-strip :items="$kpisGps" variant="operational" />
     <div class="nf-gps" data-nf-gps
         data-nf-gps-dados="{{ $dados }}"
         data-nf-gps-url="{{ $rotaCompartilhamento }}"

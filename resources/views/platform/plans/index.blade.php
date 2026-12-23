@@ -1,10 +1,21 @@
 @use('App\Support\Formatters')
 
+@php
+    $kpisPlanos = [
+        ['label' => 'Planos cadastrados', 'value' => $planos->count(), 'hint' => 'Catálogo comercial da plataforma', 'icon' => 'fa-solid fa-tags', 'tone' => 'open'],
+        ['label' => 'Planos ativos', 'value' => $planos->where('is_active', true)->count(), 'hint' => 'Disponíveis na vitrine e checkout', 'icon' => 'fa-solid fa-circle-check', 'tone' => 'done'],
+        ['label' => 'Empresas vinculadas', 'value' => (int) $planos->sum('companies_count'), 'hint' => 'Total distribuído entre os planos', 'icon' => 'fa-solid fa-building', 'tone' => 'progress'],
+        ['label' => 'Maior mensalidade', 'value' => Formatters::money((float) ($planos->max('price_monthly') ?? 0)), 'hint' => 'Teto comercial vigente', 'icon' => 'fa-solid fa-arrow-trend-up', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Planos da Plataforma"
     subtitle="Gerencie preços, níveis, cores dentro da paleta NEXUS-FIELD, limites e módulos liberados por plano."
     :trilha="['Plataforma' => route('platform.plans.index'), 'Planos' => null]"
+    modulo="financeiro"
 >
+    <x-ui.kpi-strip :items="$kpisPlanos" variant="financial" />
     <div class="mb-3 d-flex flex-wrap gap-2">
         <x-ui.button :href="route('platform.plans.create')" variant="primary" size="sm" icon="fa-solid fa-plus">
             Novo plano

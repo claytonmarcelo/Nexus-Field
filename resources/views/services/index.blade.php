@@ -2,11 +2,25 @@
 @use('App\Support\StatusCatalog')
 @use('Illuminate\Support\Str')
 
+@php
+    $srvPag = $servicos->getCollection();
+    $srvMedia = $srvPag->isNotEmpty() ? (float) $srvPag->avg('price') : 0.0;
+    $srvOrdens = (int) $srvPag->sum('service_orders_count');
+    $kpisServicos = [
+        ['label' => 'Serviços cadastrados', 'value' => $servicos->total(), 'hint' => 'Itens no catálogo filtrado', 'icon' => 'fa-solid fa-screwdriver-wrench', 'tone' => 'open'],
+        ['label' => 'Categorias', 'value' => count($categorias), 'hint' => 'Grupos disponíveis no filtro', 'icon' => 'fa-solid fa-layer-group', 'tone' => 'waiting'],
+        ['label' => 'Preço médio (página)', 'value' => Formatters::money($srvMedia), 'hint' => 'Média simples das linhas exibidas', 'icon' => 'fa-solid fa-tag', 'tone' => 'done'],
+        ['label' => 'Ordens vinculadas', 'value' => $srvOrdens, 'hint' => 'Uso acumulado na página', 'icon' => 'fa-solid fa-clipboard-check', 'tone' => 'progress'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Serviços"
     subtitle="O que esta empresa cobra: preço, duração estimada e o grupo a que o serviço pertence."
     :trilha="['Catálogo' => null, 'Serviços' => null]"
+    modulo="catalogo"
 >
+    <x-ui.kpi-strip :items="$kpisServicos" variant="catalog" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $servicos->total() }} {{ $servicos->total() === 1 ? 'serviço cadastrado' : 'serviços cadastrados' }}

@@ -2,6 +2,7 @@
     title="CMS & Site Público"
     subtitle="Controle visual do Preloader com 9 animações, telas de acesso, vitrine, preços e identidade da plataforma."
     :trilha="['Administração & Sistema' => route('platform.cms.index'), $abas[$aba] => null]"
+    modulo="governanca"
 >
     <div class="nf-cms-head">
         <div><p class="nf-cms-eyebrow mb-0">Administração · CMS &amp; Identidade</p>

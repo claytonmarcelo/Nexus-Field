@@ -8,13 +8,25 @@
     $rotuloAlcance = $restrito
         ? 'Os chamados que são seus aparecem aqui — nada mais sai do banco.'
         : 'A voz do cliente registrada: o que foi relatado, o que está sendo atendido e o que venceu o prazo.';
+    $chPagina = $chamados->getCollection();
+    $chCriticos = $chPagina->whereIn('priority', ['high', 'urgent'])->count();
+    $chVencidos = $chPagina->filter(static fn ($c): bool => $c->prazoVencido())->count();
+    $chNotas = (int) $chPagina->sum('comments_count');
+    $kpisChamados = [
+        ['label' => 'Chamados encontrados', 'value' => $chamados->total(), 'hint' => 'Protocolos sob os filtros atuais', 'icon' => 'fa-regular fa-life-ring', 'tone' => 'open'],
+        ['label' => 'Alta / urgente (página)', 'value' => $chCriticos, 'hint' => 'Prioridade elevada na fila exibida', 'icon' => 'fa-solid fa-fire', 'tone' => $chCriticos > 0 ? 'waiting' : 'done'],
+        ['label' => 'Prazo vencido (página)', 'value' => $chVencidos, 'hint' => 'Fora do SLA previsto pela prioridade', 'icon' => 'fa-solid fa-clock', 'tone' => $chVencidos > 0 ? 'canceled' : 'done'],
+        ['label' => 'Notas registradas', 'value' => $chNotas, 'hint' => 'Interações somadas nas linhas exibidas', 'icon' => 'fa-regular fa-comments', 'tone' => 'progress'],
+    ];
 @endphp
 
 <x-layouts.app
     title="Chamados"
     :subtitle="$rotuloAlcance"
     :trilha="['Operação' => null, 'Chamados' => null]"
+    modulo="operacao"
 >
+    <x-ui.kpi-strip :items="$kpisChamados" variant="operational" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $chamados->total() }} {{ $chamados->total() === 1 ? 'chamado encontrado' : 'chamados encontrados' }}

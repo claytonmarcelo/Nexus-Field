@@ -1,8 +1,19 @@
+@php
+    $kpisStatus = [
+        ['label' => 'Banco de dados', 'value' => $bancoOk ? $latenciaMs.' ms' : 'Erro', 'hint' => $bancoOk ? 'Conexão operacional' : 'Falha na verificação', 'icon' => 'fa-solid fa-database', 'tone' => $bancoOk ? 'done' : 'canceled'],
+        ['label' => 'Empresas ativas', 'value' => $metricas['empresas_ativas'], 'hint' => $metricas['empresas_pendentes'].' aguardando · '.$metricas['empresas_suspensas'].' suspensas', 'icon' => 'fa-solid fa-building-circle-check', 'tone' => 'open'],
+        ['label' => 'Usuários / 2FA', 'value' => $metricas['usuarios_com_2fa'].' / '.$metricas['usuarios_ativos'], 'hint' => 'Contas protegidas com TOTP', 'icon' => 'fa-solid fa-user-shield', 'tone' => 'progress'],
+        ['label' => 'Webhooks', 'value' => $metricas['webhooks_total'], 'hint' => $metricas['webhooks_erro'].' com erro registrado', 'icon' => 'fa-solid fa-bolt', 'tone' => $metricas['webhooks_erro'] > 0 ? 'canceled' : 'done'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Status do sistema"
     subtitle="Saúde operacional, conectividade com o banco de dados, postura de segurança e ações de manutenção."
     :trilha="['Plataforma' => route('platform.plans.index'), 'Status do sistema' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisStatus" variant="governance" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             @if ($bancoOk)

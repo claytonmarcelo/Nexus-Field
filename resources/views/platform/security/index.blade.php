@@ -1,10 +1,21 @@
 @use('App\Support\Formatters')
 
+@php
+    $kpisSeguranca = [
+        ['label' => 'Defesas ativas', 'value' => count($defesas), 'hint' => 'Verificadas no runtime atual', 'icon' => 'fa-solid fa-shield-halved', 'tone' => 'done'],
+        ['label' => 'Criptografia', 'value' => 'AES-256', 'hint' => 'Cofre versionado GCM', 'icon' => 'fa-solid fa-lock', 'tone' => 'open'],
+        ['label' => 'Trilha de auditoria', 'value' => 'Append-only', 'hint' => 'Imutável com mascaramento PII', 'icon' => 'fa-solid fa-fingerprint', 'tone' => 'progress'],
+        ['label' => 'Eventos recentes', 'value' => $auditorias->count(), 'hint' => 'Últimos atos registrados', 'icon' => 'fa-solid fa-list-check', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Segurança & Proteção"
     subtitle="Centro de blindagem do NEXUS-FIELD: controles ativos contra invasão, força bruta, vazamento de dados e abuso."
     :trilha="['Plataforma' => route('platform.plans.index'), 'Segurança & Proteção' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisSeguranca" variant="governance" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             <span class="nf-status nf-status-done">Blindagem ativa</span>

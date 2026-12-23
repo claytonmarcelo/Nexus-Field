@@ -7,13 +7,25 @@
     $rotuloAlcance = $restrito
         ? 'As ordens que são suas aparecem aqui — nada mais sai do banco.'
         : 'A operação da empresa: o que está aberto, o que está em campo e o que venceu.';
+    $osPagina = $ordens->getCollection();
+    $osAbertasPag = $osPagina->whereIn('status', ['open', 'in_progress', 'on_hold'])->count();
+    $osVencidasPag = $osPagina->filter(static fn ($o): bool => in_array($o->status, ['open', 'in_progress'], true) && $o->scheduled_ends_at !== null && $o->scheduled_ends_at->isPast())->count();
+    $osValorPag = (float) $osPagina->sum(static fn ($o): float => (float) ($o->totais()['total'] ?? 0));
+    $kpisOrdens = [
+        ['label' => 'Ordens encontradas', 'value' => $ordens->total(), 'hint' => 'Total conforme os filtros ativos', 'icon' => 'fa-solid fa-clipboard-list', 'tone' => 'open'],
+        ['label' => 'Em aberto (página)', 'value' => $osAbertasPag, 'hint' => 'Abertas, em execução ou em espera', 'icon' => 'fa-solid fa-screwdriver-wrench', 'tone' => 'progress'],
+        ['label' => 'Prazo vencido (página)', 'value' => $osVencidasPag, 'hint' => 'Agendadas e ainda não concluídas', 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => $osVencidasPag > 0 ? 'canceled' : 'done'],
+        ['label' => 'Total na página', 'value' => Formatters::money($osValorPag), 'hint' => 'Soma dos itens das linhas exibidas', 'icon' => 'fa-solid fa-sack-dollar', 'tone' => 'done'],
+    ];
 @endphp
 
 <x-layouts.app
     title="Ordens de serviço"
     :subtitle="$rotuloAlcance"
     :trilha="['Operação' => null, 'Ordens de serviço' => null]"
+    modulo="operacao"
 >
+    <x-ui.kpi-strip :items="$kpisOrdens" variant="operational" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $ordens->total() }} {{ $ordens->total() === 1 ? 'ordem encontrada' : 'ordens encontradas' }}

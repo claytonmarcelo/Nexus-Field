@@ -1,14 +1,26 @@
+@php
+    $kpisRotas = [
+        ['label' => 'Rotas ativas', 'value' => $resumo['total'], 'hint' => 'Lidas diretamente do roteador', 'icon' => 'fa-solid fa-diagram-project', 'tone' => 'done'],
+        ['label' => 'Com permissão RBAC', 'value' => $resumo['protegidas_permissao'], 'hint' => 'Guardas permission:* explícitas', 'icon' => 'fa-solid fa-key', 'tone' => 'open'],
+        ['label' => 'Bloqueio de plano', 'value' => $resumo['protegidas_plano'], 'hint' => 'Restritas por assinatura ativa', 'icon' => 'fa-solid fa-layer-group', 'tone' => 'progress'],
+        ['label' => 'Exclusivas raiz', 'value' => $resumo['exclusivas_raiz'], 'hint' => 'Acesso restrito ao administrador raiz', 'icon' => 'fa-solid fa-user-lock', 'tone' => 'waiting'],
+    ];
+@endphp
+
 <x-layouts.app
     title="Mapa de rotas do sistema"
     subtitle="Visão consolidada de todas as rotas ativas, permissões RBAC e bloqueios por plano comercial."
     :trilha="['Plataforma' => route('platform.plans.index'), 'Mapa de rotas' => null]"
+    modulo="governanca"
 >
+    <x-ui.kpi-strip :items="$kpisRotas" variant="governance" />
+
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
-            <span class="nf-status nf-status-done">{{ $resumo['total'] }} rotas ativas</span>
-            <span class="nf-status nf-status-open ms-2">{{ $resumo['protegidas_permissao'] }} com permissão</span>
-            <span class="nf-status nf-status-progress ms-2">{{ $resumo['protegidas_plano'] }} com bloqueio de plano</span>
-            <span class="nf-status nf-status-waiting ms-2">{{ $resumo['exclusivas_raiz'] }} exclusivas raiz</span>
+            {{ $rotas->count() }} {{ $rotas->count() === 1 ? 'rota exibida' : 'rotas exibidas' }}
+            @if ($busca !== '' || $grupoAtual !== '')
+                · filtro ativo
+            @endif
         </p>
 
         <div class="nf-list-acoes">

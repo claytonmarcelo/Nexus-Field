@@ -11,6 +11,7 @@
     title="Financeiro"
     subtitle="Contas a receber e a pagar. O estado de cada uma é a soma dos pagamentos lida do banco, não uma escolha de quem digitou."
     :trilha="['Operação' => null, 'Financeiro' => null]"
+    modulo="financeiro"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
@@ -77,6 +78,23 @@
             @endif
         </x-ui.card>
     @else
+        @php
+            $finTaxaQuit = (float) $totais['bruto'] > 0
+                ? (int) round(((float) $totais['pago'] / (float) $totais['bruto']) * 100)
+                : 0;
+            $finTicket = (int) $totais['registros'] > 0
+                ? (float) $totais['bruto'] / (int) $totais['registros']
+                : 0.0;
+            $kpisFinanceiro = [
+                ['label' => 'Contas nos filtros', 'value' => $totais['registros'], 'hint' => 'Lançamentos somados abaixo', 'icon' => 'fa-solid fa-file-invoice-dollar', 'tone' => 'open'],
+                ['label' => 'Taxa de realização', 'value' => $finTaxaQuit.'%', 'hint' => 'Percentual já pago sobre o bruto', 'icon' => 'fa-solid fa-chart-pie', 'tone' => $finTaxaQuit >= 70 ? 'done' : 'progress'],
+                ['label' => 'Ticket médio', 'value' => Formatters::money($finTicket), 'hint' => 'Média por lançamento exibido', 'icon' => 'fa-solid fa-calculator', 'tone' => 'waiting'],
+                ['label' => 'Contas vencidas', 'value' => $totais['vencido'], 'hint' => 'Em aberto com prazo expirado', 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => $totais['vencido'] > 0 ? 'canceled' : 'done'],
+            ];
+        @endphp
+
+        <x-ui.kpi-strip :items="$kpisFinanceiro" variant="financial" />
+
         <x-ui.card title="Fechamento destes filtros"
             subtitle="Somado no MySQL sobre as mesmas condições da tabela — não sobre a empresa inteira.">
             <div class="row g-3">

@@ -10,6 +10,7 @@
     title="Meu perfil"
     subtitle="A sua conta por dentro: como você se apresenta, qual é a sua chave e com o que ela se abre."
     :trilha="['Minha conta' => route('profile.show'), 'Perfil' => null]"
+    modulo="governanca"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">

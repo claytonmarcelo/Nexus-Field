@@ -1,10 +1,20 @@
 @use('App\Support\StatusCatalog')
 
+@php
+    $kpisOrg = [
+        ['label' => 'Filiais', 'value' => $totais['filiais'], 'hint' => 'Unidades ativas da empresa', 'icon' => 'fa-solid fa-building', 'tone' => 'open', 'href' => route('organization.branches.index')],
+        ['label' => 'Setores', 'value' => $totais['setores'], 'hint' => 'Estrutura hierárquica', 'icon' => 'fa-solid fa-sitemap', 'tone' => 'progress', 'href' => route('organization.departments.index')],
+        ['label' => 'Pessoas vinculadas', 'value' => $totais['pessoas'], 'hint' => 'Alocações dentro do alcance', 'icon' => 'fa-solid fa-users', 'tone' => 'done', 'href' => route('organization.employments.index')],
+    ];
+@endphp
+
 <x-layouts.app
     title="Organização"
     subtitle="Filial, setor, cargo e vínculo lidos do banco no mesmo alcance das ordens e da folha de contas."
     :trilha="['Organização' => null]"
+    modulo="catalogo"
 >
+    <x-ui.kpi-strip :items="$kpisOrg" variant="catalog" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             Estrutura desta empresa · {{ $totais['filiais'] }} filiais · {{ $totais['setores'] }} setores · {{ $totais['pessoas'] }} pessoas

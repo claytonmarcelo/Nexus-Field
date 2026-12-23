@@ -7,14 +7,26 @@
         ? 'A sua presença em campo: cada linha é um carimbo que o servidor deu quando você registrou a chegada.'
         : 'Quem esteve onde, quando e por quanto tempo: a medida do campo, lida do banco desta empresa.';
 
+    $raioRaw = (float) $raio;
     $raio = Formatters::decimal($raio);
+    $visPagina = $visitas->getCollection();
+    $visDentro = $visPagina->filter(static fn ($v): bool => $v->foraDoRaio() === false)->count();
+    $visForaOuSem = $visPagina->filter(static fn ($v): bool => $v->foraDoRaio() !== false)->count();
+    $kpisVisitas = [
+        ['label' => 'Visitas registradas', 'value' => $visitas->total(), 'hint' => 'Carimbos no histórico filtrado', 'icon' => 'fa-solid fa-route', 'tone' => 'open'],
+        ['label' => 'Dentro do raio (página)', 'value' => $visDentro, 'hint' => 'Chegada confirmada no endereço', 'icon' => 'fa-solid fa-location-dot', 'tone' => 'done'],
+        ['label' => 'Fora / sem GPS (página)', 'value' => $visForaOuSem, 'hint' => 'Marcadas sem bloqueio de registro', 'icon' => 'fa-solid fa-compass', 'tone' => $visForaOuSem > 0 ? 'waiting' : 'done'],
+        ['label' => 'Raio configurado', 'value' => $raio.' m', 'hint' => 'Tolerância aceita por esta empresa', 'icon' => 'fa-solid fa-bullseye', 'tone' => 'progress'],
+    ];
 @endphp
 
 <x-layouts.app
     title="Visitas de campo"
     :subtitle="$rotuloAlcance"
     :trilha="['Operação' => null, 'Visitas de campo' => null]"
+    modulo="operacao"
 >
+    <x-ui.kpi-strip :items="$kpisVisitas" variant="operational" />
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
             {{ $visitas->total() }} {{ $visitas->total() === 1 ? 'visita registrada' : 'visitas registradas' }}

@@ -9,6 +9,7 @@
     title="Configurações"
     subtitle="A casa em ordem: o perfil que o time enxerga, a tolerância que o check-in aceita e o ritmo do sino de todo dia."
     :trilha="['Gestão' => route('settings.index'), 'Configurações' => null]"
+    modulo="governanca"
 >
     @unless ($editando)
         <x-ui.card>

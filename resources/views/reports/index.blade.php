@@ -4,6 +4,7 @@
     title="Relatórios"
     subtitle="Fechamento de período. Cada número sai do MySQL com a mesma régua que o módulo usa para gravar o fato, porque fechado que discorda da carteira não é fechado."
     :trilha="['Gestão' => null, 'Relatórios' => null]"
+    modulo="financeiro"
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
@@ -34,6 +35,17 @@
                 text="Esta conta tem acesso aos relatórios, mas nenhum papel dela lê financeiro, ordens, chamados ou estoque — e é a leitura do módulo que dá o número ao fechado. Peça ao administrador a permissão de visualização do módulo que você precisa conferir." />
         </x-ui.card>
     @else
+        @php
+            $kpisRelatorios = [
+                ['label' => 'Saldo do período', 'value' => Formatters::money($fechamento['saldo']), 'hint' => 'Receita menos despesa realizada', 'icon' => 'fa-solid fa-scale-balanced', 'tone' => $fechamento['saldo'] < 0 ? 'canceled' : 'done'],
+                ['label' => 'Ordens concluídas', 'value' => $fechamento['ordens'], 'hint' => Formatters::money($fechamento['valor']).' gerados', 'icon' => 'fa-solid fa-clipboard-check', 'tone' => 'open'],
+                ['label' => 'Chamados abertos', 'value' => $fechamento['chamados'], 'hint' => $fechamento['chamados_andamento'].' ainda em andamento', 'icon' => 'fa-regular fa-life-ring', 'tone' => $fechamento['chamados_andamento'] > 0 ? 'waiting' : 'done'],
+                ['label' => 'Movimentações', 'value' => $fechamento['movimentacoes'], 'hint' => $fechamento['produtos'].' produtos tocados', 'icon' => 'fa-solid fa-boxes-stacked', 'tone' => 'progress'],
+            ];
+        @endphp
+
+        <x-ui.kpi-strip :items="$kpisRelatorios" variant="financial" />
+
         <x-ui.card title="Fechamento deste período"
             subtitle="Contado sobre a janela inteira, não sobre a empresa toda.">
             <div class="row g-3">
