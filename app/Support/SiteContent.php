@@ -105,11 +105,11 @@ final class SiteContent
 
     /** Campos por aba do CMS. @var array<string, list<string>> */
     public const SECTIONS = [
-        'acesso' => ['brand_name','brand_tagline','primary_color','logo_url','auth_eyebrow','auth_showcase_title','auth_showcase_subtitle','auth_location','auth_cover_image','auth_background_preset','auth_overlay','auth_tone','emblem_visible','emblem_source','emblem_image','emblem_size','emblem_opacity','emblem_align','emblem_align_v','emblem_offset_x','emblem_offset_y','emblem_rotate','login_title','login_subtitle','register_title','register_subtitle','forgot_title','forgot_subtitle','brand_logo_size','brand_align','brand_offset_x','brand_offset_y','brand_auth_position','brand_frame'],
-        'aparencia' => ['brand_name','primary_color','logo_url','login_title','login_subtitle'],
-        'boas-vindas' => ['hero_label','hero_title','hero_text','hero_text_2','hero_cta_primary','hero_cta_secondary','show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','stats_text','steps_text','features_text','presentation_eyebrow','presentation_title','presentation_subtitle','presentation_mission','presentation_pillars','presentation_modules'],
-        'precos' => ['plans_label','plans_title','plans_text','plans_annual_label','plans_theme_color','plans_comparison_text','plans_faq_text'],
-        'rodape' => ['footer_description','footer_copyright','footer_credit','contact_email','contact_phone','contact_address','contact_hours','logo_url','og_title','og_description','og_image'],
+        'acesso' => ['brand_name', 'brand_tagline', 'primary_color', 'logo_url', 'auth_eyebrow', 'auth_showcase_title', 'auth_showcase_subtitle', 'auth_location', 'auth_cover_image', 'auth_background_preset', 'auth_overlay', 'auth_tone', 'emblem_visible', 'emblem_source', 'emblem_image', 'emblem_size', 'emblem_opacity', 'emblem_align', 'emblem_align_v', 'emblem_offset_x', 'emblem_offset_y', 'emblem_rotate', 'login_title', 'login_subtitle', 'register_title', 'register_subtitle', 'forgot_title', 'forgot_subtitle', 'brand_logo_size', 'brand_align', 'brand_offset_x', 'brand_offset_y', 'brand_auth_position', 'brand_frame'],
+        'aparencia' => ['brand_name', 'primary_color', 'logo_url', 'login_title', 'login_subtitle'],
+        'boas-vindas' => ['hero_label', 'hero_title', 'hero_text', 'hero_text_2', 'hero_cta_primary', 'hero_cta_secondary', 'show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'stats_text', 'steps_text', 'features_text', 'presentation_eyebrow', 'presentation_title', 'presentation_subtitle', 'presentation_mission', 'presentation_pillars', 'presentation_modules'],
+        'precos' => ['plans_label', 'plans_title', 'plans_text', 'plans_annual_label', 'plans_theme_color', 'plans_comparison_text', 'plans_faq_text'],
+        'rodape' => ['footer_description', 'footer_copyright', 'footer_credit', 'contact_email', 'contact_phone', 'contact_address', 'contact_hours', 'logo_url', 'og_title', 'og_description', 'og_image'],
     ];
 
     private static function key(string $field): string
@@ -136,7 +136,7 @@ final class SiteContent
     }
 
     /** @return array<string, string> */
-    public static function current(?int $companyId = null): array
+    public static function current(?int $companyId = null, bool $fresh = false): array
     {
         $id = $companyId ?? TenantContext::id() ?? self::ownerCompanyId();
 
@@ -144,33 +144,42 @@ final class SiteContent
             return self::DEFAULTS;
         }
 
-        if (isset(self::$memo[$id])) { return self::$memo[$id]; }
+        if (! $fresh && isset(self::$memo[$id])) {
+            return self::$memo[$id];
+        }
+
+        $loader = static function () use ($id): array {
+            $keys = array_map(self::key(...), array_keys(self::DEFAULTS));
+            $rows = CompanySetting::query()->anyCompany()
+                ->where('company_id', $id)
+                ->whereIn('key', $keys)
+                ->pluck('value', 'key');
+
+            $config = self::DEFAULTS;
+            foreach (self::DEFAULTS as $field => $default) {
+                $raw = $rows[self::key($field)] ?? null;
+                // Aceita o formato ['value' => x] (Settings) e string crua (Preloader).
+                $value = is_array($raw) ? ($raw['value'] ?? null) : $raw;
+                if (is_string($value) && trim($value) !== '') {
+                    $config[$field] = $value;
+                } elseif (is_string($value) && $default === '') {
+                    $config[$field] = '';
+                }
+            }
+
+            if (! preg_match('/^#[0-9a-fA-F]{6}$/', $config['primary_color'])) {
+                $config['primary_color'] = self::DEFAULTS['primary_color'];
+            }
+
+            return $config;
+        };
+
         try {
-            return self::$memo[$id] = Cache::remember(self::CACHE_KEY.':'.$id, 3600, static function () use ($id): array {
-                $keys = array_map(self::key(...), array_keys(self::DEFAULTS));
-                $rows = CompanySetting::query()->anyCompany()
-                    ->where('company_id', $id)
-                    ->whereIn('key', $keys)
-                    ->pluck('value', 'key');
+            if ($fresh) {
+                return self::$memo[$id] = $loader();
+            }
 
-                $config = self::DEFAULTS;
-                foreach (self::DEFAULTS as $field => $default) {
-                    $raw = $rows[self::key($field)] ?? null;
-                    // Aceita o formato ['value' => x] (Settings) e string crua (Preloader).
-                    $value = is_array($raw) ? ($raw['value'] ?? null) : $raw;
-                    if (is_string($value) && trim($value) !== '') {
-                        $config[$field] = $value;
-                    } elseif (is_string($value) && $default === '') {
-                        $config[$field] = '';
-                    }
-                }
-
-                if (! preg_match('/^#[0-9a-fA-F]{6}$/', $config['primary_color'])) {
-                    $config['primary_color'] = self::DEFAULTS['primary_color'];
-                }
-
-                return $config;
-            });
+            return self::$memo[$id] = Cache::remember(self::CACHE_KEY.':'.$id, 15, $loader);
         } catch (\Throwable) {
             return self::DEFAULTS;
         }
@@ -181,6 +190,7 @@ final class SiteContent
         $fields = $secao !== null && isset(self::SECTIONS[$secao]) ? self::SECTIONS[$secao] : array_keys(self::DEFAULTS);
         CompanySetting::query()->anyCompany()->where('company_id', $companyId)
             ->whereIn('key', array_map(self::key(...), $fields))->delete();
+        unset(self::$memo[$companyId]);
         Cache::forget(self::CACHE_KEY.':'.$companyId);
     }
 
@@ -191,8 +201,11 @@ final class SiteContent
         $out = [];
         foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
             $parts = array_values(array_filter(array_map('trim', explode('|', $line)), static fn ($v) => $v !== ''));
-            if ($parts !== []) { $out[] = $parts; }
+            if ($parts !== []) {
+                $out[] = $parts;
+            }
         }
+
         return $out;
     }
 

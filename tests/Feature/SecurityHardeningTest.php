@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Auditor;
 use App\Support\CryptoVault;
 use App\Support\Export;
+use App\Support\PreloaderCatalog;
 use App\Support\SafeUrl;
 use App\Support\Totp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -324,16 +325,22 @@ class SecurityHardeningTest extends TestCase
             ->put(route('platform.cms.preloader.update'), [
                 'variant' => 'radar-sweep',
                 'label' => 'Sincronizando equipe de campo…',
-                'show_brand' => '1',
-                'enabled' => '1',
+                'show_brand' => '0',
+                'enabled' => '0',
+                'speed' => '150',
             ])
             ->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
 
-        $this->assertDatabaseHas('company_settings', [
-            'company_id' => $dados['company']->id,
-            'key' => 'cms_preloader_variant',
-            'value' => 'radar-sweep',
-        ]);
+        $cfgPreloader = PreloaderCatalog::current($dados['company']->id, fresh: true);
+        $this->assertSame('radar-sweep', $cfgPreloader['variant']);
+        $this->assertSame('Sincronizando equipe de campo…', $cfgPreloader['label']);
+        $this->assertFalse($cfgPreloader['show_brand']);
+        $this->assertFalse($cfgPreloader['enabled']);
+        $this->assertSame(150, $cfgPreloader['speed']);
+
+        $this->actingAs($raiz)
+            ->get(route('platform.cms.index', ['aba' => 'acesso']))
+            ->assertOk();
 
         // Perfil exibe seção de 2FA (TOTP) e aviso recomendado para contas administrativas.
         $this->actingAs($raiz)

@@ -57,8 +57,22 @@
 
 .card .card-body { padding: var(--nf-density-pad); }
 
-/* KPI denso com barra de acento na cor do tom. */
-.nf-kpi { position: relative; overflow: hidden; }
+/* KPI denso com grade fluida (sem colunas vazias) e barra de acento na cor do tom. */
+.nf-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15.5rem, 100%), 1fr));
+    gap: 1rem;
+    align-items: stretch;
+}
+.nf-kpi {
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    min-height: 7.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
 .nf-kpi::before {
     content: "";
     position: absolute;
@@ -72,12 +86,18 @@
 .nf-kpi-value { font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
 .nf-kpi-label { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; color: var(--nf-text-muted); }
 .nf-icon-tile {
-    border-radius: var(--nf-radius-sm);
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    flex: none;
+    display: grid;
+    place-items: center;
     background: color-mix(in srgb, var(--nf-primary) 12%, var(--nf-surface));
     color: var(--nf-primary);
     transition: transform .25s var(--nf-ease);
 }
 .card:hover .nf-icon-tile { transform: scale(1.06) rotate(-2deg); }
+.nf-dashboard-section .row > [class*="col-"] > .card { height: 100%; }
 
 /* Gráficos SVG existentes ganham traço animado. */
 .nf-exec-line { stroke-dasharray: 1200; animation: nf-draw 1.4s var(--nf-ease) both; }

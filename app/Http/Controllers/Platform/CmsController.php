@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Support\Auditor;
 use App\Support\PreloaderCatalog;
 use App\Support\SiteContent;
 use App\Support\TenantContext;
-use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -33,45 +33,47 @@ class CmsController extends Controller
     public function index(Request $request): View
     {
         $aba = (string) $request->query('aba', 'acesso');
-        if ($aba === 'aparencia') { $aba = 'acesso'; }
+        if ($aba === 'aparencia') {
+            $aba = 'acesso';
+        }
         if (! array_key_exists($aba, self::ABAS)) {
             $aba = 'acesso';
         }
 
-        $companyId = TenantContext::id() ?? $request->user()?->company_id;
+        $companyId = PreloaderCatalog::resolveCompanyId(TenantContext::id() ?? $request->user()?->company_id);
 
-$rotulos = [
-    'brand_name'=>'Nome da marca','brand_tagline'=>'Slogan','primary_color'=>'Cor primária','logo_url'=>'Logo (URL ou data URL)',
-    'auth_eyebrow'=>'Etiqueta (eyebrow)','auth_showcase_title'=>'Título da vitrine de acesso','auth_showcase_subtitle'=>'Subtítulo da vitrine',
-    'auth_location'=>'Localização exibida','auth_cover_image'=>'Imagem de capa (URL)','auth_background_preset'=>'Preset de fundo','auth_overlay'=>'Overlay (%)','auth_tone'=>'Tom',
-    'emblem_visible'=>'Emblema visível','emblem_source'=>'Fonte do emblema','emblem_image'=>'Imagem do emblema (URL)','emblem_size'=>'Tamanho do emblema (px)',
-    'emblem_opacity'=>'Opacidade do emblema (%)','emblem_align'=>'Alinhamento do emblema','emblem_align_v'=>'Alinhamento vertical do emblema','emblem_offset_x'=>'Deslocamento X','emblem_offset_y'=>'Deslocamento Y','emblem_rotate'=>'Rotação (graus)',
-    'login_title'=>'Título do login','login_subtitle'=>'Subtítulo do login','register_title'=>'Título do cadastro','register_subtitle'=>'Subtítulo do cadastro',
-    'forgot_title'=>'Título de recuperar senha','forgot_subtitle'=>'Subtítulo de recuperar senha','brand_logo_size'=>'Tamanho da logo (px)','brand_align'=>'Alinhamento da marca',
-    'brand_offset_x'=>'Marca deslocamento X','brand_offset_y'=>'Marca deslocamento Y','brand_auth_position'=>'Posição da marca no acesso','brand_frame'=>'Moldura da marca',
-    'hero_label'=>'Etiqueta','hero_title'=>'Título principal','hero_text'=>'Texto principal','hero_text_2'=>'Texto complementar',
-    'hero_cta_primary'=>'Botão principal','hero_cta_secondary'=>'Botão secundário','show_stats'=>'Exibir estatísticas','show_steps'=>'Exibir passos','show_features'=>'Exibir recursos','show_presentation'=>'Exibir apresentação/governança','show_pricing'=>'Exibir preços na home','show_cta'=>'Exibir chamada final',
-    'stats_text'=>'Estatísticas (uma por linha)','steps_text'=>'Passos (um por linha)','features_text'=>'Recursos (um por linha)',
-    'presentation_eyebrow'=>'Apresentação: etiqueta','presentation_title'=>'Apresentação: título','presentation_subtitle'=>'Apresentação: subtítulo',
-    'presentation_mission'=>'Missão','presentation_pillars'=>'Pilares (um por linha)','presentation_modules'=>'Módulos (um por linha)',
-    'plans_label'=>'Etiqueta','plans_title'=>'Título','plans_text'=>'Texto','plans_annual_label'=>'Rótulo anual','plans_theme_color'=>'Cor do tema de preços',
-    'plans_comparison_text'=>'Comparativo (texto)','plans_faq_text'=>'Perguntas frequentes (texto)',
-    'footer_description'=>'Descrição do rodapé','footer_copyright'=>'Copyright','footer_credit'=>'Crédito','contact_email'=>'E-mail de contato',
-    'contact_phone'=>'Telefone/WhatsApp','contact_address'=>'Endereço','contact_hours'=>'Horário de atendimento',
-    'og_title'=>'OG/SEO: título','og_description'=>'OG/SEO: descrição','og_image'=>'OG: imagem (URL)',
-];
-$campos = SiteContent::SECTIONS[$aba] ?? [];
-$longos = ['hero_text','hero_text_2','stats_text','steps_text','features_text','presentation_mission','presentation_pillars','presentation_modules','plans_text','plans_comparison_text','plans_faq_text','footer_description','og_description','auth_showcase_subtitle'];
-$toggles = ['show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','emblem_visible'];
-$opcoes = ['auth_background_preset'=>['padrao'=>'Esmeralda Profunda','escuro'=>'Ônix Sólido','claro'=>'Marfim Claro','gradiente'=>'Aurora Verde'],'auth_tone'=>['auto'=>'Automático','escuro'=>'Sempre escuro','claro'=>'Sempre claro'],'emblem_source'=>['logo'=>'Automático','oficial'=>'Emblema N oficial','imagem'=>'Imagem exclusiva'],'emblem_align'=>['esquerda'=>'Esquerda','centro'=>'Centralizado','direita'=>'Direita'],'emblem_align_v'=>['topo'=>'Topo','centro'=>'Centro','base'=>'Base'],'brand_align'=>['esquerda'=>'Esquerda','centro'=>'Centralizado','direita'=>'Direita'],'brand_auth_position'=>['topo'=>'Topo da capa','centro'=>'Centro da capa','formulario'=>'Acima do formulário'],'brand_frame'=>['destaque'=>'Com moldura','nenhuma'=>'Sem moldura']];
-$uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload da capa','upload_emblem'=>'Upload do emblema'],'rodape'=>['upload_logo'=>'Upload da logo','upload_og'=>'Upload da imagem OG']][$aba] ?? [];
+        $rotulos = [
+            'brand_name' => 'Nome da marca', 'brand_tagline' => 'Slogan', 'primary_color' => 'Cor primária', 'logo_url' => 'Logo (URL ou data URL)',
+            'auth_eyebrow' => 'Etiqueta (eyebrow)', 'auth_showcase_title' => 'Título da vitrine de acesso', 'auth_showcase_subtitle' => 'Subtítulo da vitrine',
+            'auth_location' => 'Localização exibida', 'auth_cover_image' => 'Imagem de capa (URL)', 'auth_background_preset' => 'Preset de fundo', 'auth_overlay' => 'Overlay (%)', 'auth_tone' => 'Tom',
+            'emblem_visible' => 'Emblema visível', 'emblem_source' => 'Fonte do emblema', 'emblem_image' => 'Imagem do emblema (URL)', 'emblem_size' => 'Tamanho do emblema (px)',
+            'emblem_opacity' => 'Opacidade do emblema (%)', 'emblem_align' => 'Alinhamento do emblema', 'emblem_align_v' => 'Alinhamento vertical do emblema', 'emblem_offset_x' => 'Deslocamento X', 'emblem_offset_y' => 'Deslocamento Y', 'emblem_rotate' => 'Rotação (graus)',
+            'login_title' => 'Título do login', 'login_subtitle' => 'Subtítulo do login', 'register_title' => 'Título do cadastro', 'register_subtitle' => 'Subtítulo do cadastro',
+            'forgot_title' => 'Título de recuperar senha', 'forgot_subtitle' => 'Subtítulo de recuperar senha', 'brand_logo_size' => 'Tamanho da logo (px)', 'brand_align' => 'Alinhamento da marca',
+            'brand_offset_x' => 'Marca deslocamento X', 'brand_offset_y' => 'Marca deslocamento Y', 'brand_auth_position' => 'Posição da marca no acesso', 'brand_frame' => 'Moldura da marca',
+            'hero_label' => 'Etiqueta', 'hero_title' => 'Título principal', 'hero_text' => 'Texto principal', 'hero_text_2' => 'Texto complementar',
+            'hero_cta_primary' => 'Botão principal', 'hero_cta_secondary' => 'Botão secundário', 'show_stats' => 'Exibir estatísticas', 'show_steps' => 'Exibir passos', 'show_features' => 'Exibir recursos', 'show_presentation' => 'Exibir apresentação/governança', 'show_pricing' => 'Exibir preços na home', 'show_cta' => 'Exibir chamada final',
+            'stats_text' => 'Estatísticas (uma por linha)', 'steps_text' => 'Passos (um por linha)', 'features_text' => 'Recursos (um por linha)',
+            'presentation_eyebrow' => 'Apresentação: etiqueta', 'presentation_title' => 'Apresentação: título', 'presentation_subtitle' => 'Apresentação: subtítulo',
+            'presentation_mission' => 'Missão', 'presentation_pillars' => 'Pilares (um por linha)', 'presentation_modules' => 'Módulos (um por linha)',
+            'plans_label' => 'Etiqueta', 'plans_title' => 'Título', 'plans_text' => 'Texto', 'plans_annual_label' => 'Rótulo anual', 'plans_theme_color' => 'Cor do tema de preços',
+            'plans_comparison_text' => 'Comparativo (texto)', 'plans_faq_text' => 'Perguntas frequentes (texto)',
+            'footer_description' => 'Descrição do rodapé', 'footer_copyright' => 'Copyright', 'footer_credit' => 'Crédito', 'contact_email' => 'E-mail de contato',
+            'contact_phone' => 'Telefone/WhatsApp', 'contact_address' => 'Endereço', 'contact_hours' => 'Horário de atendimento',
+            'og_title' => 'OG/SEO: título', 'og_description' => 'OG/SEO: descrição', 'og_image' => 'OG: imagem (URL)',
+        ];
+        $campos = SiteContent::SECTIONS[$aba] ?? [];
+        $longos = ['hero_text', 'hero_text_2', 'stats_text', 'steps_text', 'features_text', 'presentation_mission', 'presentation_pillars', 'presentation_modules', 'plans_text', 'plans_comparison_text', 'plans_faq_text', 'footer_description', 'og_description', 'auth_showcase_subtitle'];
+        $toggles = ['show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'emblem_visible'];
+        $opcoes = ['auth_background_preset' => ['padrao' => 'Esmeralda Profunda', 'escuro' => 'Ônix Sólido', 'claro' => 'Marfim Claro', 'gradiente' => 'Aurora Verde'], 'auth_tone' => ['auto' => 'Automático', 'escuro' => 'Sempre escuro', 'claro' => 'Sempre claro'], 'emblem_source' => ['logo' => 'Automático', 'oficial' => 'Emblema N oficial', 'imagem' => 'Imagem exclusiva'], 'emblem_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'], 'emblem_align_v' => ['topo' => 'Topo', 'centro' => 'Centro', 'base' => 'Base'], 'brand_align' => ['esquerda' => 'Esquerda', 'centro' => 'Centralizado', 'direita' => 'Direita'], 'brand_auth_position' => ['topo' => 'Topo da capa', 'centro' => 'Centro da capa', 'formulario' => 'Acima do formulário'], 'brand_frame' => ['destaque' => 'Com moldura', 'nenhuma' => 'Sem moldura']];
+        $uploads = ['acesso' => ['upload_logo' => 'Upload da logo', 'upload_cover' => 'Upload da capa', 'upload_emblem' => 'Upload do emblema'], 'rodape' => ['upload_logo' => 'Upload da logo', 'upload_og' => 'Upload da imagem OG']][$aba] ?? [];
 
         return view('platform.cms.index', [
             'aba' => $aba,
             'abas' => self::ABAS,
             'variantes' => PreloaderCatalog::VARIANTES,
-            'preloader' => PreloaderCatalog::current($companyId),
-            'site' => SiteContent::current($companyId),
+            'preloader' => PreloaderCatalog::current($companyId, fresh: true),
+            'site' => SiteContent::current($companyId, fresh: true),
             'rotulos' => $rotulos, 'campos' => $campos, 'longos' => $longos, 'toggles' => $toggles, 'uploads' => $uploads, 'opcoes' => $opcoes, 'planosCms' => $aba === 'precos' ? Plan::query()->orderBy('sort_order')->orderBy('id')->get() : collect(),
         ]);
     }
@@ -80,13 +82,18 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
     {
         $validado = $request->validate([
             'variant' => ['required', 'string', Rule::in(array_keys(PreloaderCatalog::VARIANTES))],
-            'label' => ['required', 'string', 'max:120', 'regex:/\\S/'],
+            'label' => ['required', 'string', 'max:120'],
             'show_brand' => ['nullable', 'boolean'],
             'enabled' => ['nullable', 'boolean'],
             'speed' => ['nullable', 'integer', 'min:25', 'max:200'],
         ]);
 
-        $companyId = TenantContext::id() ?? $request->user()?->company_id;
+        $labelLimpa = trim((string) $validado['label']);
+        if ($labelLimpa === '') {
+            return back()->withErrors(['label' => 'Informe uma mensagem válida para o Preloader.'])->withInput();
+        }
+
+        $companyId = PreloaderCatalog::resolveCompanyId(TenantContext::id() ?? $request->user()?->company_id);
         abort_unless($companyId !== null, 403, 'Empresa não identificada para gravar a configuração.');
 
         $showBrand = $request->boolean('show_brand');
@@ -95,7 +102,7 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
         PreloaderCatalog::save(
             $companyId,
             (string) $validado['variant'],
-            (string) $validado['label'],
+            $labelLimpa,
             $showBrand,
             $enabled,
             (int) ($validado['speed'] ?? 100),
@@ -121,26 +128,26 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
         $regras = [];
         foreach (SiteContent::SECTIONS[$secao] as $campo) {
             $regras[$campo] = match (true) {
-                in_array($campo, ['primary_color','plans_theme_color'], true) => [$campo==='primary_color'?'required':'nullable','string','regex:/^#[0-9a-fA-F]{6}$/'],
-                in_array($campo, ['logo_url','auth_cover_image','emblem_image','og_image'], true) => ['nullable','string','max:700000','regex:#^(https?://|data:image/(png|jpeg|webp|svg\+xml);base64,)#'],
-                $campo === 'contact_email' => ['nullable','email','max:160'],
-                str_starts_with($campo, 'show_') || $campo === 'emblem_visible' => ['nullable','boolean'],
-                in_array($campo, ['auth_overlay','emblem_size','emblem_opacity','emblem_offset_x','emblem_offset_y','emblem_rotate','brand_logo_size','brand_offset_x','brand_offset_y'], true) => ['nullable','integer','min:-360','max:1000'],
-                str_ends_with($campo, '_text') || str_contains($campo, 'subtitle') || str_contains($campo, 'description') || str_contains($campo, 'mission') || str_contains($campo, 'pillars') || str_contains($campo, 'modules') => ['nullable','string','max:2000'],
-                default => ['nullable','string','max:300'],
+                in_array($campo, ['primary_color', 'plans_theme_color'], true) => [$campo === 'primary_color' ? 'required' : 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+                in_array($campo, ['logo_url', 'auth_cover_image', 'emblem_image', 'og_image'], true) => ['nullable', 'string', 'max:700000', 'regex:#^(https?://|data:image/(png|jpeg|webp|svg\+xml);base64,)#'],
+                $campo === 'contact_email' => ['nullable', 'email', 'max:160'],
+                str_starts_with($campo, 'show_') || $campo === 'emblem_visible' => ['nullable', 'boolean'],
+                in_array($campo, ['auth_overlay', 'emblem_size', 'emblem_opacity', 'emblem_offset_x', 'emblem_offset_y', 'emblem_rotate', 'brand_logo_size', 'brand_offset_x', 'brand_offset_y'], true) => ['nullable', 'integer', 'min:-360', 'max:1000'],
+                str_ends_with($campo, '_text') || str_contains($campo, 'subtitle') || str_contains($campo, 'description') || str_contains($campo, 'mission') || str_contains($campo, 'pillars') || str_contains($campo, 'modules') => ['nullable', 'string', 'max:2000'],
+                default => ['nullable', 'string', 'max:300'],
             };
         }
-        $regras['upload_logo'] = ['nullable','image','mimes:png,jpg,jpeg,webp,svg','max:512'];
-        $regras['upload_cover'] = ['nullable','image','mimes:png,jpg,jpeg,webp','max:512'];
-        $regras['upload_emblem'] = ['nullable','image','mimes:png,jpg,jpeg,webp,svg','max:512'];
-        $regras['upload_og'] = ['nullable','image','mimes:png,jpg,jpeg,webp','max:512'];
+        $regras['upload_logo'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'];
+        $regras['upload_cover'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
+        $regras['upload_emblem'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'];
+        $regras['upload_og'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
         if ($secao === 'precos') {
-            $regras['planos'] = ['nullable','array'];
-            $regras['planos.*.name'] = ['required','string','max:120'];
-            $regras['planos.*.description'] = ['nullable','string','max:500'];
-            $regras['planos.*.price_monthly'] = ['required','numeric','min:0','max:100000'];
-            $regras['planos.*.is_active'] = ['nullable','boolean'];
-            $regras['planos.*.sort_order'] = ['nullable','integer','min:0','max:999'];
+            $regras['planos'] = ['nullable', 'array'];
+            $regras['planos.*.name'] = ['required', 'string', 'max:120'];
+            $regras['planos.*.description'] = ['nullable', 'string', 'max:500'];
+            $regras['planos.*.price_monthly'] = ['required', 'numeric', 'min:0', 'max:100000'];
+            $regras['planos.*.is_active'] = ['nullable', 'boolean'];
+            $regras['planos.*.sort_order'] = ['nullable', 'integer', 'min:0', 'max:999'];
         }
         $validado = $request->validate($regras);
         $planosEditados = $validado['planos'] ?? [];
@@ -155,21 +162,21 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             ]);
         }
         // Upload vira data URL validada (container efêmero, sem disco).
-        foreach (['upload_logo'=>'logo_url','upload_cover'=>'auth_cover_image','upload_emblem'=>'emblem_image','upload_og'=>'og_image'] as $file => $campo) {
+        foreach (['upload_logo' => 'logo_url', 'upload_cover' => 'auth_cover_image', 'upload_emblem' => 'emblem_image', 'upload_og' => 'og_image'] as $file => $campo) {
             if ($request->hasFile($file)) {
                 $f = $request->file($file);
                 $validado[$campo] = 'data:'.$f->getMimeType().';base64,'.base64_encode(file_get_contents($f->getRealPath()));
             }
             unset($validado[$file]);
         }
-        foreach (['show_stats','show_steps','show_features','show_presentation','show_pricing','show_cta','emblem_visible'] as $toggle) {
+        foreach (['show_stats', 'show_steps', 'show_features', 'show_presentation', 'show_pricing', 'show_cta', 'emblem_visible'] as $toggle) {
             if (array_key_exists($toggle, $validado) || in_array($toggle, SiteContent::SECTIONS[$secao], true)) {
                 $validado[$toggle] = $request->boolean($toggle) ? '1' : '0';
             }
         }
         $validado = array_filter($validado, static fn ($v) => $v !== null);
 
-        $companyId = TenantContext::id() ?? $request->user()?->company_id;
+        $companyId = PreloaderCatalog::resolveCompanyId(TenantContext::id() ?? $request->user()?->company_id);
         abort_unless($companyId !== null, 403, 'Empresa não identificada para gravar a configuração.');
 
         SiteContent::save($companyId, $validado);
@@ -189,10 +196,15 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
     public function restore(Request $request, string $secao): RedirectResponse
     {
         abort_unless($secao === 'preloader' || array_key_exists($secao, SiteContent::SECTIONS), 404);
-        $companyId = TenantContext::id() ?? $request->user()?->company_id;
+        $companyId = PreloaderCatalog::resolveCompanyId(TenantContext::id() ?? $request->user()?->company_id);
         abort_unless($companyId !== null, 403);
-        if ($secao === 'preloader') { PreloaderCatalog::restore($companyId); } else { SiteContent::restore($companyId, $secao); }
+        if ($secao === 'preloader') {
+            PreloaderCatalog::restore($companyId);
+        } else {
+            SiteContent::restore($companyId, $secao);
+        }
         Auditor::gravar('cms '.$secao.' restaurado', 'CMS', [], 'Padrões da aba '.$secao.' restaurados.');
+
         return redirect()->route('platform.cms.index', ['aba' => $secao === 'aparencia' ? 'acesso' : $secao])
             ->with('status', 'Padrões restaurados e publicados.');
     }
@@ -211,6 +223,12 @@ $uploads = ['acesso'=>['upload_logo'=>'Upload da logo','upload_cover'=>'Upload d
             default => abort(404),
         };
 
-        return response()->view($view, ['preview' => true, 'previewTema' => $request->query('tema') === 'claro' ? 'light' : 'dark']);
+        $companyId = PreloaderCatalog::resolveCompanyId(TenantContext::id() ?? $request->user()?->company_id);
+
+        return response()->view($view, [
+            'preview' => true,
+            'previewTema' => $request->query('tema') === 'claro' ? 'light' : 'dark',
+            'site' => SiteContent::current($companyId, fresh: true),
+        ]);
     }
 }

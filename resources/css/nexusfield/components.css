@@ -3019,6 +3019,12 @@
     font-size: .7rem;
 }
 
+.nf-preloader-brand[hidden],
+.nf-preloader-label[hidden],
+.nf-preloader-badge[hidden] {
+    display: none !important;
+}
+
 /* Busca Global (Ctrl+K / Cmd+K) */
 .nf-cmd-backdrop {
     position: fixed;

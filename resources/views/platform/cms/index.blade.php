@@ -87,12 +87,14 @@
                                 placeholder="Carregando ambiente operacional…" />
 
                             <div class="form-check form-switch mb-2">
+                                <input type="hidden" name="show_brand" value="0">
                                 <input class="form-check-input" type="checkbox" name="show_brand" value="1"
                                     id="nf-cms-show-brand" @checked(old('show_brand', $preloader['show_brand']))>
                                 <label class="form-check-label" for="nf-cms-show-brand">Exibir marca transparente no centro</label>
                             </div>
 
                             <div class="form-check form-switch mb-3">
+                                <input type="hidden" name="enabled" value="0">
                                 <input class="form-check-input" type="checkbox" name="enabled" value="1"
                                     id="nf-cms-enabled" @checked(old('enabled', $preloader['enabled']))>
                                 <label class="form-check-label" for="nf-cms-enabled">Preloader ativo nas transições</label>
@@ -100,7 +102,13 @@
 
                             <label class="form-label" for="nf-cms-speed">Velocidade da animação</label>
                             <div class="nf-slider mb-3"><input type="range" name="speed" id="nf-cms-speed" min="25" max="200" step="5" value="{{ old('speed', $preloader['speed'] ?? 100) }}"><output id="nf-cms-speed-out">{{ old('speed', $preloader['speed'] ?? 100) }}%</output></div>
-                            <div class="d-grid"><x-ui.button type="submit" variant="primary" icon="fa-solid fa-floppy-disk" data-loading="false">Salvar Preloader no banco</x-ui.button></div>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-outline-secondary" id="nf-cms-test-fullscreen">
+                                    <i class="fa-solid fa-expand" aria-hidden="true"></i>
+                                    Testar em tela cheia (2s)
+                                </button>
+                                <x-ui.button type="submit" variant="primary" icon="fa-solid fa-floppy-disk" data-loading="false">Salvar Preloader no banco</x-ui.button>
+                            </div>
                         </div>
                     </x-ui.card>
                 </div>
@@ -158,6 +166,30 @@
                 if (enabledInput) enabledInput.addEventListener('change', syncStage);
                 syncStage();
                 const speed=document.getElementById('nf-cms-speed');if(speed)speed.addEventListener('input',()=>{document.getElementById('nf-cms-speed-out').textContent=speed.value+'%';document.querySelectorAll('.nf-preloader').forEach((el)=>el.style.setProperty('--nf-preloader-speed',speed.value/100));});
+
+                const testBtn = document.getElementById('nf-cms-test-fullscreen');
+                if (testBtn && stage) {
+                    testBtn.addEventListener('click', () => {
+                        const prev = document.getElementById('nf-cms-fs-preview');
+                        if (prev) prev.remove();
+                        const overlay = document.createElement('div');
+                        overlay.id = 'nf-cms-fs-preview';
+                        overlay.className = 'nf-loading-overlay';
+                        overlay.setAttribute('role', 'status');
+                        overlay.setAttribute('aria-live', 'polite');
+                        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;';
+                        const clone = stage.cloneNode(true);
+                        clone.removeAttribute('id');
+                        clone.style.opacity = '1';
+                        clone.style.filter = '';
+                        clone.style.width = '100%';
+                        clone.style.height = '100%';
+                        if (speed) clone.style.setProperty('--nf-preloader-speed', speed.value / 100);
+                        overlay.appendChild(clone);
+                        document.body.appendChild(overlay);
+                        window.setTimeout(() => overlay.remove(), 2000);
+                    });
+                }
             })();
         </script>
     @else
@@ -217,10 +249,6 @@
                 </div>
             </x-ui.card>
             @endif
-        </form>
-        <form method="POST" action="{{ route('platform.cms.restore', $aba) }}" class="mt-2" onsubmit="return confirm('Restaurar os padrões desta aba?')">
-            @csrf
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Restaurar padrões desta aba</button>
         </form>
 
         @if ($aba === 'rodape')

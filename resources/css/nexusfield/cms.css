@@ -8,12 +8,11 @@
 .nf-cms-tabs{gap:.5rem}
 .nf-cms-tabs .nav-link{border:1px solid var(--nf-line);border-radius:999px;padding:.6rem 1.1rem;color:var(--nf-text);background:var(--nf-surface);font-weight:700}
 .nf-cms-tabs .nav-link.active{background:var(--nf-primary);border-color:var(--nf-primary);color:#fff;box-shadow:0 .6rem 1.2rem -.6rem color-mix(in srgb,var(--nf-primary) 80%,transparent)}
-.nf-cms-grid{display:grid;gap:1rem;align-items:start}
-@media(min-width:1200px){.nf-cms-grid{grid-template-columns:minmax(0,1.15fr) minmax(22rem,.85fr)}.nf-cms-preview{position:sticky;top:1rem}}
+.nf-cms-grid{display:grid;gap:1.25rem;align-items:start}
 .nf-cms-card{border:1px solid var(--nf-line);border-radius:1.1rem;background:var(--nf-surface);padding:1.25rem;margin-bottom:1rem}
 .nf-cms-card h3{font-size:1.05rem;font-weight:800}
 .nf-cms-card .nf-cms-hint{color:var(--nf-text-muted);font-size:.88rem}
-.nf-drop{border:1.5px dashed color-mix(in srgb,var(--nf-primary) 45%,var(--nf-line));border-radius:1rem;padding:1.4rem;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--nf-primary) 4%,transparent);transition:.15s}
+.nf-drop{border:1.5px dashed color-mix(in srgb,var(--nf-primary) 45%,var(--nf-line));border-radius:1rem;padding:1rem;min-height:10.5rem;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--nf-primary) 4%,transparent);transition:.15s}
 .nf-drop:hover,.nf-drop.is-over{border-color:var(--nf-primary);background:color-mix(in srgb,var(--nf-primary) 10%,transparent)}
 .nf-drop i{font-size:1.4rem;color:var(--nf-primary)}
 .nf-drop img{max-width:100%;max-height:11rem;object-fit:contain;border-radius:.6rem}
@@ -25,8 +24,9 @@
 .nf-slider{display:grid;grid-template-columns:1fr 5.5rem;gap:.8rem;align-items:center}
 .nf-slider output{text-align:right;font-weight:800;color:var(--nf-primary)}
 .nf-slider input[type=range]{accent-color:var(--nf-primary);width:100%}
-.nf-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem}
-.nf-preset{border:1px solid var(--nf-line);border-radius:.9rem;padding:.8rem;cursor:pointer;display:flex;gap:.7rem;background:var(--nf-bg)}
+.nf-presets{display:grid;grid-template-columns:1fr;gap:.65rem}
+@media(min-width:640px){.nf-presets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nf-preset{border:1px solid var(--nf-line);border-radius:.9rem;padding:.8rem;cursor:pointer;display:flex;gap:.7rem;align-items:flex-start;background:var(--nf-bg)}
 .nf-preset:has(input:checked){border-color:var(--nf-primary);box-shadow:inset 0 0 0 1px var(--nf-primary)}
 .nf-preset input{position:absolute;opacity:0}
 .nf-preset-swatch{width:2.2rem;height:2.2rem;border-radius:.6rem;flex:none}
@@ -34,29 +34,19 @@
 .nf-cms-preview-frame{position:relative;width:100%;aspect-ratio:1280/900;overflow:hidden;border:1px solid var(--nf-line);border-radius:1rem;background:#000}
 .nf-cms-preview iframe{position:absolute;inset:0 auto auto 0;width:1280px;height:900px;border:0;background:#000;transform-origin:top left}
 
-/* Organização dos cards — grid equilibrado, sem buraco vazio. */
+/* Organização dos cards — pilha única equilibrada, sem espaço vazio lateral. */
 .nf-cms-head{align-items:center}
 .nf-cms-actions{justify-content:flex-end}
 .nf-cms-tabs{flex-wrap:wrap}
-.nf-cms-grid{align-items:start}
-.nf-cms-stack{display:grid;gap:1rem;align-items:start;min-width:0}
+.nf-cms-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start;min-width:0}
 .nf-cms-stack>.nf-cms-card{margin:0;min-width:0}
 .nf-cms-grid>.nf-cms-preview{margin:0;min-width:0}
 @media(min-width:1200px){
- .nf-cms-grid{grid-template-columns:minmax(0,1.35fr) minmax(21rem,.65fr)}
+ .nf-cms-grid{grid-template-columns:minmax(0,1.25fr) minmax(24rem,.75fr);align-items:start;gap:1.25rem}
  .nf-cms-preview{position:sticky;top:1rem}
 }
-@media(min-width:1500px){
- /* Identidade e Fundo/Textos ocupam a largura toda; Ajuste e Emblema lado a lado com a mesma altura. */
- .nf-cms-stack{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
- .nf-cms-stack>.nf-cms-card:nth-child(1),
- .nf-cms-stack>.nf-cms-card:nth-child(4),
- .nf-cms-stack>.nf-cms-card:nth-child(5){grid-column:1/-1}
- .nf-cms-stack>.nf-cms-card{height:100%}
-}
-/* Uploads: três blocos alinhados, mesma altura, sem sobra. */
-.nf-uploads{display:grid;gap:1rem;margin:.75rem 0 1rem}
-@media(min-width:900px){.nf-uploads{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}}
+/* Uploads: grade fluida alinhada, mesma altura, sem sobra. */
+.nf-uploads{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;align-items:stretch;margin:.75rem 0 1rem}
 .nf-upload{display:flex;flex-direction:column;min-width:0}
 .nf-upload .nf-drop{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem}
 .nf-upload .nf-dim{align-self:flex-start}

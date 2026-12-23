@@ -62,35 +62,33 @@
                 <p class="nf-dashboard-section-note">Números do banco desta empresa</p>
             </div>
 
-            <div class="row g-3">
+            <div class="nf-kpi-grid">
                 @foreach ($painel['kpis'] as $kpi)
-                    <div class="col-12 col-sm-6 col-lg-4 col-xxl-3">
-                        <div class="card nf-kpi tone-{{ $kpi['tone'] }} h-100">
-                            <div class="card-body">
-                                <div class="d-flex gap-3 align-items-start">
-                                    <span class="nf-icon-tile tone-{{ $kpi['tone'] }}" aria-hidden="true">
-                                        <i class="{{ $kpi['icon'] }}"></i>
-                                    </span>
+                    <div class="card nf-kpi tone-{{ $kpi['tone'] }}">
+                        <div class="card-body">
+                            <div class="d-flex gap-3 align-items-start">
+                                <span class="nf-icon-tile tone-{{ $kpi['tone'] }}" aria-hidden="true">
+                                    <i class="{{ $kpi['icon'] }}"></i>
+                                </span>
 
-                                    <div class="flex-grow-1 nf-kpi-body">
-                                        <p class="nf-kpi-label mb-1">{{ $kpi['label'] }}</p>
-                                        <p class="nf-kpi-value mb-0 {{ str_starts_with((string) $kpi['value'], 'R$ ') ? 'nf-kpi-value-money' : '' }}">
-                                            {{ $kpi['value'] }}
+                                <div class="flex-grow-1 nf-kpi-body">
+                                    <p class="nf-kpi-label mb-1">{{ $kpi['label'] }}</p>
+                                    <p class="nf-kpi-value mb-0 {{ str_starts_with((string) $kpi['value'], 'R$ ') ? 'nf-kpi-value-money' : '' }}">
+                                        {{ $kpi['value'] }}
+                                    </p>
+
+                                    @if (isset($kpi['delta']))
+                                        <p class="nf-kpi-delta is-{{ $kpi['delta']['direction'] }} mb-0 mt-2">
+                                            <i class="fa-solid {{ $kpi['delta']['direction'] === 'down' ? 'fa-arrow-down' : ($kpi['delta']['direction'] === 'up' ? 'fa-arrow-up' : 'fa-minus') }}" aria-hidden="true"></i>
+                                            <span>{{ $kpi['delta']['text'] }}</span>
                                         </p>
+                                    @elseif (!empty($kpi['hint']))
+                                        <p class="nf-kpi-hint mb-0 mt-2">{{ $kpi['hint'] }}</p>
+                                    @endif
 
-                                        @if (isset($kpi['delta']))
-                                            <p class="nf-kpi-delta is-{{ $kpi['delta']['direction'] }} mb-0 mt-2">
-                                                <i class="fa-solid {{ $kpi['delta']['direction'] === 'down' ? 'fa-arrow-down' : ($kpi['delta']['direction'] === 'up' ? 'fa-arrow-up' : 'fa-minus') }}" aria-hidden="true"></i>
-                                                <span>{{ $kpi['delta']['text'] }}</span>
-                                            </p>
-                                        @elseif (!empty($kpi['hint']))
-                                            <p class="nf-kpi-hint mb-0 mt-2">{{ $kpi['hint'] }}</p>
-                                        @endif
-
-                                        @if (isset($kpi['spark']))
-                                            <x-ui.sparkline :serie="$kpi['spark']" />
-                                        @endif
-                                    </div>
+                                    @if (isset($kpi['spark']))
+                                        <x-ui.sparkline :serie="$kpi['spark']" />
+                                    @endif
                                 </div>
                             </div>
                         </div>

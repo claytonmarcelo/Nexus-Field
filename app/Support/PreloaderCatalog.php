@@ -24,7 +24,7 @@ final class PreloaderCatalog
 
     public const KEY_SPEED = 'cms_preloader_speed';
 
-    public const DEFAULTS = ['variant'=>'orbital-gold','label'=>'Carregando ambiente operacional…','show_brand'=>true,'enabled'=>true,'speed'=>100];
+    public const DEFAULTS = ['variant' => 'orbital-gold', 'label' => 'Carregando ambiente operacional…', 'show_brand' => true, 'enabled' => true, 'speed' => 100];
 
     /** @var array<string, array{nome: string, descricao: string}> */
     public const VARIANTES = [
@@ -66,44 +66,59 @@ final class PreloaderCatalog
         ],
     ];
 
-    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int} */
-    public static function current(?int $companyId = null): array
+    private static array $memo = [];
+
+    public static function resolveCompanyId(?int $companyId = null): ?int
     {
-        $id = $companyId ?? SiteContent::ownerCompanyId() ?? TenantContext::id();
-        $cacheKey = self::CACHE_KEY.':'.($id ?? 'global');
+        return $companyId ?? SiteContent::ownerCompanyId() ?? TenantContext::id() ?? auth()->user()?->company_id;
+    }
 
-        return Cache::remember($cacheKey, 120, static function () use ($id): array {
-            $defaults = self::DEFAULTS;
+    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int} */
+    public static function current(?int $companyId = null, bool $fresh = false): array
+    {
+        $id = self::resolveCompanyId($companyId);
+        $memoKey = $id ?? -1;
 
-            if ($id === null) {
-                return $defaults;
-            }
+        if (! $fresh && isset(self::$memo[$memoKey])) {
+            return self::$memo[$memoKey];
+        }
 
-            $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED];
-            $valores = CompanySetting::query()
-                ->anyCompany()
-                ->where('company_id', $id)
-                ->whereIn('key', $chaves)
-                ->pluck('value', 'key')
-                ->all();
+        $defaults = self::DEFAULTS;
 
-            $variant = (string) ($valores[self::KEY_VARIANT] ?? $defaults['variant']);
-            if (! array_key_exists($variant, self::VARIANTES)) {
-                $variant = $defaults['variant'];
-            }
+        if ($id === null) {
+            return self::$memo[$memoKey] = $defaults;
+        }
 
-            return [
-                'variant' => $variant,
-                'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
-                'show_brand' => isset($valores[self::KEY_SHOW_BRAND])
-                    ? filter_var($valores[self::KEY_SHOW_BRAND], FILTER_VALIDATE_BOOLEAN)
-                    : $defaults['show_brand'],
-                'enabled' => isset($valores[self::KEY_ENABLED])
-                    ? filter_var($valores[self::KEY_ENABLED], FILTER_VALIDATE_BOOLEAN)
-                    : $defaults['enabled'],
-                'speed' => max(25, min(200, (int) ($valores[self::KEY_SPEED] ?? $defaults['speed']))),
-            ];
-        });
+        $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED];
+        $rows = CompanySetting::query()
+            ->anyCompany()
+            ->where('company_id', $id)
+            ->whereIn('key', $chaves)
+            ->pluck('value', 'key')
+            ->all();
+
+        // Suporta tanto o formato ['value' => x] (array cast) quanto string crua legada.
+        $valores = [];
+        foreach ($rows as $chave => $raw) {
+            $valores[$chave] = is_array($raw) ? ($raw['value'] ?? null) : $raw;
+        }
+
+        $variant = (string) ($valores[self::KEY_VARIANT] ?? $defaults['variant']);
+        if (! array_key_exists($variant, self::VARIANTES)) {
+            $variant = $defaults['variant'];
+        }
+
+        return self::$memo[$memoKey] = [
+            'variant' => $variant,
+            'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
+            'show_brand' => isset($valores[self::KEY_SHOW_BRAND])
+                ? filter_var($valores[self::KEY_SHOW_BRAND], FILTER_VALIDATE_BOOLEAN)
+                : $defaults['show_brand'],
+            'enabled' => isset($valores[self::KEY_ENABLED])
+                ? filter_var($valores[self::KEY_ENABLED], FILTER_VALIDATE_BOOLEAN)
+                : $defaults['enabled'],
+            'speed' => max(25, min(200, (int) ($valores[self::KEY_SPEED] ?? $defaults['speed']))),
+        ];
     }
 
     public static function save(int $companyId, string $variant, string $label, bool $showBrand, bool $enabled, int $speed = 100): void
@@ -120,7 +135,7 @@ final class PreloaderCatalog
             foreach ($pares as $chave => $valor) {
                 CompanySetting::query()->anyCompany()->updateOrCreate(
                     ['company_id' => $companyId, 'key' => $chave],
-                    ['value' => $valor],
+                    ['value' => ['value' => $valor]],
                 );
             }
         });
@@ -130,19 +145,25 @@ final class PreloaderCatalog
 
     public static function restore(int $companyId): void
     {
-        CompanySetting::query()->anyCompany()->where('company_id', $companyId)
+        $id = self::resolveCompanyId($companyId) ?? $companyId;
+        CompanySetting::query()->anyCompany()->where('company_id', $id)
             ->whereIn('key', [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED])
             ->delete();
-        self::forgetCache($companyId);
+        self::forgetCache($id);
     }
 
     private static function forgetCache(int $companyId): void
     {
+        self::$memo = [];
         Cache::forget(self::CACHE_KEY.':'.$companyId);
         Cache::forget(self::CACHE_KEY.':global');
         $owner = SiteContent::ownerCompanyId();
-        if ($owner !== null) { Cache::forget(self::CACHE_KEY.':'.$owner); }
+        if ($owner !== null) {
+            Cache::forget(self::CACHE_KEY.':'.$owner);
+        }
         $tenant = TenantContext::id();
-        if ($tenant !== null) { Cache::forget(self::CACHE_KEY.':'.$tenant); }
+        if ($tenant !== null) {
+            Cache::forget(self::CACHE_KEY.':'.$tenant);
+        }
     }
 }
