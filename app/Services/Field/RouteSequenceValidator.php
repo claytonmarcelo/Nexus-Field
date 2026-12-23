@@ -7,10 +7,10 @@ use App\Models\ServiceOrder;
 use App\Models\Technician;
 use App\Services\Recusa;
 use App\Support\Distancia;
+use App\Support\SchemaCache;
 use App\Support\Settings;
 use App\Support\SettingsCatalog;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Fonte da verdade no servidor para a trava sequencial de rota e validação de
@@ -59,7 +59,7 @@ final class RouteSequenceValidator
             ->get();
 
         $evidenciasPorOrdem = collect();
-        if ($ordens->isNotEmpty() && Schema::hasTable('delivery_evidences')) {
+        if ($ordens->isNotEmpty() && SchemaCache::hasTable('delivery_evidences')) {
             $evidenciasPorOrdem = DeliveryEvidence::query()
                 ->where('technician_id', $tecnico->id)
                 ->whereIn('service_order_id', $ordens->pluck('id'))

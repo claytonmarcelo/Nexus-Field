@@ -56,17 +56,38 @@ final class Settings
      */
     public static function gravar(array $valores): void
     {
+        $companyId = TenantContext::id();
+        $paraRemover = [];
+        $paraGravar = [];
+        $agora = now();
+
         foreach ($valores as $chave => $valor) {
             if ($valor === null) {
-                CompanySetting::query()
-                    ->where('company_id', TenantContext::id())
-                    ->where('key', $chave)
-                    ->delete();
+                $paraRemover[] = $chave;
 
                 continue;
             }
 
-            CompanySetting::put($chave, $valor);
+            $paraGravar[] = [
+                'company_id' => $companyId,
+                'key' => $chave,
+                'value' => json_encode(['value' => $valor], JSON_UNESCAPED_UNICODE),
+                'created_at' => $agora,
+                'updated_at' => $agora,
+            ];
         }
+
+        if ($paraRemover !== []) {
+            CompanySetting::query()
+                ->where('company_id', $companyId)
+                ->whereIn('key', $paraRemover)
+                ->delete();
+        }
+
+        if ($paraGravar !== []) {
+            CompanySetting::query()->anyCompany()->upsert($paraGravar, ['company_id', 'key'], ['value', 'updated_at']);
+        }
+
+        CompanySetting::flushCompanyCache($companyId);
     }
 }

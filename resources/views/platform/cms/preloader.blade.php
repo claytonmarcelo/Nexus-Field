@@ -11,7 +11,7 @@
         <section class="nf-cms-card">
             <div class="nf-cms-card-head">
                 <div>
-                    <h3>9 animações oficiais do Preloader</h3>
+                    <h3>12 animações oficiais do Preloader</h3>
                     <p class="nf-cms-hint mb-0">Clique em uma animação para selecioná-la. Todas usam a marca transparente oficial do NEXUS-FIELD.</p>
                 </div>
             </div>

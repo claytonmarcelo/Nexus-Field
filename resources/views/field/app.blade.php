@@ -17,6 +17,7 @@
         data-nf-tech-name="{{ $tecnico?->name ?? $usuario->name }}"
         data-nf-location-url="{{ $rotaCompartilhamento }}"
         data-nf-sync-url="{{ $rotaSincronizar ?? route('gps.sync') }}"
+        data-nf-message-url="{{ $rotaMensagem ?? route('field.messages.store') }}"
         data-nf-evidence-base="{{ $rotaEvidenciaBase ?? url('campo/ordens') }}"
         data-nf-live-url="{{ $rotaAoVivo ?? route('gps.live') }}"
         data-nf-geofence-radius="{{ $raioGeofence ?? 50 }}"
@@ -163,6 +164,54 @@
                 <x-slot:tools>
                     <a class="nf-text-muted-2" href="{{ route('gps.index') }}">Ver mapa ao vivo</a>
                 </x-slot:tools>
+            </x-ui.card>
+
+            <x-ui.card title="Comunicação com a Central &amp; Ocorrências"
+                subtitle="Envie relatos e receba alertas de verificação da empresa. Se estiver sem sinal, salvamos localmente e enviamos ao reconectar."
+                class="mt-3">
+                <form id="nf-field-msg-form" class="mb-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-5">
+                            <label class="form-label small" for="nf-field-msg-order">Ordem relacionada (opcional)</label>
+                            <select class="form-select form-select-sm" id="nf-field-msg-order">
+                                <option value="">Geral / sem ordem específica</option>
+                                @foreach ($ordens as $ordem)
+                                    <option value="{{ $ordem->id }}">{{ $ordem->number }} — {{ $ordem->client?->name ?? $ordem->title }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-7">
+                            <label class="form-label small" for="nf-field-msg-text">Mensagem / relato operacional *</label>
+                            <input type="text" class="form-control form-control-sm" id="nf-field-msg-text" maxlength="1000" required
+                                placeholder="Ex.: Cheguei no cliente, portão fechado, aguardando liberação.">
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="small nf-text-muted-2" id="nf-field-msg-feedback" role="status" aria-live="polite">
+                            As coordenadas GPS e a bateria são anexadas automaticamente.
+                        </span>
+                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3">
+                            <i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i>Enviar para a Central
+                        </button>
+                    </div>
+                </form>
+
+                <div id="nf-field-msg-list" class="d-grid gap-2">
+                    @forelse ($mensagensRecentes ?? collect() as $msg)
+                        <article class="nf-fr-stop">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <strong class="small">{{ $msg->title }}</strong>
+                                <span class="nf-status {{ $msg->type === 'central_alert' ? 'nf-status-canceled' : 'nf-status-done' }}">
+                                    {{ $msg->type === 'central_alert' ? 'Alerta da Central' : 'Salvo' }}
+                                </span>
+                            </div>
+                            <p class="small mb-1">{{ $msg->body }}</p>
+                            <small class="nf-text-muted-2 nf-mono">{{ Formatters::dateTime($msg->created_at) }}</small>
+                        </article>
+                    @empty
+                        <p class="small nf-text-muted-2 mb-0">Nenhuma mensagem registrada ainda.</p>
+                    @endforelse
+                </div>
             </x-ui.card>
         </div>
     </div>

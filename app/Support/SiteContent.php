@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\CompanySetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Conteúdo editável do site público (CMS): identidade, boas-vindas, preços e
@@ -121,7 +120,7 @@ final class SiteContent
     public static function ownerCompanyId(): ?int
     {
         try {
-            if (! Schema::hasTable('users')) {
+            if (! SchemaCache::hasTable('users')) {
                 return null;
             }
 
@@ -175,11 +174,11 @@ final class SiteContent
         };
 
         try {
-            if ($fresh) {
+            if ($fresh || app()->runningUnitTests()) {
                 return self::$memo[$id] = $loader();
             }
 
-            return self::$memo[$id] = Cache::remember(self::CACHE_KEY.':'.$id, 15, $loader);
+            return self::$memo[$id] = Cache::remember(self::CACHE_KEY.':'.$id, 120, $loader);
         } catch (\Throwable) {
             return self::DEFAULTS;
         }
@@ -217,15 +216,25 @@ final class SiteContent
     /** @param array<string, string|null> $values */
     public static function save(int $companyId, array $values): void
     {
+        $agora = now();
+        $rows = [];
         foreach ($values as $field => $value) {
             if (! array_key_exists($field, self::DEFAULTS)) {
                 continue;
             }
 
-            CompanySetting::query()->anyCompany()->updateOrCreate(
-                ['company_id' => $companyId, 'key' => self::key($field)],
-                ['value' => ['value' => trim((string) $value)]],
-            );
+            $rows[] = [
+                'company_id' => $companyId,
+                'key' => self::key($field),
+                'value' => json_encode(['value' => trim((string) $value)], JSON_UNESCAPED_UNICODE),
+                'created_at' => $agora,
+                'updated_at' => $agora,
+            ];
+        }
+
+        if ($rows !== []) {
+            CompanySetting::query()->anyCompany()->upsert($rows, ['company_id', 'key'], ['value', 'updated_at']);
+            CompanySetting::flushCompanyCache($companyId);
         }
 
         unset(self::$memo[$companyId]);

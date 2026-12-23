@@ -351,6 +351,10 @@ Route::middleware(['auth', 'company'])->group(function () {
             ->middleware(['plan.feature:gps', 'permission:orders.execute,orders.update', 'throttle:20,1'])
             ->name('field.evidence.store');
 
+        Route::post('campo/mensagens', [GpsController::class, 'storeMessage'])
+            ->middleware(['plan.feature:gps', 'permission:orders.view', 'throttle:30,1'])
+            ->name('field.messages.store');
+
         /*
          * O estoque se escreve por movimentação, não por campo de quantidade: a tela
          * que mostra o saldo é a de produtos (fase 11) e esta é o livro-caixa que o

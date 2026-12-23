@@ -182,8 +182,10 @@ function initDashboardRadar(root: HTMLElement): void {
             if (agents.length === 0) {
                 agentsList.innerHTML = '<p class="small nf-text-muted-2 mb-0">Nenhum colaborador com sinal GPS registrado ainda.</p>';
             } else {
-                agentsList.innerHTML = agents.map((agent) => `
-                    <div class="nf-fr-agent-row" data-nf-fr-agent-id="${agent.id}">
+            agentsList.innerHTML = agents.map((agent) => {
+                const extra = agent as FieldAgent & { celular_desligado?: boolean; alerta_motivo?: string | null; telefone_digitos?: string };
+                return `
+                    <div class="nf-fr-agent-row${extra.celular_desligado ? ' border-danger' : ''}" data-nf-fr-agent-id="${agent.id}">
                         <button type="button" class="nf-fr-agent-main" data-nf-fr-focus="${agent.id}">
                             ${avatarHtml(agent)}
                             <div class="nf-fr-agent-info">
@@ -195,17 +197,19 @@ function initDashboardRadar(root: HTMLElement): void {
                                     ${esc(agent.aparelho || 'Aparelho não informado')} · ${esc(agent.telefone || 'Sem telefone')}
                                 </span>
                                 <span class="nf-fr-agent-meta">
-                                    <span class="nf-fr-signal is-${esc(agent.sinal || 'online')}">${esc(signalLabel(agent.sinal))}</span>
+                                    <span class="nf-fr-signal is-${extra.celular_desligado ? 'power_off' : esc(agent.sinal || 'online')}">${extra.celular_desligado ? 'Alerta / sem sinal' : esc(signalLabel(agent.sinal))}</span>
                                     · ${agent.rota.length} ${agent.rota.length === 1 ? 'ponto' : 'pontos'}
                                     ${agent.evidencias_hoje > 0 ? ` · ${agent.evidencias_hoje} evid.` : ''}
                                 </span>
                             </div>
                         </button>
+                        ${extra.telefone_digitos ? `<a class="btn btn-sm ${extra.celular_desligado ? 'btn-danger' : 'btn-outline-secondary'} nf-fr-ev-btn" href="tel:${esc(extra.telefone_digitos)}" title="Ligar para ${esc(agent.nome)}"><i class="fa-solid fa-phone" aria-hidden="true"></i></a>` : ''}
                         <button type="button" class="btn btn-sm btn-outline-secondary nf-fr-ev-btn" data-nf-fr-evidences="${agent.id}" title="Ver comprovações fotográficas">
                             <i class="fa-solid fa-camera" aria-hidden="true"></i>
                         </button>
                     </div>
-                `).join('');
+                `;
+            }).join('');
             }
         }
 
@@ -781,6 +785,111 @@ function initFieldApp(root: HTMLElement): void {
     updateQueueBadge();
     void refreshBattery();
     void service.flushOfflineQueue().then(updateQueueBadge);
+
+    // Mensagens bidirecionais com fila offline automática (zero perda de informação).
+    const MSG_QUEUE_KEY = 'nf_field_messages_offline_v1';
+    const msgUrl = root.dataset.nfMessageUrl || '/campo/mensagens';
+    const msgForm = document.getElementById('nf-field-msg-form') as HTMLFormElement | null;
+    const msgText = document.getElementById('nf-field-msg-text') as HTMLInputElement | null;
+    const msgOrder = document.getElementById('nf-field-msg-order') as HTMLSelectElement | null;
+    const msgFeedback = document.getElementById('nf-field-msg-feedback');
+    const msgList = document.getElementById('nf-field-msg-list');
+
+    const readMsgQueue = (): Array<Record<string, unknown>> => {
+        try {
+            const raw = window.localStorage.getItem(MSG_QUEUE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    };
+
+    const writeMsgQueue = (items: Array<Record<string, unknown>>) => {
+        try {
+            window.localStorage.setItem(MSG_QUEUE_KEY, JSON.stringify(items.slice(-50)));
+        } catch {
+            // Sem bloqueio caso storage falhe.
+        }
+    };
+
+    const sendMsgPayload = async (payload: Record<string, unknown>): Promise<boolean> => {
+        try {
+            const resp = await fetch(msgUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': root.dataset.nfToken || '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(payload),
+            });
+            return resp.ok;
+        } catch {
+            return false;
+        }
+    };
+
+    const flushMsgQueue = async () => {
+        if (!navigator.onLine) return;
+        const queue = readMsgQueue();
+        if (queue.length === 0) return;
+        const remaining: Array<Record<string, unknown>> = [];
+        for (const item of queue) {
+            const ok = await sendMsgPayload(item);
+            if (!ok) remaining.push(item);
+        }
+        writeMsgQueue(remaining);
+        if (remaining.length < queue.length && msgFeedback) {
+            msgFeedback.textContent = 'Mensagens pendentes sincronizadas com a Central!';
+        }
+    };
+
+    msgForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = (msgText?.value || '').trim();
+        if (message.length < 3) return;
+        const bat = await refreshBattery();
+        const payload: Record<string, unknown> = {
+            message,
+            service_order_id: msgOrder && msgOrder.value ? Number(msgOrder.value) : null,
+            latitude: currentCoords ? Number(currentCoords.latitude.toFixed(6)) : null,
+            longitude: currentCoords ? Number(currentCoords.longitude.toFixed(6)) : null,
+            battery_level: bat.level,
+            recorded_at: new Date().toISOString(),
+        };
+
+        const sent = navigator.onLine ? await sendMsgPayload(payload) : false;
+        if (msgText) msgText.value = '';
+
+        if (msgList) {
+            const card = document.createElement('article');
+            card.className = 'nf-fr-stop';
+            card.innerHTML = `<div class="d-flex justify-content-between align-items-center gap-2 mb-1"><strong class="small">Você</strong><span class="nf-status ${sent ? 'nf-status-done' : 'nf-status-waiting'}">${sent ? 'Salvo na Central' : 'Na fila offline'}</span></div><p class="small mb-1">${esc(message)}</p><small class="nf-text-muted-2 nf-mono">${esc(new Date().toLocaleString('pt-BR'))}</small>`;
+            msgList.prepend(card);
+        }
+
+        if (sent) {
+            if (msgFeedback) {
+                msgFeedback.className = 'small text-success';
+                msgFeedback.textContent = 'Mensagem registrada com segurança na Central da empresa.';
+            }
+        } else {
+            const q = readMsgQueue();
+            q.push(payload);
+            writeMsgQueue(q);
+            if (msgFeedback) {
+                msgFeedback.className = 'small text-warning';
+                msgFeedback.textContent = 'Sem sinal: mensagem salva localmente e será enviada automaticamente ao reconectar.';
+            }
+        }
+    });
+
+    window.addEventListener('online', () => {
+        void flushMsgQueue();
+    });
+    void flushMsgQueue();
 }
 
 export function init(): void {

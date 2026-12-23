@@ -676,11 +676,29 @@
     font-weight: 700;
 }
 
-/* Preloader 3×3 */
+/* Preloader 12 animações — grade simétrica (4×3 em desktop amplo, 3×4 em laptop, 2×6 em tablet, 1 coluna no mobile) */
 .nf-preloader-grid-3 {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: .85rem;
+}
+
+@media (min-width: 576px) {
+    .nf-preloader-grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 992px) {
+    .nf-preloader-grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1400px) {
+    .nf-preloader-grid-3 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }
 
 .nf-preloader-option {

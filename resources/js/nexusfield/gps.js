@@ -1,16 +1,37 @@
 /*
- * Mapa do campo. O servidor manda a posição e a rota já recortadas pelo alcance
- * do usuário; aqui elas só viram desenho. O traçado é a sequência de chegadas e
- * saídas registradas — nada é interpolado, nada é inventado entre dois pontos.
- *
- * O compartilhamento de posição usa a permissão do navegador como consentimento
- * e só escreve na ficha de quem está logado: o endpoint não aceita id alheio.
+ * Mapa do campo ao vivo. Exibe imediatamente todos os funcionários ativos da
+ * empresa, destaca celulares desligados/sem sinal para prevenção anti-furto,
+ * permite alternar Satélite/Ruas, ligar diretamente (`tel:`) e enviar mensagens
+ * de verificação persistidas no banco.
  */
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
-const CORES = ['#2563eb', '#0f9d8a', '#b45309', '#7c3aed', '#be123c', '#0891b2'];
+const CORES = ['#16a34a', '#2563eb', '#0891b2', '#7c3aed', '#b45309', '#be123c'];
 const INTERVALO_MINIMO_MS = 30000;
+
+function esc(valor) {
+    return String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function iniciais(nome) {
+    const partes = String(nome || '').trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) return 'NF';
+    if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+}
+
+function avatarHtml(pessoa, cls = '') {
+    if (pessoa.avatar) {
+        return `<img class="nf-fr-avatar ${cls}" src="${esc(pessoa.avatar)}" alt="${esc(pessoa.nome)}">`;
+    }
+    return `<span class="nf-fr-avatar nf-fr-avatar--fallback ${cls}" aria-hidden="true">${esc(iniciais(pessoa.nome))}</span>`;
+}
 
 function texto(valor) {
     return document.createTextNode(valor ?? '—');
@@ -26,35 +47,43 @@ function linha(rotulo, valor) {
     return par;
 }
 
-function popup(nome, ponto) {
+function popup(pessoa, ponto) {
     const caixa = document.createElement('div');
     caixa.className = 'nf-gps-popup';
     const titulo = document.createElement('strong');
-    titulo.appendChild(texto(nome));
+    titulo.appendChild(texto(pessoa.nome));
     caixa.appendChild(titulo);
     caixa.appendChild(linha('Ordem:', ponto.ordem));
     caixa.appendChild(linha('Registro:', ponto.tipo));
-    if (ponto.aparelho) {
-        caixa.appendChild(linha('Aparelho:', ponto.aparelho));
+    if (pessoa.aparelho) {
+        caixa.appendChild(linha('Aparelho:', pessoa.aparelho));
     }
-    if (ponto.telefone) {
-        caixa.appendChild(linha('Telefone:', ponto.telefone));
+    if (pessoa.telefone) {
+        caixa.appendChild(linha('Telefone:', pessoa.telefone));
     }
     if (ponto.bateria !== null && ponto.bateria !== undefined) {
         caixa.appendChild(linha('Bateria:', `${ponto.bateria}%`));
     }
+    if (pessoa.alerta_motivo) {
+        const aviso = document.createElement('div');
+        aviso.className = 'text-danger fw-semibold mt-1';
+        aviso.appendChild(texto(pessoa.alerta_motivo));
+        caixa.appendChild(aviso);
+    }
     if (ponto.hora) {
-        caixa.appendChild(linha('Quando:', new Date(ponto.hora).toLocaleString()));
+        caixa.appendChild(linha('Quando:', new Date(ponto.hora).toLocaleString('pt-BR')));
     }
     return caixa;
 }
 
-function iconeDePessoa() {
+function iconeDePessoa(pessoa) {
     return L.divIcon({
-        className: 'nf-gps-marcador',
-        html: '<i class="fa-solid fa-person-walking" aria-hidden="true"></i>',
-        iconSize: [30, 30],
-        iconAnchor: [15, 15],
+        className: `nf-fr-map-pin${pessoa.celular_desligado ? ' is-alert' : ''}`,
+        html: pessoa.avatar
+            ? `<img src="${esc(pessoa.avatar)}" alt="${esc(pessoa.nome)}">`
+            : `<span>${esc(iniciais(pessoa.nome))}</span>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
     });
 }
 
@@ -67,7 +96,6 @@ export function init() {
     }
 
     let equipe = [];
-
     try {
         equipe = JSON.parse(raiz.dataset.nfGpsDados || '[]');
     } catch {
@@ -82,35 +110,197 @@ export function init() {
     const mapa = L.map(alvo, { scrollWheelZoom: false })
         .setView(centros[0] ?? [-15.78, -47.93], centros.length > 0 ? 12 : 4);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const satelliteLayer = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { attribution: 'Tiles &copy; Esri', maxZoom: 19 },
+    ).addTo(mapa);
+
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap',
         maxZoom: 19,
-    }).addTo(mapa);
+    });
 
     const camada = L.layerGroup().addTo(mapa);
     const alvos = new Map();
+    const porId = new Map();
+    let selecionadoId = null;
+
+    const inspectorEl = document.getElementById('nf-gps-inspector');
+    const listaEl = document.getElementById('nf-gps-lista');
+    const alertPanel = document.getElementById('nf-gps-alert-panel');
+    const alertCount = document.getElementById('nf-gps-alert-count');
+    const alertGrid = document.getElementById('nf-gps-alert-grid');
+    const totalPontosEl = document.getElementById('nf-gps-total-pontos');
+
+    const renderInspector = (pessoa) => {
+        if (!inspectorEl || !pessoa) return;
+        selecionadoId = String(pessoa.id);
+        const batTexto = pessoa.bateria !== null && pessoa.bateria !== undefined ? `${pessoa.bateria}%${pessoa.carregando ? ' (carregando)' : ''}` : 'Não informado';
+        const ultimaLeitura = pessoa.atualizado_em ? new Date(pessoa.atualizado_em).toLocaleString('pt-BR') : 'Nunca registrada';
+        const coordsTexto = pessoa.posicao ? `${Number(pessoa.posicao.lat).toFixed(6)}, ${Number(pessoa.posicao.lng).toFixed(6)}` : 'Sem coordenadas registradas';
+
+        inspectorEl.innerHTML = `
+            <div class="nf-gps-inspector-head">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    ${avatarHtml(pessoa, 'is-lg')}
+                    <div class="min-w-0">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <h4 class="h6 fw-bold mb-0">${esc(pessoa.nome)}</h4>
+                            <span class="nf-gps-state-pill ${pessoa.celular_desligado ? 'is-offline' : 'is-online'}">
+                                ${pessoa.celular_desligado ? 'ALERTA / SEM SINAL' : 'ONLINE EM CAMPO'}
+                            </span>
+                        </div>
+                        <p class="small nf-text-muted-2 mb-0">${esc(pessoa.funcao)} · ${esc(pessoa.aparelho || 'Aparelho não informado')}</p>
+                        ${pessoa.alerta_motivo ? `<p class="small text-danger fw-semibold mb-0 mt-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>${esc(pessoa.alerta_motivo)}</p>` : ''}
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    ${pessoa.telefone_digitos
+                        ? `<a class="btn btn-sm ${pessoa.celular_desligado ? 'btn-danger' : 'btn-primary'} rounded-pill" href="tel:${esc(pessoa.telefone_digitos)}"><i class="fa-solid fa-phone me-1" aria-hidden="true"></i>Ligar agora (${esc(pessoa.telefone)})</a>`
+                        : '<span class="small nf-text-muted-2 align-self-center">Sem telefone</span>'}
+                    ${pessoa.google_maps_url
+                        ? `<a class="btn btn-sm btn-outline-secondary rounded-pill" href="${esc(pessoa.google_maps_url)}" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right me-1" aria-hidden="true"></i>Google Maps</a>`
+                        : ''}
+                    ${pessoa.ficha_url
+                        ? `<a class="btn btn-sm btn-outline-secondary rounded-pill" href="${esc(pessoa.ficha_url)}"><i class="fa-solid fa-id-card me-1" aria-hidden="true"></i>Ficha completa</a>`
+                        : ''}
+                </div>
+            </div>
+            <div class="nf-gps-inspector-grid mt-3">
+                <div><small class="nf-text-muted-2 d-block">Posição atual (satélite)</small><strong class="nf-mono small">${esc(coordsTexto)}</strong></div>
+                <div><small class="nf-text-muted-2 d-block">Última atualização</small><strong class="nf-mono small">${esc(ultimaLeitura)}</strong></div>
+                <div><small class="nf-text-muted-2 d-block">Bateria do celular</small><strong class="nf-mono small">${esc(batTexto)}</strong></div>
+                <div><small class="nf-text-muted-2 d-block">Ordem atual</small><strong class="small">${pessoa.ordem_atual ? esc(`${pessoa.ordem_atual.numero} — ${pessoa.ordem_atual.cliente}`) : 'Nenhuma ordem ativa'}</strong></div>
+            </div>
+            <form class="mt-3 pt-3 border-top border-nf-line" id="nf-gps-msg-form" data-tech-id="${esc(pessoa.id)}">
+                <label class="form-label small fw-semibold" for="nf-gps-msg-text">Enviar solicitação de verificação ao celular do funcionário</label>
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <input type="text" class="form-control form-control-sm" id="nf-gps-msg-text" maxlength="1000" required
+                        placeholder="Ex.: Favor confirmar sua localização atual imediatamente.">
+                    <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 text-nowrap">
+                        <i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i>Enviar alerta
+                    </button>
+                </div>
+                <p class="small mb-0 mt-1" id="nf-gps-msg-feedback" hidden></p>
+            </form>
+        `;
+
+        const form = document.getElementById('nf-gps-msg-form');
+        const feedback = document.getElementById('nf-gps-msg-feedback');
+        form?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const txt = document.getElementById('nf-gps-msg-text');
+            const message = txt ? txt.value.trim() : '';
+            if (message.length < 3) return;
+            try {
+                const resp = await fetch(raiz.dataset.nfGpsMsgUrl || '/campo/mensagens', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': raiz.dataset.nfGpsToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        technician_id: Number(pessoa.id),
+                        message,
+                    }),
+                });
+                const json = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(json.message || 'Falha ao enviar alerta.');
+                if (txt) txt.value = '';
+                if (feedback) {
+                    feedback.className = 'small text-success mb-0 mt-1';
+                    feedback.textContent = json.mensagem || 'Mensagem enviada e salva no histórico.';
+                    feedback.hidden = false;
+                }
+            } catch (err) {
+                if (feedback) {
+                    feedback.className = 'small text-danger mb-0 mt-1';
+                    feedback.textContent = err instanceof Error ? err.message : 'Erro ao enviar mensagem.';
+                    feedback.hidden = false;
+                }
+            }
+        });
+    };
+
+    const renderAlertas = (lista) => {
+        if (!alertPanel || !alertGrid || !alertCount) return;
+        const desligados = lista.filter((t) => t.celular_desligado);
+        alertCount.textContent = String(desligados.length);
+        alertPanel.hidden = desligados.length === 0;
+        alertGrid.innerHTML = desligados.map((alerta) => `
+            <div class="nf-gps-alert-card">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    ${avatarHtml(alerta)}
+                    <div class="min-w-0">
+                        <strong class="d-block text-truncate">${esc(alerta.nome)}</strong>
+                        <span class="small text-danger d-block">${esc(alerta.alerta_motivo)}</span>
+                        <span class="small nf-text-muted-2 d-block">${esc(alerta.aparelho || 'Aparelho N/D')}${alerta.bateria !== null && alerta.bateria !== undefined ? ` · Bateria ${esc(alerta.bateria)}%` : ''}</span>
+                    </div>
+                </div>
+                <div class="d-flex gap-1 flex-wrap mt-2">
+                    ${alerta.telefone_digitos
+                        ? `<a class="btn btn-sm btn-danger rounded-pill flex-fill" href="tel:${esc(alerta.telefone_digitos)}"><i class="fa-solid fa-phone me-1" aria-hidden="true"></i>Ligar ${esc(alerta.telefone)}</a>`
+                        : '<span class="small nf-text-muted-2 align-self-center">Sem telefone cadastrado</span>'}
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-gps-foco="${esc(alerta.id)}">Ver dados</button>
+                </div>
+            </div>
+        `).join('');
+    };
+
+    const renderListaLateral = (lista) => {
+        if (!listaEl) return;
+        listaEl.innerHTML = lista.map((t) => `
+            <li>
+                <div class="nf-gps-pessoa-wrap${t.celular_desligado ? ' is-alert' : ''}">
+                    <button type="button" class="nf-gps-pessoa d-flex align-items-center gap-2 text-start" data-nf-gps-foco="${esc(t.id)}">
+                        ${avatarHtml(t)}
+                        <span class="min-w-0 flex-grow-1">
+                            <span class="d-flex justify-content-between align-items-center gap-1">
+                                <span class="nf-gps-pessoa-nome text-truncate">${esc(t.nome)}</span>
+                                <span class="nf-gps-state-pill ${t.celular_desligado ? 'is-offline' : 'is-online'}">${t.celular_desligado ? 'Alerta' : 'Online'}</span>
+                            </span>
+                            <span class="nf-gps-pessoa-meta d-block text-truncate">${esc(t.aparelho || t.funcao)}${t.telefone ? ` · ${esc(t.telefone)}` : ''}</span>
+                            <span class="nf-gps-pessoa-meta d-block">
+                                ${t.rota.length} ${t.rota.length === 1 ? 'ponto' : 'pontos'}
+                                ${t.bateria !== null && t.bateria !== undefined ? ` · <i class="fa-solid fa-battery-three-quarters" aria-hidden="true"></i> ${esc(t.bateria)}%` : ''}
+                                ${t.alerta_motivo ? ` · <span class="text-danger">${esc(t.alerta_motivo)}</span>` : ''}
+                            </span>
+                        </span>
+                    </button>
+                </div>
+            </li>
+        `).join('');
+    };
 
     function renderizarEquipe(lista) {
+        equipe = lista;
         camada.clearLayers();
         alvos.clear();
+        porId.clear();
 
+        let total = 0;
         lista.forEach((pessoa, indice) => {
+            porId.set(String(pessoa.id), pessoa);
+            total += Array.isArray(pessoa.rota) ? pessoa.rota.length : 0;
+
             const cor = CORES[indice % CORES.length];
             const pontos = pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]);
 
             if (pontos.length > 1) {
-                L.polyline(pontos, { color: cor, weight: 3, opacity: 0.8 }).addTo(camada);
+                L.polyline(pontos, { color: cor, weight: 3, opacity: 0.82 }).addTo(camada);
             }
 
             pessoa.rota.forEach((ponto) => {
                 L.circleMarker([ponto.lat, ponto.lng], {
-                    radius: ponto.tipo === 'Percurso GPS' ? 3.5 : 5.5,
-                    color: cor,
+                    radius: ponto.offline_sync ? 4.5 : (ponto.tipo === 'Percurso GPS' ? 3.5 : 5.5),
+                    color: ponto.offline_sync ? '#f59e0b' : cor,
                     weight: 2,
-                    fillColor: cor,
-                    fillOpacity: 0.35,
+                    fillColor: ponto.offline_sync ? '#f59e0b' : cor,
+                    fillOpacity: 0.4,
                 })
-                    .bindPopup(popup(pessoa.nome, ponto))
+                    .bindPopup(popup(pessoa, ponto))
                     .addTo(camada);
             });
 
@@ -123,22 +313,55 @@ export function init() {
                 return;
             }
 
-            const marcador = L.marker([posicao.lat, posicao.lng], { icon: iconeDePessoa() })
-                .bindPopup(popup(pessoa.nome, {
+            const marcador = L.marker([posicao.lat, posicao.lng], { icon: iconeDePessoa(pessoa) })
+                .bindPopup(popup(pessoa, {
                     ordem: 'Posição em tempo real',
                     tipo: pessoa.funcao,
-                    aparelho: pessoa.aparelho,
-                    telefone: pessoa.telefone,
                     bateria: pessoa.bateria,
                     hora: pessoa.atualizado_em,
                 }))
+                .on('click', () => renderInspector(pessoa))
                 .addTo(camada);
 
             alvos.set(String(pessoa.id), { posicao, marcador });
         });
+
+        if (totalPontosEl) {
+            totalPontosEl.textContent = `${total} ${total === 1 ? 'ponto registrado' : 'pontos registrados'}`;
+        }
+
+        renderAlertas(lista);
+        renderListaLateral(lista);
+
+        if (selecionadoId && porId.has(selecionadoId)) {
+            const ativo = document.activeElement;
+            if (!ativo || ativo.id !== 'nf-gps-msg-text') {
+                renderInspector(porId.get(selecionadoId));
+            }
+        }
     }
 
     renderizarEquipe(equipe);
+
+    // Alternador Satélite / Ruas
+    raiz.querySelectorAll('[data-nf-gps-layer]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tipo = btn.dataset.nfGpsLayer;
+            if (tipo === 'satellite') {
+                if (mapa.hasLayer(streetLayer)) mapa.removeLayer(streetLayer);
+                if (!mapa.hasLayer(satelliteLayer)) satelliteLayer.addTo(mapa);
+            } else {
+                if (mapa.hasLayer(satelliteLayer)) mapa.removeLayer(satelliteLayer);
+                if (!mapa.hasLayer(streetLayer)) streetLayer.addTo(mapa);
+            }
+            raiz.querySelectorAll('[data-nf-gps-layer]').forEach((other) => {
+                const active = other === btn;
+                other.classList.toggle('btn-primary', active);
+                other.classList.toggle('btn-outline-secondary', !active);
+                other.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
+    });
 
     // Atualização automática a cada 15s para a empresa acompanhar em tempo real.
     const urlAoVivo = raiz.dataset.nfGpsLive;
@@ -164,17 +387,19 @@ export function init() {
         mapa.fitBounds(L.latLngBounds(centros).pad(0.2));
     }
 
-    document.querySelectorAll('[data-nf-gps-foco]').forEach((botao) => {
-        botao.addEventListener('click', () => {
-            const alvoPessoa = alvos.get(botao.dataset.nfGpsFoco);
-
-            if (!alvoPessoa) {
-                return;
-            }
-
+    raiz.addEventListener('click', (ev) => {
+        const botao = ev.target.closest('[data-nf-gps-foco]');
+        if (!botao) return;
+        const id = String(botao.dataset.nfGpsFoco);
+        const pessoa = porId.get(id);
+        if (pessoa) {
+            renderInspector(pessoa);
+        }
+        const alvoPessoa = alvos.get(id);
+        if (alvoPessoa) {
             mapa.setView([alvoPessoa.posicao.lat, alvoPessoa.posicao.lng], 15);
             alvoPessoa.marcador.openPopup();
-        });
+        }
     });
 
     const status = raiz.querySelector('[data-nf-gps-status]');
@@ -184,7 +409,6 @@ export function init() {
         if (!status) {
             return;
         }
-
         status.textContent = mensagem;
         status.hidden = false;
     }
@@ -200,9 +424,7 @@ export function init() {
         if (Date.now() - ultimoEnvio < INTERVALO_MINIMO_MS) {
             return;
         }
-
         ultimoEnvio = Date.now();
-
         try {
             const resposta = await fetch(raiz.dataset.nfGpsUrl, {
                 method: 'POST',
@@ -216,11 +438,9 @@ export function init() {
                     longitude: coordenadas.longitude,
                 }),
             });
-
             if (!resposta.ok) {
                 throw new Error('falha ao registrar');
             }
-
             avisar('Sua posição foi atualizada no mapa da empresa.');
         } catch {
             avisar('Não foi possível registrar sua posição. Tentaremos de novo na próxima leitura.');
@@ -235,7 +455,6 @@ export function init() {
             avisar('Compartilhamento interrompido.');
             return;
         }
-
         observador = navigator.geolocation.watchPosition(
             (posicao) => enviar(posicao.coords),
             () => avisar('O navegador não conseguiu ler a sua posição.'),

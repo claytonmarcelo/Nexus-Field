@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Field;
 
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryEvidence;
+use App\Models\Notification;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderCheckin;
 use App\Models\Technician;
@@ -12,35 +13,44 @@ use App\Models\User;
 use App\Services\Field\RouteSequenceValidator;
 use App\Services\Recusa;
 use App\Support\Auditor;
+use App\Support\NotificationBadge;
+use App\Support\SchemaCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
  * Mapa do campo, Radar de Atividade em Campo, Aplicativo Mobile (PWA),
- * buffer offline de telemetria e comprovações fotográficas de entrega.
+ * buffer offline de telemetria, mensagens bidirecionais e comprovações
+ * fotográficas de entrega.
  */
 class GpsController extends Controller
 {
     private const MAX_PHOTO_DATA_URL_LENGTH = 1_250_000;
 
+    /** Acima de 30 minutos sem sinal, o aparelho é classificado como alerta (desligado/sem sinal). */
+    public const MINUTOS_LIMITE_SINAL = 30;
+
     public function index(Request $request): View
     {
         $usuario = $request->user();
         $tecnicos = $this->carregarTecnicos($usuario);
+        $resumoAlertas = $this->montarResumoAlertas($tecnicos);
 
         return view('gps.index', [
             'tecnicos' => $tecnicos,
+            'resumoAlertas' => $resumoAlertas,
             'comPartilhar' => $usuario->technician !== null,
+            'podeEnviarMensagem' => true,
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaAoVivo' => route('gps.live'),
             'rotaSincronizar' => route('gps.sync'),
+            'rotaMensagem' => route('field.messages.store'),
             'raioGeofence' => RouteSequenceValidator::raioConfigurado(),
             'totalRotas' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
@@ -58,6 +68,7 @@ class GpsController extends Controller
             'atualizado_em' => now()->toIso8601String(),
             'company_id' => $usuario->company_id,
             'geofence_radius_meters' => RouteSequenceValidator::raioConfigurado(),
+            'resumo_alertas' => $this->montarResumoAlertas($tecnicos),
             'tecnicos' => $tecnicos,
             'total_pontos' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
@@ -91,11 +102,21 @@ class GpsController extends Controller
         $ordens = $ordensQuery->get();
 
         $pontosHoje = 0;
-        if ($tecnico !== null && Schema::hasTable('technician_locations')) {
+        if ($tecnico !== null && SchemaCache::hasTable('technician_locations')) {
             $pontosHoje = TechnicianLocation::query()
                 ->where('technician_id', $tecnico->id)
                 ->where('recorded_at', '>=', now()->startOfDay())
                 ->count();
+        }
+
+        $mensagensRecentes = collect();
+        if (SchemaCache::hasTable('notifications')) {
+            $mensagensRecentes = Notification::query()
+                ->where('user_id', $usuario->id)
+                ->whereIn('type', ['field_message', 'central_alert'])
+                ->orderByDesc('created_at')
+                ->limit(10)
+                ->get();
         }
 
         $paradas = $tecnico !== null ? RouteSequenceValidator::paradasDaRota($tecnico) : [];
@@ -105,14 +126,143 @@ class GpsController extends Controller
             'tecnico' => $tecnico,
             'ordens' => $ordens,
             'paradas' => $paradas,
+            'mensagensRecentes' => $mensagensRecentes,
             'pontosHoje' => $pontosHoje,
             'raioGeofence' => $raioGeofence,
             'companyId' => $usuario->company_id,
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaSincronizar' => route('gps.sync'),
+            'rotaMensagem' => route('field.messages.store'),
             'rotaEvidenciaBase' => url('campo/ordens'),
             'rotaAoVivo' => route('gps.live'),
         ]);
+    }
+
+    /**
+     * Mensagem bidirecional persistida no banco (`notifications` + `Auditor`):
+     * - Técnico → Central: relato operacional com coordenadas e bateria (sem perda).
+     * - Central → Técnico: alerta/verificação anti-furto direto na conta do funcionário.
+     */
+    public function storeMessage(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        $validado = $request->validate([
+            'message' => ['required', 'string', 'min:3', 'max:1000'],
+            'technician_id' => ['nullable', 'integer'],
+            'service_order_id' => ['nullable', 'integer'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'battery_level' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'recorded_at' => ['nullable', 'date'],
+        ]);
+
+        $texto = trim((string) $validado['message']);
+        $ordemNumero = null;
+        $ordemId = null;
+        if (! empty($validado['service_order_id'])) {
+            $ordem = ServiceOrder::query()->whereKey((int) $validado['service_order_id'])->first(['id', 'number']);
+            $ordemId = $ordem?->id;
+            $ordemNumero = $ordem?->number;
+        }
+
+        $meta = array_filter([
+            'service_order_id' => $ordemId,
+            'order_number' => $ordemNumero,
+            'latitude' => isset($validado['latitude']) ? round((float) $validado['latitude'], 6) : null,
+            'longitude' => isset($validado['longitude']) ? round((float) $validado['longitude'], 6) : null,
+            'battery_level' => isset($validado['battery_level']) ? (int) $validado['battery_level'] : null,
+            'recorded_at' => $validado['recorded_at'] ?? now()->toIso8601String(),
+            'sender_id' => $usuario->id,
+            'sender_name' => $usuario->name,
+        ], static fn ($v) => $v !== null);
+
+        $temCentralParaTecnico = ! empty($validado['technician_id']) && $usuario->technician === null;
+
+        if ($temCentralParaTecnico) {
+            $tecnico = $this->tecnicos($usuario)->whereKey((int) $validado['technician_id'])->first();
+            abort_unless($tecnico !== null, 404, 'Funcionário fora do seu alcance.');
+
+            $destinatarioId = $tecnico->user_id ?: $usuario->id;
+            $titulo = 'Solicitação de verificação da Central';
+            $corpo = $texto;
+
+            Notification::query()->create([
+                'company_id' => $usuario->company_id,
+                'user_id' => $destinatarioId,
+                'type' => 'central_alert',
+                'title' => $titulo,
+                'body' => $corpo,
+                'link' => route('field.app'),
+                'data' => $meta + ['technician_id' => $tecnico->id, 'technician_name' => $tecnico->name],
+            ]);
+
+            NotificationBadge::invalidate();
+            Auditor::gravar('alerta enviado ao funcionário', $tecnico, [], sprintf(
+                'Central enviou mensagem para %s: %s',
+                $tecnico->name,
+                mb_substr($texto, 0, 140),
+            ));
+
+            return response()->json([
+                'status' => 'ok',
+                'direction' => 'central_to_technician',
+                'mensagem' => sprintf('Mensagem enviada e salva para %s.', $tecnico->name),
+                'enviado_em' => now()->toIso8601String(),
+            ], 201);
+        }
+
+        // Técnico (ou usuário de campo) enviando ocorrência para a Central interna.
+        $destinos = User::query()
+            ->where('company_id', $usuario->company_id)
+            ->whereNull('deleted_at')
+            ->where(function (Builder $q) use ($usuario): void {
+                $q->where('id', $usuario->id)
+                    ->orWhereHas('roles', fn (Builder $r) => $r->whereIn('slug', ['administrator', 'supervisor']));
+            })
+            ->pluck('id')
+            ->unique()
+            ->values();
+
+        if ($destinos->isEmpty()) {
+            $destinos = collect([$usuario->id]);
+        }
+
+        $remetenteNome = $usuario->technician?->name ?? $usuario->name;
+        $titulo = $ordemNumero
+            ? sprintf('Mensagem de campo · %s (%s)', $remetenteNome, $ordemNumero)
+            : sprintf('Mensagem de campo · %s', $remetenteNome);
+
+        $agora = now();
+        $link = $usuario->technician !== null ? route('gps.index') : route('field.app');
+        $rows = [];
+        foreach ($destinos as $userId) {
+            $rows[] = [
+                'company_id' => $usuario->company_id,
+                'user_id' => $userId,
+                'type' => 'field_message',
+                'title' => $titulo,
+                'body' => $texto,
+                'link' => $link,
+                'data' => json_encode($meta + ['technician_id' => $usuario->technician?->id], JSON_UNESCAPED_UNICODE),
+                'created_at' => $agora,
+                'updated_at' => $agora,
+            ];
+        }
+        Notification::query()->insert($rows);
+        NotificationBadge::invalidate();
+
+        Auditor::gravar('mensagem de campo registrada', $usuario->technician ?? $usuario, [], sprintf(
+            '%s enviou relato de campo%s.',
+            $remetenteNome,
+            $ordemNumero ? ' ('.$ordemNumero.')' : '',
+        ));
+
+        return response()->json([
+            'status' => 'ok',
+            'direction' => 'technician_to_central',
+            'mensagem' => 'Mensagem registrada com segurança na Central da empresa.',
+            'enviado_em' => $agora->toIso8601String(),
+        ], 201);
     }
 
     /**
@@ -148,16 +298,16 @@ class GpsController extends Controller
             'longitude' => $validado['longitude'],
             'last_location_at' => $agora,
         ];
-        if (array_key_exists('battery_level', $validado) && $validado['battery_level'] !== null && Schema::hasColumn('technicians', 'battery_level')) {
+        if (array_key_exists('battery_level', $validado) && $validado['battery_level'] !== null && SchemaCache::hasColumn('technicians', 'battery_level')) {
             $updateTecnico['battery_level'] = (int) $validado['battery_level'];
         }
-        if (array_key_exists('battery_charging', $validado) && $validado['battery_charging'] !== null && Schema::hasColumn('technicians', 'battery_charging')) {
+        if (array_key_exists('battery_charging', $validado) && $validado['battery_charging'] !== null && SchemaCache::hasColumn('technicians', 'battery_charging')) {
             $updateTecnico['battery_charging'] = (bool) $validado['battery_charging'];
         }
-        if (! empty($validado['device_model']) && Schema::hasColumn('technicians', 'device_model')) {
+        if (! empty($validado['device_model']) && SchemaCache::hasColumn('technicians', 'device_model')) {
             $updateTecnico['device_model'] = trim((string) $validado['device_model']);
         }
-        if (! empty($validado['event_status']) && Schema::hasColumn('technicians', 'last_signal_status')) {
+        if (! empty($validado['event_status']) && SchemaCache::hasColumn('technicians', 'last_signal_status')) {
             $updateTecnico['last_signal_status'] = (string) $validado['event_status'];
         }
 
@@ -170,7 +320,7 @@ class GpsController extends Controller
                 ->value('id');
         }
 
-        if (Schema::hasTable('technician_locations')) {
+        if (SchemaCache::hasTable('technician_locations')) {
             $ponto = [
                 'company_id' => $tecnico->company_id,
                 'technician_id' => $tecnico->id,
@@ -181,7 +331,7 @@ class GpsController extends Controller
                 'speed' => $validado['speed'] ?? null,
                 'recorded_at' => $recordedAt,
             ];
-            if (Schema::hasColumn('technician_locations', 'battery_level')) {
+            if (SchemaCache::hasColumn('technician_locations', 'battery_level')) {
                 $ponto['battery_level'] = $validado['battery_level'] ?? null;
                 $ponto['battery_charging'] = $validado['battery_charging'] ?? null;
                 $ponto['event_status'] = $validado['event_status'] ?? 'online';
@@ -219,8 +369,8 @@ class GpsController extends Controller
         $tecnico = $request->user()->technician;
         abort_unless($tecnico !== null, 403, 'Somente quem tem ficha de campo sincroniza telemetria offline.');
 
-        $temTabela = Schema::hasTable('technician_locations');
-        $temExtras = $temTabela && Schema::hasColumn('technician_locations', 'is_offline_sync');
+        $temTabela = SchemaCache::hasTable('technician_locations');
+        $temExtras = $temTabela && SchemaCache::hasColumn('technician_locations', 'is_offline_sync');
         $agora = now();
         $maisRecente = null;
         $sincronizados = 0;
@@ -281,16 +431,16 @@ class GpsController extends Controller
                         'longitude' => $maisRecente['longitude'],
                         'last_location_at' => $maisRecente['recorded_at'],
                     ];
-                    if ($maisRecente['battery_level'] !== null && Schema::hasColumn('technicians', 'battery_level')) {
+                    if ($maisRecente['battery_level'] !== null && SchemaCache::hasColumn('technicians', 'battery_level')) {
                         $update['battery_level'] = (int) $maisRecente['battery_level'];
                     }
-                    if ($maisRecente['battery_charging'] !== null && Schema::hasColumn('technicians', 'battery_charging')) {
+                    if ($maisRecente['battery_charging'] !== null && SchemaCache::hasColumn('technicians', 'battery_charging')) {
                         $update['battery_charging'] = (bool) $maisRecente['battery_charging'];
                     }
-                    if (! empty($maisRecente['device_model']) && Schema::hasColumn('technicians', 'device_model')) {
+                    if (! empty($maisRecente['device_model']) && SchemaCache::hasColumn('technicians', 'device_model')) {
                         $update['device_model'] = trim((string) $maisRecente['device_model']);
                     }
-                    if (Schema::hasColumn('technicians', 'last_signal_status')) {
+                    if (SchemaCache::hasColumn('technicians', 'last_signal_status')) {
                         $update['last_signal_status'] = 'reconnected';
                     }
                     $tecnico->forceFill($update)->save();
@@ -322,7 +472,7 @@ class GpsController extends Controller
         $tecnico = $usuario->technician;
 
         abort_unless($tecnico !== null, 403, 'Somente técnicos vinculados podem registrar comprovação de entrega.');
-        abort_unless(Schema::hasTable('delivery_evidences'), 503, 'Módulo de evidências ainda não foi migrado neste ambiente.');
+        abort_unless(SchemaCache::hasTable('delivery_evidences'), 503, 'Módulo de evidências ainda não foi migrado neste ambiente.');
 
         $validado = $request->validate([
             'receiver_name' => ['required', 'string', 'max:160'],
@@ -447,7 +597,7 @@ class GpsController extends Controller
         $permitido = $this->tecnicos($usuario)->whereKey($tecnico->id)->exists();
         abort_unless($permitido, 404, 'Técnico fora do seu alcance.');
 
-        if (! Schema::hasTable('delivery_evidences')) {
+        if (! SchemaCache::hasTable('delivery_evidences')) {
             return response()->json(['evidencias' => []]);
         }
 
@@ -495,8 +645,8 @@ class GpsController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function carregarTecnicos(User $usuario): array
     {
-        $temHistorico = Schema::hasTable('technician_locations');
-        $temEvidencias = Schema::hasTable('delivery_evidences');
+        $temHistorico = SchemaCache::hasTable('technician_locations');
+        $temEvidencias = SchemaCache::hasTable('delivery_evidences');
 
         $tecnicos = $this->tecnicos($usuario)
             ->with([
@@ -533,14 +683,45 @@ class GpsController extends Controller
                 ->pluck('total', 'technician_id');
         }
 
+        $ordensAtuaisPorTecnico = collect();
+        if ($tecnicos->isNotEmpty()) {
+            $ordensAtuaisPorTecnico = ServiceOrder::query()
+                ->with('client:id,name')
+                ->whereIn('technician_id', $tecnicos->pluck('id'))
+                ->whereIn('status', ['in_progress', 'open', 'on_hold'])
+                ->orderByRaw("CASE WHEN status = 'in_progress' THEN 0 ELSE 1 END")
+                ->latest('scheduled_starts_at')
+                ->get(['id', 'technician_id', 'client_id', 'number', 'title', 'status'])
+                ->groupBy('technician_id')
+                ->map(static fn (Collection $grupo): ?ServiceOrder => $grupo->first());
+        }
+
         return $tecnicos
             ->map(fn (Technician $tecnico) => $this->cartao(
                 $tecnico,
                 $trilhasPorTecnico->get($tecnico->id, collect()),
                 (int) ($evidenciasHojePorTecnico->get($tecnico->id, 0)),
+                $ordensAtuaisPorTecnico->get($tecnico->id),
             ))
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $tecnicos
+     * @return array{total_ativos: int, online_agora: int, com_alerta: int, desligados_lista: list<array<string, mixed>>}
+     */
+    private function montarResumoAlertas(array $tecnicos): array
+    {
+        $comAlerta = array_values(array_filter($tecnicos, static fn (array $t): bool => ! empty($t['celular_desligado'])));
+        $online = count($tecnicos) - count($comAlerta);
+
+        return [
+            'total_ativos' => count($tecnicos),
+            'online_agora' => max(0, $online),
+            'com_alerta' => count($comAlerta),
+            'desligados_lista' => $comAlerta,
+        ];
     }
 
     /** Quem aparece no mapa, com o mesmo recorte da listagem de visitas. */
@@ -566,7 +747,7 @@ class GpsController extends Controller
      * @param  Collection<int, TechnicianLocation>  $trilha
      * @return array<string, mixed>
      */
-    private function cartao(Technician $tecnico, $trilha, int $evidenciasHoje = 0): array
+    private function cartao(Technician $tecnico, $trilha, int $evidenciasHoje = 0, ?ServiceOrder $ordemAtual = null): array
     {
         $pontosCheckin = $tecnico->checkins
             ->flatMap(fn (ServiceOrderCheckin $visita) => $this->pontos($visita));
@@ -590,6 +771,18 @@ class GpsController extends Controller
             ->all();
 
         $ultimo = $tecnico->last_location_at;
+        $sinal = (string) ($tecnico->last_signal_status ?? 'online');
+        $minutosSemSinal = $ultimo !== null ? (int) $ultimo->diffInMinutes(now()) : null;
+        $celularDesligado = $sinal === 'power_off' || $ultimo === null || $minutosSemSinal > self::MINUTOS_LIMITE_SINAL;
+        $onlineAgora = ! $celularDesligado;
+
+        $alertaMotivo = match (true) {
+            $sinal === 'power_off' => 'Celular desligado / aplicativo encerrado',
+            $ultimo === null => 'Nunca transmitiu localização GPS',
+            $minutosSemSinal > self::MINUTOS_LIMITE_SINAL => sprintf('Sem sinal há %d min — verifique o colaborador', $minutosSemSinal),
+            default => null,
+        };
+
         $posicaoAtual = $tecnico->latitude !== null && $tecnico->longitude !== null
             ? [
                 'lat' => (float) $tecnico->latitude,
@@ -597,17 +790,36 @@ class GpsController extends Controller
             ]
             : null;
 
+        $telefoneDigitos = preg_replace('/\D+/', '', (string) ($tecnico->phone ?? '')) ?: '';
+
         return [
             'id' => $tecnico->id,
             'nome' => $tecnico->name,
             'funcao' => $tecnico->region !== null && $tecnico->region !== '' ? $tecnico->region : 'Campo',
             'situacao' => $tecnico->status,
             'telefone' => $tecnico->phone,
+            'telefone_digitos' => $telefoneDigitos,
+            'email' => $tecnico->email,
+            'documento' => $tecnico->document,
             'aparelho' => $tecnico->device_model ?? null,
             'avatar' => $tecnico->avatar_data ?? null,
             'bateria' => $tecnico->battery_level ?? null,
             'carregando' => $tecnico->battery_charging ?? null,
-            'sinal' => $tecnico->last_signal_status ?? 'online',
+            'sinal' => $sinal,
+            'online_agora' => $onlineAgora,
+            'celular_desligado' => $celularDesligado,
+            'alerta_motivo' => $alertaMotivo,
+            'minutos_sem_sinal' => $minutosSemSinal,
+            'ordem_atual' => $ordemAtual ? [
+                'id' => $ordemAtual->id,
+                'numero' => $ordemAtual->number,
+                'titulo' => $ordemAtual->title,
+                'cliente' => $ordemAtual->client?->name ?? 'Cliente',
+            ] : null,
+            'ficha_url' => route('technicians.show', $tecnico),
+            'google_maps_url' => $posicaoAtual !== null
+                ? sprintf('https://www.google.com/maps?q=%s,%s', $posicaoAtual['lat'], $posicaoAtual['lng'])
+                : null,
             'evidencias_hoje' => $evidenciasHoje,
             'evidencias_url' => route('gps.evidences', $tecnico),
             'posicao' => $posicaoAtual,

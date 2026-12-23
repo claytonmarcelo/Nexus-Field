@@ -1,6 +1,6 @@
 <x-layouts.app
     title="CMS & Site Público"
-    subtitle="Controle visual do Preloader com 9 animações, telas de acesso, vitrine, preços e identidade da plataforma."
+    subtitle="Controle visual do Preloader com 12 animações, telas de acesso, vitrine, preços e identidade da plataforma."
     :trilha="['Administração & Sistema' => route('platform.cms.index'), $abas[$aba] => null]"
     modulo="governanca"
 >

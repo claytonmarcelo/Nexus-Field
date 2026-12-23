@@ -28,6 +28,9 @@ const PRELOADER_CLASSES = [
     'coin-flip',
     'radar-sweep',
     'halo-breath',
+    'gps-beacon',
+    'circuit-pulse',
+    'dual-helix',
 ];
 
 function serializeForm(form) {

@@ -314,12 +314,15 @@ class SecurityHardeningTest extends TestCase
             ->assertSee('Segurança & Proteção')
             ->assertSee('Blindagem ativa');
 
-        // CMS & Preloader (9 animações) acessível à conta raiz e persistido no banco.
+        // CMS & Preloader (12 animações) acessível à conta raiz e persistido no banco.
         $this->actingAs($raiz)
             ->get(route('platform.cms.index', ['aba' => 'preloader']))
             ->assertOk()
-            ->assertSee('9 animações oficiais do Preloader')
-            ->assertSee('Varredura Radar GPS');
+            ->assertSee('12 animações oficiais do Preloader')
+            ->assertSee('Varredura Radar GPS')
+            ->assertSee('Farol Satélite')
+            ->assertSee('Pulso de Circuito')
+            ->assertSee('Órbita Dupla 3D');
 
         $this->actingAs($raiz)
             ->put(route('platform.cms.preloader.update'), [

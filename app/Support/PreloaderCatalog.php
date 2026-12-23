@@ -4,15 +4,14 @@ namespace App\Support;
 
 use App\Models\CompanySetting;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Catálogo das 9 animações oficiais do Preloader do NEXUS-FIELD e persistência
- * da configuração do CMS diretamente na tabela `company_settings` (com cache curto).
+ * Catálogo das 12 animações oficiais do Preloader do NEXUS-FIELD e persistência
+ * otimizada em 1 único upsert na tabela `company_settings` (com cache curto).
  */
 final class PreloaderCatalog
 {
-    public const CACHE_KEY = 'cms:preloader:config:v1';
+    public const CACHE_KEY = 'cms:preloader:config:v2';
 
     public const KEY_VARIANT = 'cms_preloader_variant';
 
@@ -73,6 +72,21 @@ final class PreloaderCatalog
             'tag' => 'PRESENÇA ELEVADA',
             'descricao' => 'Brilho sutil de foco ao redor da marca sem distrações.',
         ],
+        'gps-beacon' => [
+            'nome' => 'Farol Satélite',
+            'tag' => 'SINAL DE CAMPO',
+            'descricao' => 'Ondas concêntricas de satélite irradiando da marca oficial.',
+        ],
+        'circuit-pulse' => [
+            'nome' => 'Pulso de Circuito',
+            'tag' => 'MATRIZ OPERACIONAL',
+            'descricao' => 'Moldura octogonal técnica com varredura energética esmeralda.',
+        ],
+        'dual-helix' => [
+            'nome' => 'Órbita Dupla 3D',
+            'tag' => 'PRECISÃO CONTÍNUA',
+            'descricao' => 'Dois anéis inclinados em rotação sincronizada ao redor da marca.',
+        ],
     ];
 
     private static array $memo = [];
@@ -92,42 +106,53 @@ final class PreloaderCatalog
             return self::$memo[$memoKey];
         }
 
-        $defaults = self::DEFAULTS;
-
         if ($id === null) {
-            return self::$memo[$memoKey] = $defaults;
+            return self::$memo[$memoKey] = self::DEFAULTS;
         }
 
-        $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED];
-        $rows = CompanySetting::query()
-            ->anyCompany()
-            ->where('company_id', $id)
-            ->whereIn('key', $chaves)
-            ->pluck('value', 'key')
-            ->all();
+        $loader = static function () use ($id): array {
+            $defaults = self::DEFAULTS;
+            $chaves = [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED];
+            $rows = CompanySetting::query()
+                ->anyCompany()
+                ->where('company_id', $id)
+                ->whereIn('key', $chaves)
+                ->pluck('value', 'key')
+                ->all();
 
-        // Suporta tanto o formato ['value' => x] (array cast) quanto string crua legada.
-        $valores = [];
-        foreach ($rows as $chave => $raw) {
-            $valores[$chave] = is_array($raw) ? ($raw['value'] ?? null) : $raw;
+            // Suporta tanto o formato ['value' => x] (array cast) quanto string crua legada.
+            $valores = [];
+            foreach ($rows as $chave => $raw) {
+                $valores[$chave] = is_array($raw) ? ($raw['value'] ?? null) : $raw;
+            }
+
+            $variant = (string) ($valores[self::KEY_VARIANT] ?? $defaults['variant']);
+            if (! array_key_exists($variant, self::VARIANTES)) {
+                $variant = $defaults['variant'];
+            }
+
+            return [
+                'variant' => $variant,
+                'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
+                'show_brand' => isset($valores[self::KEY_SHOW_BRAND])
+                    ? filter_var($valores[self::KEY_SHOW_BRAND], FILTER_VALIDATE_BOOLEAN)
+                    : $defaults['show_brand'],
+                'enabled' => isset($valores[self::KEY_ENABLED])
+                    ? filter_var($valores[self::KEY_ENABLED], FILTER_VALIDATE_BOOLEAN)
+                    : $defaults['enabled'],
+                'speed' => max(25, min(200, (int) ($valores[self::KEY_SPEED] ?? $defaults['speed']))),
+            ];
+        };
+
+        try {
+            if ($fresh || app()->runningUnitTests()) {
+                return self::$memo[$memoKey] = $loader();
+            }
+
+            return self::$memo[$memoKey] = Cache::remember(self::CACHE_KEY.':'.$id, 60, $loader);
+        } catch (\Throwable) {
+            return self::$memo[$memoKey] = self::DEFAULTS;
         }
-
-        $variant = (string) ($valores[self::KEY_VARIANT] ?? $defaults['variant']);
-        if (! array_key_exists($variant, self::VARIANTES)) {
-            $variant = $defaults['variant'];
-        }
-
-        return self::$memo[$memoKey] = [
-            'variant' => $variant,
-            'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
-            'show_brand' => isset($valores[self::KEY_SHOW_BRAND])
-                ? filter_var($valores[self::KEY_SHOW_BRAND], FILTER_VALIDATE_BOOLEAN)
-                : $defaults['show_brand'],
-            'enabled' => isset($valores[self::KEY_ENABLED])
-                ? filter_var($valores[self::KEY_ENABLED], FILTER_VALIDATE_BOOLEAN)
-                : $defaults['enabled'],
-            'speed' => max(25, min(200, (int) ($valores[self::KEY_SPEED] ?? $defaults['speed']))),
-        ];
     }
 
     public static function save(int $companyId, string $variant, string $label, bool $showBrand, bool $enabled, int $speed = 100): void
@@ -140,15 +165,21 @@ final class PreloaderCatalog
             self::KEY_SPEED => (string) max(25, min(200, $speed)),
         ];
 
-        DB::transaction(static function () use ($companyId, $pares): void {
-            foreach ($pares as $chave => $valor) {
-                CompanySetting::query()->anyCompany()->updateOrCreate(
-                    ['company_id' => $companyId, 'key' => $chave],
-                    ['value' => ['value' => $valor]],
-                );
-            }
-        });
+        $agora = now();
+        $rows = [];
+        foreach ($pares as $chave => $valor) {
+            $rows[] = [
+                'company_id' => $companyId,
+                'key' => $chave,
+                'value' => json_encode(['value' => $valor], JSON_UNESCAPED_UNICODE),
+                'created_at' => $agora,
+                'updated_at' => $agora,
+            ];
+        }
 
+        // 1 único round-trip no TiDB/MySQL em vez de 10 queries separadas.
+        CompanySetting::query()->anyCompany()->upsert($rows, ['company_id', 'key'], ['value', 'updated_at']);
+        CompanySetting::flushCompanyCache($companyId);
         self::forgetCache($companyId);
     }
 
@@ -158,6 +189,7 @@ final class PreloaderCatalog
         CompanySetting::query()->anyCompany()->where('company_id', $id)
             ->whereIn('key', [self::KEY_VARIANT, self::KEY_LABEL, self::KEY_SHOW_BRAND, self::KEY_ENABLED, self::KEY_SPEED])
             ->delete();
+        CompanySetting::flushCompanyCache($id);
         self::forgetCache($id);
     }
 

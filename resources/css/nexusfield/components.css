@@ -2994,6 +2994,69 @@
     display: none;
 }
 
+/* 10. Farol Satélite (ondas concêntricas de GPS) */
+@keyframes nfBeaconWave {
+    0% { transform: scale(.65); opacity: .9; }
+    100% { transform: scale(1.38); opacity: 0; }
+}
+
+.nf-preloader--gps-beacon .nf-preloader-ring--a {
+    border-color: var(--nf-primary);
+    animation: nfBeaconWave calc(1.5s/var(--nf-preloader-speed,1)) ease-out infinite;
+}
+
+.nf-preloader--gps-beacon .nf-preloader-ring--b {
+    inset: 2px;
+    border-color: color-mix(in srgb, var(--nf-primary) 75%, transparent);
+    animation: nfBeaconWave calc(1.5s/var(--nf-preloader-speed,1)) ease-out infinite;
+    animation-delay: calc(.75s/var(--nf-preloader-speed,1));
+}
+
+/* 11. Pulso de Circuito (moldura octogonal técnica com varredura energética) */
+@keyframes nfCircuitSpin {
+    0% { transform: rotate(0deg) scale(.94); opacity: .75; }
+    50% { transform: rotate(180deg) scale(1.04); opacity: 1; }
+    100% { transform: rotate(360deg) scale(.94); opacity: .75; }
+}
+
+.nf-preloader--circuit-pulse .nf-preloader-ring--a {
+    border-radius: 16px;
+    border: 2px dashed var(--nf-primary);
+    animation: nfCircuitSpin calc(2.1s/var(--nf-preloader-speed,1)) linear infinite;
+}
+
+.nf-preloader--circuit-pulse .nf-preloader-ring--b {
+    inset: 8px;
+    border-radius: 10px;
+    border: 1.5px solid color-mix(in srgb, var(--nf-primary) 70%, transparent);
+    animation: nfSpinReverse calc(2.6s/var(--nf-preloader-speed,1)) linear infinite;
+}
+
+/* 12. Órbita Dupla 3D (dois anéis inclinados sincronizados) */
+@keyframes nfHelixA {
+    0% { transform: rotateX(68deg) rotateZ(0deg); }
+    100% { transform: rotateX(68deg) rotateZ(360deg); }
+}
+
+@keyframes nfHelixB {
+    0% { transform: rotateY(68deg) rotateZ(0deg); }
+    100% { transform: rotateY(68deg) rotateZ(-360deg); }
+}
+
+.nf-preloader--dual-helix .nf-preloader-ring--a {
+    border: 2px solid var(--nf-primary);
+    border-left-color: transparent;
+    animation: nfHelixA calc(1.4s/var(--nf-preloader-speed,1)) linear infinite;
+}
+
+.nf-preloader--dual-helix .nf-preloader-ring--b {
+    inset: 2px;
+    border: 2px solid color-mix(in srgb, var(--nf-primary) 82%, transparent);
+    border-right-color: transparent;
+    opacity: .9;
+    animation: nfHelixB calc(1.6s/var(--nf-preloader-speed,1)) linear infinite;
+}
+
 .nf-preloader-option {
     padding: .85rem;
     border-radius: var(--bs-border-radius-lg);

@@ -271,3 +271,84 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Painel de alerta anti-furto e inspetor técnico no /gps */
+.nf-gps-alert-panel {
+    border: 1px solid color-mix(in srgb, #ef4444 48%, var(--nf-line));
+    background: color-mix(in srgb, #ef4444 9%, var(--nf-surface));
+    border-radius: 1rem;
+    padding: 1rem;
+}
+
+.nf-gps-alert-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, #ef4444 18%, transparent);
+    color: #ef4444;
+    flex: none;
+}
+
+.nf-gps-alert-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: .75rem;
+}
+
+.nf-gps-alert-card {
+    border: 1px solid color-mix(in srgb, #ef4444 32%, var(--nf-line));
+    border-radius: .85rem;
+    padding: .75rem;
+    background: var(--nf-bg);
+}
+
+.nf-gps-state-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: .1rem .5rem;
+    font-size: .66rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.nf-gps-state-pill.is-online {
+    background: color-mix(in srgb, #16a34a 18%, transparent);
+    color: #22c55e;
+}
+
+.nf-gps-state-pill.is-offline {
+    background: color-mix(in srgb, #ef4444 20%, transparent);
+    color: #f87171;
+}
+
+.nf-gps-pessoa-wrap.is-alert .nf-gps-pessoa {
+    border-left-color: #ef4444;
+}
+
+.nf-fr-map-pin.is-alert {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 4px color-mix(in srgb, #ef4444 30%, transparent);
+}
+
+.nf-gps-inspector-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.nf-gps-inspector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: .75rem;
+    padding: .85rem;
+    border: 1px solid var(--nf-line);
+    border-radius: .85rem;
+    background: var(--nf-bg);
+}

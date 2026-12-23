@@ -194,6 +194,59 @@ class FieldRadarTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_alerta_de_celular_desligado_e_mensagens_bidirecionais_salvam_no_banco(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('radar-msg');
+        $admin = $this->makeUser('administrator', $empresa, 'central-msg@test.local');
+        $tecUser = $this->makeUser('technician', $empresa, 'tec-msg@test.local');
+        $tecnico = Technician::query()->create([
+            'company_id' => $empresa->id,
+            'user_id' => $tecUser->id,
+            'name' => 'Roberto Externo',
+            'phone' => '(21) 99999-1111',
+            'device_model' => 'iPhone 15',
+            'last_signal_status' => 'power_off',
+            'status' => 'busy',
+        ]);
+
+        // 1) /gps e /gps/ao-vivo exibem alerta de celular desligado com botão de ligar.
+        $resp = $this->actingAs($admin)->getJson(route('gps.live'))->assertOk();
+        $this->assertSame(1, $resp->json('resumo_alertas.com_alerta'));
+        $this->assertTrue($resp->json('tecnicos.0.celular_desligado'));
+        $this->assertSame('21999991111', $resp->json('tecnicos.0.telefone_digitos'));
+
+        $this->actingAs($admin)->get(route('gps.index'))
+            ->assertOk()
+            ->assertSee('Celulares desligados ou sem sinal recente')
+            ->assertSee('tel:21999991111', false)
+            ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()');
+
+        // 2) Central envia alerta de verificação para o funcionário.
+        $this->actingAs($admin)->postJson(route('field.messages.store'), [
+            'technician_id' => $tecnico->id,
+            'message' => 'Favor confirmar sua localização imediatamente.',
+        ])->assertCreated()->assertJson(['direction' => 'central_to_technician']);
+
+        $this->assertDatabaseHas('notifications', [
+            'company_id' => $empresa->id,
+            'user_id' => $tecUser->id,
+            'type' => 'central_alert',
+        ]);
+
+        // 3) Funcionário responde da rua e a mensagem fica salva na Central.
+        $this->actingAs($tecUser->fresh())->postJson(route('field.messages.store'), [
+            'message' => 'Estou no cliente, celular reiniciou por atualização.',
+            'battery_level' => 65,
+        ])->assertCreated()->assertJson(['direction' => 'technician_to_central']);
+
+        $this->assertDatabaseHas('notifications', [
+            'company_id' => $empresa->id,
+            'user_id' => $admin->id,
+            'type' => 'field_message',
+        ]);
+    }
+
     private function ordem(
         Company $empresa,
         Client $cliente,

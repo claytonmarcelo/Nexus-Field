@@ -1,4 +1,4 @@
-/* Preloader global (CMS): aparece só se a transição passar de 260ms,
+/* Preloader global (CMS): aparece só se a transição passar de 420ms,
    preservando a sensação de velocidade em cliques/envios rápidos. */
 export function init() {
     const overlay = document.getElementById('nf-loading-screen');
@@ -9,7 +9,7 @@ export function init() {
     const hide = () => { window.clearTimeout(timer); overlay.hidden = true; };
     const schedule = () => {
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => { overlay.hidden = false; }, 260);
+        timer = window.setTimeout(() => { overlay.hidden = false; }, 420);
     };
 
     window.addEventListener('pageshow', hide);
