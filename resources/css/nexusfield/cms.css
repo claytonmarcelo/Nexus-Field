@@ -778,7 +778,7 @@
 
 .nf-sections-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(16.5rem, 100%), 1fr));
     gap: .85rem;
 }
 
@@ -854,7 +854,7 @@
 
 .nf-price-preview-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
     gap: 1rem;
 }
 

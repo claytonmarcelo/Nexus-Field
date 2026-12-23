@@ -24,6 +24,9 @@
                 <span class="nf-wordmark-lead">NEXUS</span><span class="nf-wordmark-tail">-FIELD</span>
             </span>
         </a>
+        <button type="button" class="nf-sidebar-close d-lg-none" data-lte-toggle="sidebar" aria-label="Fechar menu lateral">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
     </div>
 
     <div class="px-3 pt-2">

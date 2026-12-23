@@ -293,7 +293,7 @@
 
 .nf-gps-alert-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
     gap: .75rem;
 }
 
@@ -345,7 +345,7 @@
 
 .nf-gps-inspector-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
     gap: .75rem;
     padding: .85rem;
     border: 1px solid var(--nf-line);

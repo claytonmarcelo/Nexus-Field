@@ -1,0 +1,515 @@
+/*
+ * Responsividade global do NEXUS-FIELD — Celular, Tablet, Desktop/Web e Smart TV.
+ *
+ * Carregada por último em `app.css` e `auth.css` para garantir:
+ * 1. Zero deslocamento ou corte horizontal em qualquer viewport (`overflow-x: clip`).
+ * 2. Escala tipográfica e alvos de toque confortáveis por classe de dispositivo.
+ * 3. Gaveta lateral (sidebar) realmente off-canvas em `< 992px`, sem deslocar o conteúdo.
+ * 4. Respeito a `env(safe-area-inset-*)` em dispositivos com notch/barra gestual.
+ * 5. Preservação integral da identidade visual verde/preto/branco (tokens `--nf-*`).
+ */
+
+/* ------------------------------------------------------------------ *
+ * 1) Escala adaptativa por dispositivo (sobrescreve o 80% base em telas
+ *    muito pequenas ou muito grandes, mantendo 80% no desktop 1200–1799px)
+ * ------------------------------------------------------------------ */
+@media (max-width: 575.98px) {
+    html {
+        font-size: 93.75%; /* 15px por rem: leitura confortável e toque amplo no celular */
+    }
+}
+
+@media (min-width: 576px) and (max-width: 1199.98px) {
+    html {
+        font-size: 87.5%; /* 14px por rem: equilíbrio para tablets e notebooks compactos */
+    }
+}
+
+@media (min-width: 1800px) {
+    html {
+        font-size: 93.75%; /* 15px por rem: Full HD / Smart TV */
+    }
+
+    .nf-content {
+        max-width: 116rem;
+    }
+
+    /* Foco bem visível para navegação por controle remoto / teclado em Smart TV */
+    :focus-visible {
+        outline: 3px solid var(--nf-primary);
+        outline-offset: 3px;
+    }
+
+    .nf-gps-mapa {
+        height: 38rem;
+    }
+
+    .nf-fr-map {
+        height: 18rem;
+    }
+}
+
+@media (min-width: 2400px) {
+    html {
+        font-size: 106.25%; /* 17px por rem: 4K / Smart TV grande */
+    }
+
+    .nf-content {
+        max-width: 124rem;
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * 2) Blindagem global contra overflow horizontal (sem quebrar sticky)
+ * ------------------------------------------------------------------ */
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+.app-wrapper,
+.app-main,
+.app-content,
+.app-content-header,
+.app-header,
+.app-footer,
+.nf-public,
+.nf-public > main,
+.nf-auth-split,
+.nf-auth-panel {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+}
+
+img:not(.leaflet-tile):not(.leaflet-marker-icon):not(.leaflet-marker-shadow),
+svg,
+video,
+canvas {
+    max-width: 100%;
+}
+
+/* Preserva a geometria exata dos tiles e controles do mapa Leaflet */
+.leaflet-container img {
+    max-width: none !important;
+}
+
+/* Protege todos os blocos internos contra estouro de textos/URLs longos */
+.app-main .card,
+.app-main .card-body,
+.app-main .card-header,
+.app-main [class*="col-"],
+.nf-content,
+.nf-kpi-body {
+    min-width: 0;
+}
+
+/* Respeito às áreas seguras em telas com notch / barra de gestos */
+.app-header {
+    padding-top: max(.25rem, env(safe-area-inset-top));
+}
+
+.app-header .container-fluid {
+    padding-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+    gap: .4rem;
+    flex-wrap: nowrap;
+}
+
+.app-content-header .container-fluid,
+.app-content > .container-fluid,
+.app-footer .container-fluid {
+    padding-inline: max(.85rem, env(safe-area-inset-left)) max(.85rem, env(safe-area-inset-right));
+}
+
+.app-footer,
+.nf-public-footer {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.nf-public-header {
+    padding-top: env(safe-area-inset-top);
+}
+
+.nf-public-header .container,
+.nf-public-header .container-fluid {
+    padding-inline: max(.85rem, env(safe-area-inset-left)) max(.85rem, env(safe-area-inset-right));
+}
+
+.nf-public-header-inner {
+    gap: .5rem;
+    flex-wrap: nowrap;
+}
+
+/* Dropdowns nunca vazam para fora da viewport */
+.nf-bell-menu,
+.nf-user-menu {
+    max-width: calc(100vw - 1.25rem);
+}
+
+/* ------------------------------------------------------------------ *
+ * 3) Casca AdminLTE 4 em Mobile e Tablet (< 992px)
+ *    Força 1 única coluna real no grid e sidebar 100% off-canvas,
+ *    eliminando o deslocamento/corte à esquerda visto no celular.
+ * ------------------------------------------------------------------ */
+@media (max-width: 991.98px) {
+    .app-wrapper {
+        display: grid;
+        grid-template-areas:
+            "lte-app-header"
+            "lte-app-main"
+            "lte-app-footer";
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: min-content 1fr min-content;
+        width: 100%;
+    }
+
+    .sidebar-expand-lg .app-sidebar {
+        position: fixed !important;
+        inset: 0 auto 0 0;
+        z-index: 1045;
+        width: min(84vw, 19rem);
+        min-width: 0 !important;
+        max-width: min(84vw, 19rem) !important;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin-left: 0 !important;
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+        transform: translateX(-105%);
+        visibility: hidden;
+        transition: transform .26s var(--nf-ease), visibility .26s var(--nf-ease);
+        overflow: hidden;
+    }
+
+    .sidebar-expand-lg .app-sidebar .sidebar-wrapper {
+        flex: 1 1 auto;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .sidebar-expand-lg.sidebar-open .app-sidebar {
+        margin-left: 0 !important;
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: 0 0 3rem rgba(0, 0, 0, .55);
+    }
+
+    .sidebar-expand-lg.sidebar-open .sidebar-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1040;
+        width: 100vw;
+        height: 100dvh;
+        background-color: rgba(0, 0, 0, .55);
+        backdrop-filter: blur(2px);
+    }
+
+    .app-sidebar .sidebar-brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        padding-inline: .85rem .6rem;
+        height: auto;
+        min-height: 3.1rem;
+    }
+
+    .app-sidebar .sidebar-brand .brand-link {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding-inline: 0;
+    }
+
+    .nf-sidebar-close {
+        display: inline-grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 2.35rem;
+        height: 2.35rem;
+        border: 1px solid var(--nf-line);
+        border-radius: var(--bs-border-radius-sm);
+        background: var(--nf-elevated);
+        color: var(--nf-text-muted);
+        font-size: 1rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: border-color var(--nf-duration) var(--nf-ease),
+            color var(--nf-duration) var(--nf-ease),
+            background-color var(--nf-duration) var(--nf-ease);
+    }
+
+    .nf-sidebar-close:hover,
+    .nf-sidebar-close:focus-visible {
+        border-color: var(--nf-primary);
+        color: var(--nf-primary);
+        background: var(--nf-primary-soft);
+    }
+
+    .nf-gps-mapa {
+        height: 28rem;
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * 4) Ergonomia de toque e prevenção de auto-zoom (Mobile & Tablet ≤ 767px)
+ * ------------------------------------------------------------------ */
+@media (max-width: 767.98px) {
+    /* Evita zoom automático do Safari/iOS ao focar campos */
+    .form-control,
+    .form-select,
+    textarea.form-control,
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="search"],
+    input[type="tel"],
+    input[type="number"],
+    input[type="date"],
+    input[type="datetime-local"] {
+        font-size: max(1rem, 16px);
+    }
+
+    .btn:not(.btn-sm),
+    .nf-quick-actions .btn,
+    .nf-form-acoes .btn,
+    .nf-filters-acoes .btn,
+    .nf-auth-card .btn {
+        min-height: 2.75rem;
+    }
+
+    /* Título + subtítulo da seção do dashboard empilham com respiro */
+    .nf-dashboard-section-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .2rem;
+    }
+
+    .nf-content-header-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .35rem;
+    }
+
+    .nf-content-header-title {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .nf-dash-hero {
+        padding: .95rem;
+    }
+
+    .nf-kpi-body {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .nf-kpi-grid,
+    .nf-kpi-grid.is-top-strip,
+    .nf-kpi-grid.is-bottom-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .75rem;
+    }
+
+    /* Abas do CMS rolam lateralmente com toque suave sem empurrar a página */
+    .nf-cms-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        padding-bottom: .35rem;
+        scrollbar-width: none;
+    }
+
+    .nf-cms-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .nf-cms-tabs .nav-link {
+        white-space: nowrap;
+        flex: none;
+    }
+
+    .nf-cms-dirty-bar {
+        bottom: max(.75rem, env(safe-area-inset-bottom));
+        width: min(46rem, calc(100vw - 1.5rem));
+    }
+
+    /* Mapa GPS e Radar confortáveis no celular */
+    .nf-gps-mapa {
+        height: clamp(18rem, 46dvh, 25rem);
+    }
+
+    .nf-fr-map {
+        height: clamp(14rem, 36dvh, 18rem);
+    }
+
+    /* Modais de evidência e câmera com área segura */
+    .nf-fr-modal-backdrop {
+        padding:
+            max(.65rem, env(safe-area-inset-top))
+            max(.65rem, env(safe-area-inset-right))
+            max(.65rem, env(safe-area-inset-bottom))
+            max(.65rem, env(safe-area-inset-left));
+    }
+
+    .nf-fr-modal {
+        max-height: calc(100dvh - 1.3rem);
+    }
+
+    /* Telas de acesso respeitam área segura e nunca sobrepõem controles */
+    .nf-auth-panel {
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .nf-auth-actions {
+        flex-wrap: wrap;
+        padding-inline: max(.85rem, env(safe-area-inset-left)) max(.85rem, env(safe-area-inset-right));
+    }
+
+    .nf-back-top {
+        bottom: max(1.1rem, calc(env(safe-area-inset-bottom) + .6rem));
+        right: max(.85rem, env(safe-area-inset-right));
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * 5) Celular estreito (≤ 575.98px — 360×800 e 390×844)
+ * ------------------------------------------------------------------ */
+@media (max-width: 575.98px) {
+    .app-header .navbar-nav {
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: .2rem;
+    }
+
+    .app-header .navbar-nav.ms-auto {
+        gap: .25rem;
+    }
+
+    .app-header .nav-link,
+    .nf-nav-toggle,
+    .nf-bell-toggle,
+    .nf-cache-toggle {
+        min-height: 2.5rem;
+        min-width: 2.5rem;
+        padding-inline: .5rem;
+        justify-content: center;
+    }
+
+    .nf-nav-user {
+        padding-inline: .25rem;
+        gap: .25rem;
+    }
+
+    /* Ações rápidas do dashboard em grade limpa de 2 colunas */
+    .nf-quick-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem;
+        width: 100%;
+    }
+
+    .nf-quick-actions .btn {
+        width: 100%;
+        white-space: normal;
+        text-align: center;
+        justify-content: center;
+        line-height: 1.25;
+        padding-inline: .6rem;
+    }
+
+    .nf-quick-actions .btn:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    /* Cabeçalho de cartão: ferramentas descem abaixo do subtítulo sem esmagar */
+    .card-header {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: .45rem;
+    }
+
+    .card-header > .card-tools {
+        grid-column: 1;
+        grid-row: 3;
+        justify-self: start;
+        flex-wrap: wrap;
+    }
+
+    /* Botões de formulário, filtros e cabeçalho de lista sem colidir */
+    .nf-form-acoes,
+    .nf-filters-acoes,
+    .nf-list-acoes {
+        gap: .5rem;
+    }
+
+    .nf-form-acoes .btn,
+    .nf-filters-acoes .btn {
+        flex: 1 1 auto;
+    }
+
+    .nf-public-header-actions {
+        gap: .4rem;
+    }
+
+    .nf-public-header-actions .btn {
+        padding-inline: .75rem;
+        font-size: .84rem;
+    }
+
+    .nf-brand .nf-wordmark {
+        white-space: nowrap;
+    }
+
+    .nf-auth-label-row {
+        flex-wrap: wrap;
+        gap: .25rem .75rem;
+    }
+
+    .nf-footer-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .45rem;
+    }
+
+    .nf-footer-chip-tenant {
+        max-width: 100%;
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * 6) Telas muito compactas (≤ 479.98px)
+ * ------------------------------------------------------------------ */
+@media (max-width: 479.98px) {
+    .nf-kpi-grid,
+    .nf-kpi-grid.is-top-strip,
+    .nf-kpi-grid.is-bottom-strip {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .nf-donut-split {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+    }
+
+    .nf-donut-legend {
+        width: 100%;
+    }
+
+    .nf-report-list li {
+        flex-wrap: wrap;
+        gap: .55rem;
+    }
+
+    .nf-report-list li .btn {
+        width: 100%;
+    }
+
+    .nf-gps-alert-grid,
+    .nf-gps-inspector-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
