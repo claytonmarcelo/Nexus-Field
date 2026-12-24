@@ -149,6 +149,7 @@ function initDashboardRadar(root: HTMLElement): void {
     const radius = Number(root.dataset.nfGeofenceRadius || GEOFENCE_RADIUS_METERS);
     const service = createFieldRadarService({ liveUrl, geofenceRadiusMeters: radius });
 
+    const tacticPane = root.querySelector<HTMLElement>('[data-nf-radar-pane="tactic"]');
     const satPane = root.querySelector<HTMLElement>('[data-nf-radar-pane="satellite"]');
     const mapEl = root.querySelector<HTMLElement>('#nf-dash-radar-map');
     const agentsList = root.querySelector<HTMLElement>('[data-nf-radar-agents]');
@@ -157,9 +158,6 @@ function initDashboardRadar(root: HTMLElement): void {
     const statAlert = root.querySelector<HTMLElement>('[data-nf-fr-stat="alert"]');
     const statOrders = root.querySelector<HTMLElement>('[data-nf-fr-stat="orders"]');
     const statPoints = root.querySelector<HTMLElement>('[data-nf-fr-stat="points"]');
-    const radarOverlayEl = root.querySelector<HTMLElement>('[data-nf-radar-overlay]');
-    const radarOverlayToggle = root.querySelector<HTMLButtonElement>('[data-nf-radar-overlay-toggle]');
-    const radarBeaconEl = root.querySelector<SVGElement>('[data-nf-radar-beacon]');
 
     let engine: BrazilMapEngine | null = null;
     let markerLayer: L.LayerGroup | null = null;
@@ -345,10 +343,6 @@ function initDashboardRadar(root: HTMLElement): void {
             markerById.set(agent.id, { lat: pos.lat, lng: pos.lng, marker });
         });
 
-        if (radarBeaconEl) {
-            radarBeaconEl.toggleAttribute('hidden', markerById.size > 0);
-        }
-
         if (emptyHintEl) {
             emptyHintEl.hidden = bounds.length > 0;
         }
@@ -370,10 +364,31 @@ function initDashboardRadar(root: HTMLElement): void {
         }
     };
 
+    root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.nfRadarMode;
+            root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-mode]').forEach((other) => {
+                const active = other === btn;
+                other.classList.toggle('btn-primary', active);
+                other.classList.toggle('btn-outline-secondary', !active);
+                other.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            if (tacticPane) tacticPane.hidden = mode !== 'tactic';
+            if (satPane) satPane.hidden = mode !== 'satellite';
+            if (mode === 'satellite') {
+                ensureMap();
+                renderAgents(lastAgents, lastOrders);
+                engine?.invalidate();
+            }
+        });
+    });
+
     root.addEventListener('click', async (e) => {
         const focusBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nf-fr-focus]');
         if (focusBtn) {
             const id = Number(focusBtn.dataset.nfFrFocus);
+            const satBtn = root.querySelector<HTMLButtonElement>('[data-nf-radar-mode="satellite"]');
+            satBtn?.click();
             const target = markerById.get(id);
             if (target && engine) {
                 engine.flyToCoords(target.lat, target.lng, 18);
@@ -401,17 +416,7 @@ function initDashboardRadar(root: HTMLElement): void {
         }
     });
 
-    if (radarOverlayToggle && radarOverlayEl) {
-        radarOverlayToggle.addEventListener('click', () => {
-            const visible = radarOverlayEl.hidden;
-            radarOverlayEl.hidden = !visible;
-            radarOverlayToggle.classList.toggle('btn-primary', visible);
-            radarOverlayToggle.classList.toggle('btn-outline-secondary', !visible);
-            radarOverlayToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
-        });
-    }
-
-    // Mapa ao Vivo inicia ativo no Radar para acesso imediato às ruas, vielas, becos e comunidades.
+    // Inicializa o mapa imediatamente somente se a aba Mapa ao Vivo já estiver visível.
     if (satPane && !satPane.hidden) {
         ensureMap();
     }

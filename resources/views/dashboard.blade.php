@@ -721,6 +721,14 @@
                             @endif
                         >
                             @if ($temGps)
+                                <div class="nf-fr-toolbar">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualização do radar">
+                                        <button type="button" class="btn btn-primary" data-nf-radar-mode="tactic" aria-pressed="true">Radar Tático</button>
+                                        <button type="button" class="btn btn-outline-secondary" data-nf-radar-mode="satellite" aria-pressed="false">Mapa ao Vivo</button>
+                                    </div>
+                                    <span class="small nf-text-muted-2">Geofence: <strong>{{ $raioGeofence ?? 50 }} m</strong> · Brasil</span>
+                                </div>
+
                                 <div class="nf-fr-live-strip" aria-live="polite">
                                     <div class="nf-fr-live-chip is-online">
                                         <span class="nf-fr-live-dot" aria-hidden="true"></span>
@@ -743,9 +751,63 @@
                                         <span>Pontos GPS</span>
                                     </div>
                                 </div>
+                            @endif
 
+                            <div class="nf-radar-box" data-nf-radar-pane="tactic" aria-hidden="true">
+                                <div class="nf-radar-hud">
+                                    <span class="nf-radar-hud-pill">
+                                        <span class="nf-radar-hud-dot"></span>
+                                        Telemetria em campo · Ao vivo
+                                    </span>
+                                    <span class="nf-radar-hud-freq">GPS · 15S</span>
+                                </div>
+
+                                <span class="nf-radar-sweep"></span>
+
+                                <svg viewBox="0 0 400 196" class="nf-radar-svg">
+                                    <g class="nf-radar-grid">
+                                        <line x1="0" y1="49" x2="400" y2="49" />
+                                        <line x1="0" y1="98" x2="400" y2="98" />
+                                        <line x1="0" y1="147" x2="400" y2="147" />
+                                        <line x1="80" y1="0" x2="80" y2="196" />
+                                        <line x1="160" y1="0" x2="160" y2="196" />
+                                        <line x1="240" y1="0" x2="240" y2="196" />
+                                        <line x1="320" y1="0" x2="320" y2="196" />
+                                    </g>
+                                    <path d="M 18 158 Q 112 118 200 134 T 386 78" class="nf-radar-contour" />
+                                    <path d="M 12 42 Q 110 88 206 54 T 390 142" class="nf-radar-contour" />
+                                    <line x1="200" y1="18" x2="200" y2="178" class="nf-radar-axis" />
+                                    <line x1="112" y1="98" x2="288" y2="98" class="nf-radar-axis" />
+                                    <circle cx="200" cy="98" r="28" class="nf-radar-ring is-dashed" />
+                                    <circle cx="200" cy="98" r="56" class="nf-radar-ring" />
+                                    <circle cx="200" cy="98" r="82" class="nf-radar-ring is-dashed" />
+                                    <text x="200" y="14" text-anchor="middle" class="nf-radar-cardinal">N</text>
+                                    <text x="296" y="101" text-anchor="start" class="nf-radar-cardinal">L</text>
+                                    <text x="200" y="191" text-anchor="middle" class="nf-radar-cardinal">S</text>
+                                    <text x="104" y="101" text-anchor="end" class="nf-radar-cardinal">O</text>
+
+                                    <path d="M 134 74 Q 170 64 200 98 T 258 64 L 296 120" class="nf-radar-route" />
+
+                                    <circle cx="200" cy="98" r="3" class="nf-radar-pin" />
+
+                                    <circle cx="134" cy="74" r="9" class="nf-radar-halo" />
+                                    <circle cx="134" cy="74" r="4.5" class="nf-radar-pin" />
+
+                                    <circle cx="258" cy="64" r="10" class="nf-radar-halo delay-1" />
+                                    <circle cx="258" cy="64" r="4.5" class="nf-radar-pin" />
+
+                                    <circle cx="176" cy="136" r="8" class="nf-radar-halo delay-2" />
+                                    <circle cx="176" cy="136" r="4" class="nf-radar-pin" />
+
+                                    <circle cx="296" cy="120" r="8" class="nf-radar-halo delay-3" />
+                                    <circle cx="296" cy="120" r="4" class="nf-radar-pin" />
+                                </svg>
+                            </div>
+
+                            @if ($temGps)
                                 <div class="nf-map-fullscreen-host"
                                     data-nf-radar-pane="satellite"
+                                    hidden
                                     data-nf-geo-search-url="{{ route('gps.geo.search') }}"
                                     data-nf-geo-reverse-url="{{ route('gps.geo.reverse') }}"
                                 >
@@ -774,9 +836,6 @@
                                         </div>
                                         <div class="d-flex flex-wrap gap-1 align-items-center">
                                             <span class="small nf-text-muted-2 me-1 d-none d-sm-inline">Raio: <strong>{{ $raioGeofence ?? 50 }} m</strong></span>
-                                            <button type="button" class="btn btn-sm btn-primary rounded-pill" data-nf-radar-overlay-toggle aria-pressed="true" title="Exibir/ocultar varredura do radar">
-                                                <i class="fa-solid fa-satellite-dish me-1" aria-hidden="true"></i><span>Radar</span>
-                                            </button>
                                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-locate title="Minha localização GPS">
                                                 <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
                                             </button>
@@ -792,30 +851,7 @@
                                         </div>
                                     </div>
 
-                                    <div class="nf-fr-map-stage">
-                                        <div id="nf-dash-radar-map" class="nf-fr-map" role="application" aria-label="Mapa em tempo real de ruas, avenidas, vielas, becos, bairros e comunidades do Brasil"></div>
-                                        <div class="nf-fr-radar-overlay" data-nf-radar-overlay aria-hidden="true">
-                                            <span class="nf-fr-radar-sweep">
-                                                <span class="nf-fr-radar-arm"></span>
-                                            </span>
-                                            <svg viewBox="0 0 400 260" class="nf-fr-radar-reticle" preserveAspectRatio="xMidYMid meet">
-                                                <line x1="200" y1="22" x2="200" y2="238" class="nf-fr-radar-axis" />
-                                                <line x1="70" y1="130" x2="330" y2="130" class="nf-fr-radar-axis" />
-                                                <circle cx="200" cy="130" r="36" class="nf-fr-radar-ring is-dashed" />
-                                                <circle cx="200" cy="130" r="72" class="nf-fr-radar-ring" />
-                                                <circle cx="200" cy="130" r="108" class="nf-fr-radar-ring is-dashed" />
-                                                <g class="nf-fr-radar-beacon" data-nf-radar-beacon>
-                                                    <circle cx="200" cy="130" r="15" class="nf-fr-radar-halo" />
-                                                    <circle cx="200" cy="130" r="9" class="nf-fr-radar-halo is-delay" />
-                                                    <circle cx="200" cy="130" r="5" class="nf-fr-radar-dot" />
-                                                </g>
-                                            </svg>
-                                            <span class="nf-fr-cardinal is-n">N · NORTE</span>
-                                            <span class="nf-fr-cardinal is-s">S · SUL</span>
-                                            <span class="nf-fr-cardinal is-l">L · LESTE</span>
-                                            <span class="nf-fr-cardinal is-o">O · OESTE</span>
-                                        </div>
-                                    </div>
+                                    <div id="nf-dash-radar-map" class="nf-fr-map" role="application" aria-label="Mapa em tempo real de ruas, avenidas, vielas, becos, bairros e comunidades do Brasil"></div>
                                     <div class="nf-map-hud" data-nf-map-hud hidden aria-live="polite"></div>
 
                                     <div class="nf-fr-empty-hint" data-nf-fr-empty-hint hidden>

@@ -72,6 +72,13 @@
     flex: 1 1 auto;
 }
 
+#modulos,
+#planos,
+#governanca,
+#fluxo {
+    scroll-margin-top: calc(var(--nf-header-height, 2.75rem) + 1.5rem);
+}
+
 .nf-hero {
     padding-block: clamp(2.5rem, 7vw, 5.5rem) clamp(2rem, 5vw, 4rem);
 }

@@ -14,9 +14,9 @@
 
             <nav class="nf-public-nav" aria-label="Navegação principal">
                 <a class="nf-public-nav-link{{ $emInicio ? ' is-active' : '' }}" href="{{ route('welcome') }}">Início</a>
-                <a class="nf-public-nav-link" href="{{ route('welcome') }}#modulos">Módulos</a>
+                <a class="nf-public-nav-link" href="{{ $emInicio ? '#modulos' : route('welcome').'#modulos' }}">Módulos</a>
                 <a class="nf-public-nav-link{{ $emPlanos ? ' is-active' : '' }}" href="{{ route('plans.index') }}">Planos</a>
-                <a class="nf-public-nav-link" href="{{ route('welcome') }}#governanca">Governança</a>
+                <a class="nf-public-nav-link" href="{{ $emInicio ? '#governanca' : route('welcome').'#governanca' }}">Governança</a>
             </nav>
 
             <div class="nf-public-header-actions">

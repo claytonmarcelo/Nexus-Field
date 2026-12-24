@@ -14,6 +14,8 @@ export function init() {
 
     window.addEventListener('pageshow', hide);
     window.addEventListener('load', hide);
+    window.addEventListener('hashchange', hide);
+    window.addEventListener('popstate', hide);
 
     document.addEventListener('click', (event) => {
         if (event.defaultPrevented || event.button !== 0) return;
@@ -26,6 +28,11 @@ export function init() {
         try {
             const url = new URL(href, window.location.origin);
             if (url.origin !== window.location.origin || url.href === window.location.href) return;
+            // Navegação para âncora no mesmo documento (ex.: `/#modulos` estando em `/`) não recarrega a página.
+            if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash !== '') {
+                hide();
+                return;
+            }
         } catch { return; }
         schedule();
     });

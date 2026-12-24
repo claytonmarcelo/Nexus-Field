@@ -597,16 +597,13 @@ class FieldRadarTest extends TestCase
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertOk()
+            ->assertSee('nf-radar-box', false)
+            ->assertSee('data-nf-radar-mode="tactic"', false)
+            ->assertSee('data-nf-radar-mode="satellite"', false)
             ->assertSee('Ruas &amp; Vielas', false)
             ->assertSee('Satélite + Ruas', false)
             ->assertDontSee('Mapa Limpo', false)
-            ->assertDontSee('nf-radar-box', false)
-            ->assertSee('nf-fr-radar-overlay', false)
-            ->assertSee('data-nf-radar-overlay-toggle', false)
-            ->assertSee('N · NORTE', false)
-            ->assertSee('S · SUL', false)
-            ->assertSee('L · LESTE', false)
-            ->assertSee('O · OESTE', false)
+            ->assertDontSee('nf-fr-radar-overlay', false)
             ->assertSee('data-nf-fr-stat="online"', false)
             ->assertSee('data-nf-geo-search-url', false);
 
