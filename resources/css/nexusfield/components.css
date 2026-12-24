@@ -37,6 +37,9 @@
  * ~64 do AdminLTE. O conteúdo é o que precisa de espaço, não a moldura.
  */
 .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
     min-height: var(--nf-header-height);
     padding-block: .25rem;
     background-color: color-mix(in srgb, var(--nf-surface) 88%, transparent);

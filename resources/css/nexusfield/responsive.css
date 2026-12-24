@@ -72,7 +72,6 @@ body {
 .app-main,
 .app-content,
 .app-content-header,
-.app-header,
 .app-footer,
 .nf-public,
 .nf-public > main,
@@ -81,6 +80,28 @@ body {
     max-width: 100%;
     min-width: 0;
     overflow-x: clip;
+}
+
+/* Mantém menus dropdown do topo livres e cabeçalho fixo ao rolar a página */
+.app-header {
+    max-width: 100%;
+    min-width: 0;
+    overflow: visible;
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+
+.nf-public-header {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+
+/* Impede que o `overflow: auto` do AdminLTE prenda `position: sticky` dentro de `.app-main` */
+.sidebar-expand-lg.layout-fixed .app-main {
+    overflow-x: clip;
+    overflow-y: visible;
 }
 
 img:not(.leaflet-tile):not(.leaflet-marker-icon):not(.leaflet-marker-shadow),

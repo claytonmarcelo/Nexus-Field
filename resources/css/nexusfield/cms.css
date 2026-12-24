@@ -1,6 +1,11 @@
 /* CMS & Site Público — padrão interativo Nexus Control adaptado 100% à paleta verde/preto/branco NEXUS-FIELD. */
-.nf-cms-shell {
+.nf-cms-shell,
+#nf-cms-form {
     position: relative;
+    overflow: visible;
+}
+
+.nf-cms-shell {
     padding-bottom: 4.75rem;
 }
 
@@ -175,7 +180,7 @@
     border-color: var(--nf-line) !important;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 992px) {
     .nf-cms-grid--split {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
@@ -186,7 +191,10 @@
 
     .nf-cms-preview {
         position: sticky;
-        top: 5rem;
+        top: calc(var(--nf-header-height, 2.75rem) + 1.5rem);
+        align-self: start;
+        max-height: calc(100dvh - var(--nf-header-height, 2.75rem) - 2.5rem);
+        overflow-y: auto;
     }
 }
 
@@ -417,9 +425,21 @@
 
 /* Preview ao vivo das Telas de Acesso (DOM instantâneo, zero iframe) */
 .nf-cms-preview {
-    max-height: calc(100dvh - 6rem);
-    overflow: auto;
     scrollbar-width: thin;
+}
+
+.nf-cms-contrast-hint {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    margin-bottom: .75rem;
+    padding: .65rem .8rem;
+    border-radius: .75rem;
+    border: 1px solid color-mix(in srgb, #f59e0b 55%, var(--nf-line));
+    background: color-mix(in srgb, #f59e0b 12%, var(--nf-surface));
+    color: var(--nf-text);
+    font-size: .78rem;
+    line-height: 1.4;
 }
 
 .nf-cms-preview-bar {
@@ -1132,10 +1152,11 @@
     gap: .5rem;
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 991.98px) {
     .nf-cms-preview {
         position: static;
         max-height: none;
+        overflow: visible;
     }
 
     .nf-cms-actions {

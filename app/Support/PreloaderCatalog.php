@@ -33,6 +33,8 @@ final class PreloaderCatalog
 
     public const KEY_BG_ANGLE = 'cms_preloader_bg_angle';
 
+    public const KEY_TEXT_TONE = 'cms_preloader_text_tone';
+
     public const DEFAULTS = [
         'variant' => 'orbital-gold',
         'label' => 'Carregando ambiente operacional…',
@@ -44,6 +46,7 @@ final class PreloaderCatalog
         'bg_color_1' => '#05160c',
         'bg_color_2' => '#000000',
         'bg_angle' => 160,
+        'text_tone' => 'light',
     ];
 
     /** @var array<string, array{nome: string, tag: string, descricao: string}> */
@@ -140,7 +143,7 @@ final class PreloaderCatalog
             : "linear-gradient({$angle}deg, ".strtolower($c1).' 0%, '.strtolower($c2).' 100%)';
     }
 
-    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int, logo_size: int, bg_mode: string, bg_color_1: string, bg_color_2: string, bg_angle: int} */
+    /** @return array{variant: string, label: string, show_brand: bool, enabled: bool, speed: int, logo_size: int, bg_mode: string, bg_color_1: string, bg_color_2: string, bg_angle: int, text_tone: string} */
     public static function current(?int $companyId = null, bool $fresh = false): array
     {
         $id = self::resolveCompanyId($companyId);
@@ -167,6 +170,7 @@ final class PreloaderCatalog
                 self::KEY_BG_COLOR_1,
                 self::KEY_BG_COLOR_2,
                 self::KEY_BG_ANGLE,
+                self::KEY_TEXT_TONE,
             ];
             $rows = CompanySetting::query()
                 ->anyCompany()
@@ -201,6 +205,11 @@ final class PreloaderCatalog
                 $bgColor2 = $defaults['bg_color_2'];
             }
 
+            $textTone = (string) ($valores[self::KEY_TEXT_TONE] ?? $defaults['text_tone']);
+            if (! in_array($textTone, ['light', 'dark'], true)) {
+                $textTone = $defaults['text_tone'];
+            }
+
             return [
                 'variant' => $variant,
                 'label' => trim((string) ($valores[self::KEY_LABEL] ?? '')) !== '' ? trim((string) $valores[self::KEY_LABEL]) : $defaults['label'],
@@ -216,6 +225,7 @@ final class PreloaderCatalog
                 'bg_color_1' => strtolower($bgColor1),
                 'bg_color_2' => strtolower($bgColor2),
                 'bg_angle' => max(0, min(360, (int) ($valores[self::KEY_BG_ANGLE] ?? $defaults['bg_angle']))),
+                'text_tone' => $textTone,
             ];
         };
 
@@ -242,6 +252,7 @@ final class PreloaderCatalog
         string $bgColor1 = '#05160c',
         string $bgColor2 = '#000000',
         int $bgAngle = 160,
+        string $textTone = 'light',
     ): void {
         $c1 = preg_match('/^#[0-9a-fA-F]{6}$/', $bgColor1) ? strtolower($bgColor1) : self::DEFAULTS['bg_color_1'];
         $c2 = preg_match('/^#[0-9a-fA-F]{6}$/', $bgColor2) ? strtolower($bgColor2) : self::DEFAULTS['bg_color_2'];
@@ -256,6 +267,7 @@ final class PreloaderCatalog
             self::KEY_BG_COLOR_1 => $c1,
             self::KEY_BG_COLOR_2 => $c2,
             self::KEY_BG_ANGLE => (string) max(0, min(360, $bgAngle)),
+            self::KEY_TEXT_TONE => in_array($textTone, ['light', 'dark'], true) ? $textTone : 'light',
         ];
 
         $agora = now();
@@ -291,6 +303,7 @@ final class PreloaderCatalog
                 self::KEY_BG_COLOR_1,
                 self::KEY_BG_COLOR_2,
                 self::KEY_BG_ANGLE,
+                self::KEY_TEXT_TONE,
             ])
             ->delete();
         CompanySetting::flushCompanyCache($id);

@@ -325,7 +325,26 @@ function initAcesso(form, root, uploads, notifyChange) {
     if (!preview) {
         return () => {};
     }
-    const defaultLogo = root.dataset.nfDefaultLogo || '';
+    const acessoRoot = form.querySelector('[data-nf-cms-acesso]');
+    const brandLogoEl = preview.querySelector('[data-pv="brand-logo"]');
+    const emblemImgEl = preview.querySelector('[data-pv="emblem-img"]');
+    const initialBrandSrc = brandLogoEl ? (brandLogoEl.getAttribute('src') || '') : '';
+    const defaultLogo = (acessoRoot && acessoRoot.dataset.nfDefaultLogo)
+        || root.dataset.nfDefaultLogo
+        || initialBrandSrc
+        || '/img/logo-nexus-480.png';
+
+    [brandLogoEl, emblemImgEl].forEach((img) => {
+        if (!img) {
+            return;
+        }
+        img.addEventListener('error', () => {
+            if (defaultLogo && img.getAttribute('src') !== defaultLogo) {
+                img.src = defaultLogo;
+            }
+        });
+    });
+
     const openLink = document.getElementById('nf-cms-open-preview');
     let tela = preview.dataset.previewTela || 'login';
     let tema = preview.dataset.previewTema || 'escuro';
@@ -421,7 +440,7 @@ function initAcesso(form, root, uploads, notifyChange) {
             emblemWrap.hidden = !emblemVisible;
             const source = getFieldVal(form, 'emblem_source', 'logo');
             const customEmblem = uploads.getUrl('emblem_image');
-            emblemImg.src = source === 'imagem' ? (customEmblem || logoUrl) : (source === 'oficial' ? defaultLogo : logoUrl);
+            emblemImg.src = (source === 'imagem' ? (customEmblem || logoUrl) : (source === 'oficial' ? defaultLogo : logoUrl)) || defaultLogo;
             const eSize = Math.max(80, Math.min(500, Number(getFieldVal(form, 'emblem_size', '340'))));
             emblemImg.style.width = `${Math.max(44, Math.round(eSize * 0.38))}px`;
             const eAlign = getFieldVal(form, 'emblem_align', 'centro');
@@ -527,6 +546,21 @@ function initAcesso(form, root, uploads, notifyChange) {
     return sync;
 }
 
+function isBackgroundLight(mode, c1, c2) {
+    const lum = (hex) => {
+        const clean = String(hex || '').trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(clean)) {
+            return 0;
+        }
+        const r = parseInt(clean.slice(1, 3), 16);
+        const g = parseInt(clean.slice(3, 5), 16);
+        const b = parseInt(clean.slice(5, 7), 16);
+        return 0.299 * r + 0.587 * g + 0.114 * b;
+    };
+    const avg = mode === 'solid' ? lum(c1) : (lum(c1) + lum(c2)) / 2;
+    return avg > 145;
+}
+
 function initPreloader(form, notifyChange) {
     const input = document.getElementById('nf-cms-variant');
     const stage = document.getElementById('nf-cms-stage');
@@ -536,6 +570,9 @@ function initPreloader(form, notifyChange) {
     const enabledStatus = document.getElementById('nf-cms-enabled-status');
     const speedInput = document.getElementById('nf-cms-speed');
     const logoSizeInput = document.getElementById('nf-cms-logo-size');
+    const textToneInput = document.getElementById('nf-cms-text-tone');
+    const contrastHint = document.getElementById('nf-cms-contrast-hint');
+    const contrastMsg = document.getElementById('nf-cms-contrast-msg');
     const emblemSizeInput = document.getElementById('nf-cms-emblem-size');
     const authPreview = document.getElementById('nf-preloader-auth-preview');
     const authLogo = document.getElementById('nf-preloader-auth-logo');
@@ -604,6 +641,35 @@ function initPreloader(form, notifyChange) {
         const preloaderBg = buildBackgroundCss(bgMode, bgC1, bgC2, bgAngle);
         stage.style.background = preloaderBg;
 
+        // Cor do texto do Preloader (persistida no banco via text_tone)
+        const textTone = textToneInput && textToneInput.value === 'dark' ? 'dark' : 'light';
+        const cssToneClass = textTone === 'dark' ? 'nf-preloader--light' : 'nf-preloader--dark';
+        const textColorHex = textTone === 'dark' ? '#0e1f14' : '#f4fbf2';
+        stage.classList.remove('nf-preloader--dark', 'nf-preloader--light');
+        stage.classList.add(cssToneClass);
+        stage.style.color = textColorHex;
+        if (lbl) {
+            lbl.style.color = textColorHex;
+        }
+
+        form.querySelectorAll('[data-nf-text-tone]').forEach((btn) => {
+            const active = btn.dataset.nfTextTone === textTone;
+            btn.classList.toggle('btn-primary', active);
+            btn.classList.toggle('btn-outline-secondary', !active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        const bgIsLight = isBackgroundLight(bgMode, bgC1, bgC2);
+        const lowContrast = (textTone === 'dark' && !bgIsLight) || (textTone === 'light' && bgIsLight);
+        if (contrastHint) {
+            contrastHint.hidden = !lowContrast;
+            if (lowContrast && contrastMsg) {
+                contrastMsg.textContent = textTone === 'dark'
+                    ? 'Texto escuro sobre fundo escuro: clique abaixo para clarear o fundo e garantir leitura.'
+                    : 'Texto claro sobre fundo claro: clique abaixo para escurecer o fundo e garantir leitura.';
+            }
+        }
+
         form.querySelectorAll('[data-nf-bg-gradient-only]').forEach((el) => {
             el.hidden = bgMode !== 'gradient';
         });
@@ -655,25 +721,29 @@ function initPreloader(form, notifyChange) {
         });
     });
 
-    form.querySelectorAll('[data-nf-stage-tone]').forEach((btn) => {
+    form.querySelectorAll('[data-nf-text-tone]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const tone = btn.dataset.nfStageTone;
-            stage.classList.remove('nf-preloader--dark', 'nf-preloader--light');
-            stage.classList.add(`nf-preloader--${tone}`);
-            form.querySelectorAll('[data-nf-stage-tone]').forEach((other) => {
-                const active = other === btn;
-                other.classList.toggle('btn-primary', active);
-                other.classList.toggle('btn-outline-secondary', !active);
-                other.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-            // Mantém o fundo configurado pelo usuário após alternar o contraste do texto
-            const bgMode = getFieldVal(form, 'bg_mode', 'gradient');
-            const bgC1 = getFieldVal(form, 'bg_color_1', '#05160c');
-            const bgC2 = getFieldVal(form, 'bg_color_2', '#000000');
-            const bgAngle = getFieldVal(form, 'bg_angle', '160');
-            stage.style.background = buildBackgroundCss(bgMode, bgC1, bgC2, bgAngle);
+            if (textToneInput) {
+                textToneInput.value = btn.dataset.nfTextTone === 'dark' ? 'dark' : 'light';
+            }
+            notifyChange();
         });
     });
+
+    const fixContrastBtn = form.querySelector('[data-nf-fix-contrast]');
+    if (fixContrastBtn) {
+        fixContrastBtn.addEventListener('click', () => {
+            const textTone = textToneInput && textToneInput.value === 'dark' ? 'dark' : 'light';
+            if (textTone === 'dark') {
+                setColorPair('nf-cms-bg-color-1', 'nf-cms-bg-color-1-hex', '#eef7ee');
+                setColorPair('nf-cms-bg-color-2', 'nf-cms-bg-color-2-hex', '#c8e8d3');
+            } else {
+                setColorPair('nf-cms-bg-color-1', 'nf-cms-bg-color-1-hex', '#05160c');
+                setColorPair('nf-cms-bg-color-2', 'nf-cms-bg-color-2-hex', '#000000');
+            }
+            notifyChange();
+        });
+    }
 
     form.querySelectorAll('[data-nf-bg-swatch]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -690,10 +760,8 @@ function initPreloader(form, notifyChange) {
             setRangePair('nf-cms-bg-angle', 'num-nf-cms-bg-angle', angle);
 
             // Ajusta o contraste do texto automaticamente conforme a luminância
-            const targetTone = isLightHex(c1) ? 'light' : 'dark';
-            const toneBtn = form.querySelector(`[data-nf-stage-tone="${targetTone}"]`);
-            if (toneBtn) {
-                toneBtn.click();
+            if (textToneInput) {
+                textToneInput.value = isBackgroundLight(mode, c1, c2) ? 'dark' : 'light';
             }
             notifyChange();
         });
@@ -753,6 +821,8 @@ function initPreloader(form, notifyChange) {
             overlay.setAttribute('aria-live', 'polite');
             overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;';
             overlay.style.background = preloaderBg;
+            const textTone = textToneInput && textToneInput.value === 'dark' ? 'dark' : 'light';
+            const textColorHex = textTone === 'dark' ? '#0e1f14' : '#f4fbf2';
             const clone = stage.cloneNode(true);
             clone.removeAttribute('id');
             clone.style.opacity = '1';
@@ -765,6 +835,11 @@ function initPreloader(form, notifyChange) {
             clone.style.borderRadius = '0';
             clone.style.padding = '0';
             clone.style.minHeight = '0';
+            clone.style.color = textColorHex;
+            const cloneLabel = clone.querySelector('.nf-preloader-label');
+            if (cloneLabel) {
+                cloneLabel.style.color = textColorHex;
+            }
             clone.style.setProperty('--nf-preloader-logo', `${logoPx}px`);
             clone.style.setProperty('--nf-preloader-stage', `${stagePx}px`);
             if (speedInput) {

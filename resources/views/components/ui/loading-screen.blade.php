@@ -8,7 +8,7 @@
         <x-ui.preloader-variant
             :variant="$cfg['variant']"
             mode="full"
-            tone="dark"
+            :tone="($cfg['text_tone'] ?? 'light') === 'dark' ? 'light' : 'dark'"
             :label="$cfg['label']"
             :showBrand="$cfg['show_brand']"
             :speed="$cfg['speed'] ?? 100"

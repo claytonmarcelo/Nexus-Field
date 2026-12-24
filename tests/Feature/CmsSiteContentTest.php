@@ -248,4 +248,41 @@ class CmsSiteContentTest extends TestCase
             'auth_bg_color_1' => '123456',
         ])->assertSessionHasErrors(['bg_color_1', 'auth_bg_color_1']);
     }
+
+    public function test_preloader_persiste_cor_do_texto_e_cms_acesso_expoe_logo_padrao(): void
+    {
+        $root = $this->rootUser();
+
+        // Garante data-nf-default-logo no container raiz do CMS para o Preview em Tempo Real nunca quebrar a logo.
+        $this->actingAs($root)->get(route('platform.cms.index', ['aba' => 'acesso']))
+            ->assertOk()
+            ->assertSee('data-nf-default-logo="', false)
+            ->assertSee('logo-nexus-480.png', false);
+
+        // Salva Texto Escuro e valida persistência + renderização real (nf-preloader--light = texto escuro).
+        $this->actingAs($root)->put(route('platform.cms.preloader.update'), [
+            'variant' => 'orbital-gold',
+            'label' => 'Carregando claro…',
+            'show_brand' => '1',
+            'enabled' => '1',
+            'speed' => 100,
+            'text_tone' => 'dark',
+            'bg_mode' => 'solid',
+            'bg_color_1' => '#eef7ee',
+        ])->assertRedirect(route('platform.cms.index', ['aba' => 'preloader']));
+
+        $this->assertSame('dark', PreloaderCatalog::current($root->company_id, fresh: true)['text_tone']);
+
+        $this->actingAs($root)->get(route('platform.cms.index', ['aba' => 'preloader']))
+            ->assertOk()
+            ->assertSee('id="nf-cms-text-tone" value="dark"', false)
+            ->assertSee('data-nf-text-tone="dark"', false)
+            ->assertSee('data-nf-fix-contrast', false);
+
+        $this->post(route('logout'));
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('nf-preloader--light', false)
+            ->assertSee('Carregando claro…');
+    }
 }

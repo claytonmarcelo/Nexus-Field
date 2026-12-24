@@ -122,6 +122,7 @@ class CmsController extends Controller
             'bg_color_1' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'bg_color_2' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'bg_angle' => ['nullable', 'integer', 'min:0', 'max:360'],
+            'text_tone' => ['nullable', 'string', Rule::in(['light', 'dark'])],
             'emblem_size' => ['nullable', 'integer', 'min:80', 'max:500'],
             'auth_bg_mode' => ['nullable', 'string', Rule::in(['preset', 'solid', 'gradient'])],
             'auth_bg_color_1' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
@@ -154,6 +155,7 @@ class CmsController extends Controller
             (string) ($validado['bg_color_1'] ?? $atual['bg_color_1']),
             (string) ($validado['bg_color_2'] ?? $atual['bg_color_2']),
             (int) ($validado['bg_angle'] ?? $atual['bg_angle']),
+            (string) ($validado['text_tone'] ?? $atual['text_tone']),
         );
 
         // Sincroniza tamanho da logo e fundo personalizado das telas de Login, Cadastro e Recuperar Senha.

@@ -4,7 +4,7 @@
     :trilha="['Administração & Sistema' => route('platform.cms.index'), $abas[$aba] => null]"
     modulo="governanca"
 >
-    <div class="nf-cms-shell" data-nf-cms-root data-nf-cms-tab="{{ $aba }}">
+    <div class="nf-cms-shell" data-nf-cms-root data-nf-cms-tab="{{ $aba }}" data-nf-default-logo="{{ asset('img/logo-nexus-480.png') }}">
         <header class="nf-cms-head">
             <div class="nf-cms-head-copy">
                 <p class="nf-cms-eyebrow mb-0">Administração · CMS &amp; Identidade</p>

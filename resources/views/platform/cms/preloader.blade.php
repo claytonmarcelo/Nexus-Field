@@ -9,6 +9,10 @@
     $bgColor1Atual = (string) old('bg_color_1', $preloader['bg_color_1'] ?? '#05160c');
     $bgColor2Atual = (string) old('bg_color_2', $preloader['bg_color_2'] ?? '#000000');
     $bgAngleAtual = (int) old('bg_angle', $preloader['bg_angle'] ?? 160);
+    $textToneAtual = (string) old('text_tone', $preloader['text_tone'] ?? 'light');
+    if (! in_array($textToneAtual, ['light', 'dark'], true)) {
+        $textToneAtual = 'light';
+    }
     $preloaderBgCss = \App\Support\PreloaderCatalog::backgroundCss([
         'bg_mode' => $bgModeAtual,
         'bg_color_1' => $bgColor1Atual,
@@ -296,9 +300,24 @@
             </div>
         </div>
 
-        <div class="d-flex gap-2 mb-3" role="group" aria-label="Contraste do texto do palco">
-            <button type="button" class="btn btn-sm btn-primary rounded-pill flex-fill" data-nf-stage-tone="dark" aria-pressed="true">Texto Claro</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill flex-fill" data-nf-stage-tone="light" aria-pressed="false">Texto Escuro</button>
+        <input type="hidden" name="text_tone" id="nf-cms-text-tone" value="{{ $textToneAtual }}">
+
+        <div class="d-flex gap-2 mb-2" role="group" aria-label="Contraste do texto do palco">
+            <button type="button"
+                class="btn btn-sm rounded-pill flex-fill {{ $textToneAtual === 'light' ? 'btn-primary' : 'btn-outline-secondary' }}"
+                data-nf-text-tone="light"
+                aria-pressed="{{ $textToneAtual === 'light' ? 'true' : 'false' }}">Texto Claro</button>
+            <button type="button"
+                class="btn btn-sm rounded-pill flex-fill {{ $textToneAtual === 'dark' ? 'btn-primary' : 'btn-outline-secondary' }}"
+                data-nf-text-tone="dark"
+                aria-pressed="{{ $textToneAtual === 'dark' ? 'true' : 'false' }}">Texto Escuro</button>
+        </div>
+
+        <div id="nf-cms-contrast-hint" class="nf-cms-contrast-hint" role="alert" hidden>
+            <span id="nf-cms-contrast-msg">O contraste do texto está baixo para o fundo atual.</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill align-self-start" data-nf-fix-contrast>
+                Ajustar fundo automaticamente
+            </button>
         </div>
 
         <div id="nf-cms-stage-box" class="nf-preloader-preview-box">
@@ -306,7 +325,7 @@
                 id="nf-cms-stage"
                 :variant="$varianteAtual"
                 mode="full"
-                tone="dark"
+                :tone="$textToneAtual === 'dark' ? 'light' : 'dark'"
                 :label="$labelAtual"
                 :showBrand="$showBrandAtual"
                 :speed="$speedAtual"
