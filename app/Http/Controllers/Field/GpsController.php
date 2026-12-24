@@ -11,6 +11,7 @@ use App\Models\ServiceOrderCheckin;
 use App\Models\Technician;
 use App\Models\TechnicianLocation;
 use App\Models\User;
+use App\Services\Field\BrazilGeocodingService;
 use App\Services\Field\RouteBatteryAlertService;
 use App\Services\Field\RouteSequenceValidator;
 use App\Services\Recusa;
@@ -54,6 +55,8 @@ class GpsController extends Controller
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaAoVivo' => route('gps.live'),
             'rotaAlertasMensais' => route('gps.monthly-alerts'),
+            'rotaGeoBuscar' => route('gps.geo.search'),
+            'rotaGeoReverso' => route('gps.geo.reverse'),
             'rotaSincronizar' => route('gps.sync'),
             'rotaMensagem' => route('field.messages.store'),
             'raioGeofence' => RouteSequenceValidator::raioConfigurado(),
@@ -92,6 +95,52 @@ class GpsController extends Controller
 
         return response()->json(
             RouteBatteryAlertService::resumoMensal($usuario, is_string($mes) ? $mes : null),
+        );
+    }
+
+    /**
+     * Busca real de ruas, avenidas, vielas, becos, corredores, comunidades,
+     * bairros e CEPs em todo o Brasil (proxy server-side anti-SSRF com cache).
+     */
+    public function geocodeSearch(Request $request, BrazilGeocodingService $geo): JsonResponse
+    {
+        $validado = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:160'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:12'],
+        ], [
+            'q.required' => 'Digite uma rua, avenida, viela, beco, bairro, comunidade ou CEP.',
+            'q.min' => 'Digite pelo menos 2 caracteres para buscar no mapa.',
+        ]);
+
+        $query = trim((string) $validado['q']);
+        $resultados = $geo->search(
+            $query,
+            isset($validado['lat']) ? (float) $validado['lat'] : null,
+            isset($validado['lng']) ? (float) $validado['lng'] : null,
+            isset($validado['limit']) ? (int) $validado['limit'] : 8,
+        );
+
+        return response()->json([
+            'consulta' => $query,
+            'total' => count($resultados),
+            'resultados' => $resultados,
+        ]);
+    }
+
+    /**
+     * Geocodificação reversa em tempo real para qualquer ponto do mapa (zoom 18).
+     */
+    public function geocodeReverse(Request $request, BrazilGeocodingService $geo): JsonResponse
+    {
+        $validado = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        return response()->json(
+            $geo->reverse((float) $validado['lat'], (float) $validado['lng']),
         );
     }
 

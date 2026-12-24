@@ -31,6 +31,7 @@ import {
     type DeviceAlertMode,
     type SoundProfile,
 } from '../utils/alertFeedback';
+import { createBrazilMapEngine, type BrazilMapEngine } from '../utils/brazilMapEngine';
 
 const ROUTE_COLORS = ['#16a34a', '#2563eb', '#0891b2', '#9333ea', '#ea580c', '#dc2626'];
 const TRACKING_MIN_INTERVAL_MS = 15000;
@@ -80,23 +81,6 @@ function signalLabel(status: string | undefined): string {
         default:
             return 'Online';
     }
-}
-
-function addBaseLayers(map: L.Map, mode: 'satellite' | 'street'): { satellite: L.TileLayer; street: L.TileLayer } {
-    const satellite = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        { attribution: 'Tiles &copy; Esri', maxZoom: 19 },
-    );
-    const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
-        maxZoom: 19,
-    });
-    if (mode === 'satellite') {
-        satellite.addTo(map);
-    } else {
-        street.addTo(map);
-    }
-    return { satellite, street };
 }
 
 function openEvidenceModal(agentName: string, evidences: DeliveryEvidence[]): void {
@@ -160,6 +144,8 @@ function openEvidenceModal(agentName: string, evidences: DeliveryEvidence[]): vo
 
 function initDashboardRadar(root: HTMLElement): void {
     const liveUrl = root.dataset.nfLiveUrl || '/gps/ao-vivo';
+    const geoSearchUrl = root.dataset.nfGeoSearchUrl || '/gps/geo/buscar';
+    const geoReverseUrl = root.dataset.nfGeoReverseUrl || '/gps/geo/reverso';
     const radius = Number(root.dataset.nfGeofenceRadius || GEOFENCE_RADIUS_METERS);
     const service = createFieldRadarService({ liveUrl, geofenceRadiusMeters: radius });
 
@@ -168,18 +154,38 @@ function initDashboardRadar(root: HTMLElement): void {
     const mapEl = root.querySelector<HTMLElement>('#nf-dash-radar-map');
     const agentsList = root.querySelector<HTMLElement>('[data-nf-radar-agents]');
 
-    let map: L.Map | null = null;
-    let layers: { satellite: L.TileLayer; street: L.TileLayer } | null = null;
+    let engine: BrazilMapEngine | null = null;
     let markerLayer: L.LayerGroup | null = null;
     let lastAgents: FieldAgent[] = [];
+    let hasFittedOnce = false;
     const markerById = new Map<number, { lat: number; lng: number; marker: L.Marker }>();
 
+    const fitAgentsBounds = () => {
+        if (!engine) return;
+        const bounds: Array<[number, number]> = [];
+        lastAgents.forEach((agent) => {
+            agent.rota.forEach((pt) => bounds.push([pt.lat, pt.lng]));
+            if (agent.posicao) bounds.push([agent.posicao.lat, agent.posicao.lng]);
+        });
+        if (bounds.length > 0) {
+            engine.map.fitBounds(L.latLngBounds(bounds).pad(0.22), { maxZoom: 17 });
+        }
+    };
+
     const ensureMap = () => {
-        if (map || !mapEl) return;
-        map = L.map(mapEl, { scrollWheelZoom: false }).setView([-15.78, -47.93], 4);
-        layers = addBaseLayers(map, 'satellite');
-        markerLayer = L.layerGroup().addTo(map);
-        window.setTimeout(() => map?.invalidateSize(), 80);
+        if (engine || !mapEl) return;
+        engine = createBrazilMapEngine({
+            mapElement: mapEl,
+            hostElement: satPane,
+            searchUrl: geoSearchUrl,
+            reverseUrl: geoReverseUrl,
+            defaultLayer: 'hybrid',
+            initialCenter: [-22.9068, -43.1729],
+            initialZoom: 12,
+            onFitTeam: fitAgentsBounds,
+        });
+        markerLayer = L.layerGroup().addTo(engine.map);
+        engine.invalidate();
     };
 
     const renderAgents = (agents: FieldAgent[]) => {
@@ -188,38 +194,38 @@ function initDashboardRadar(root: HTMLElement): void {
             if (agents.length === 0) {
                 agentsList.innerHTML = '<p class="small nf-text-muted-2 mb-0">Nenhum colaborador com sinal GPS registrado ainda.</p>';
             } else {
-            agentsList.innerHTML = agents.map((agent) => {
-                const extra = agent as FieldAgent & { celular_desligado?: boolean; alerta_motivo?: string | null; telefone_digitos?: string };
-                return `
-                    <div class="nf-fr-agent-row${extra.celular_desligado ? ' border-danger' : ''}" data-nf-fr-agent-id="${agent.id}">
-                        <button type="button" class="nf-fr-agent-main" data-nf-fr-focus="${agent.id}">
-                            ${avatarHtml(agent)}
-                            <div class="nf-fr-agent-info">
-                                <div class="d-flex align-items-center justify-content-between gap-2">
-                                    <strong class="text-truncate">${esc(agent.nome)}</strong>
-                                    ${batteryBadgeHtml(agent.bateria, agent.carregando)}
+                agentsList.innerHTML = agents.map((agent) => {
+                    const extra = agent as FieldAgent & { celular_desligado?: boolean; alerta_motivo?: string | null; telefone_digitos?: string };
+                    return `
+                        <div class="nf-fr-agent-row${extra.celular_desligado ? ' border-danger' : ''}" data-nf-fr-agent-id="${agent.id}">
+                            <button type="button" class="nf-fr-agent-main" data-nf-fr-focus="${agent.id}">
+                                ${avatarHtml(agent)}
+                                <div class="nf-fr-agent-info">
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <strong class="text-truncate">${esc(agent.nome)}</strong>
+                                        ${batteryBadgeHtml(agent.bateria, agent.carregando)}
+                                    </div>
+                                    <span class="nf-fr-agent-meta text-truncate">
+                                        ${esc(agent.aparelho || 'Aparelho não informado')} · ${esc(agent.telefone || 'Sem telefone')}
+                                    </span>
+                                    <span class="nf-fr-agent-meta">
+                                        <span class="nf-fr-signal is-${extra.celular_desligado ? 'power_off' : esc(agent.sinal || 'online')}">${extra.celular_desligado ? 'Alerta / sem sinal' : esc(signalLabel(agent.sinal))}</span>
+                                        · ${agent.rota.length} ${agent.rota.length === 1 ? 'ponto' : 'pontos'}
+                                        ${agent.evidencias_hoje > 0 ? ` · ${agent.evidencias_hoje} evid.` : ''}
+                                    </span>
                                 </div>
-                                <span class="nf-fr-agent-meta text-truncate">
-                                    ${esc(agent.aparelho || 'Aparelho não informado')} · ${esc(agent.telefone || 'Sem telefone')}
-                                </span>
-                                <span class="nf-fr-agent-meta">
-                                    <span class="nf-fr-signal is-${extra.celular_desligado ? 'power_off' : esc(agent.sinal || 'online')}">${extra.celular_desligado ? 'Alerta / sem sinal' : esc(signalLabel(agent.sinal))}</span>
-                                    · ${agent.rota.length} ${agent.rota.length === 1 ? 'ponto' : 'pontos'}
-                                    ${agent.evidencias_hoje > 0 ? ` · ${agent.evidencias_hoje} evid.` : ''}
-                                </span>
-                            </div>
-                        </button>
-                        ${extra.telefone_digitos ? `<a class="btn btn-sm ${extra.celular_desligado ? 'btn-danger' : 'btn-outline-secondary'} nf-fr-ev-btn" href="tel:${esc(extra.telefone_digitos)}" title="Ligar para ${esc(agent.nome)}"><i class="fa-solid fa-phone" aria-hidden="true"></i></a>` : ''}
-                        <button type="button" class="btn btn-sm btn-outline-secondary nf-fr-ev-btn" data-nf-fr-evidences="${agent.id}" title="Ver comprovações fotográficas">
-                            <i class="fa-solid fa-camera" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                `;
-            }).join('');
+                            </button>
+                            ${extra.telefone_digitos ? `<a class="btn btn-sm ${extra.celular_desligado ? 'btn-danger' : 'btn-outline-secondary'} nf-fr-ev-btn" href="tel:${esc(extra.telefone_digitos)}" title="Ligar para ${esc(agent.nome)}"><i class="fa-solid fa-phone" aria-hidden="true"></i></a>` : ''}
+                            <button type="button" class="btn btn-sm btn-outline-secondary nf-fr-ev-btn" data-nf-fr-evidences="${agent.id}" title="Ver comprovações fotográficas">
+                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
             }
         }
 
-        if (!map || !markerLayer) return;
+        if (!engine || !markerLayer) return;
         markerLayer.clearLayers();
         markerById.clear();
 
@@ -228,7 +234,7 @@ function initDashboardRadar(root: HTMLElement): void {
             const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
             const path = agent.rota.map((pt) => [pt.lat, pt.lng] as [number, number]);
             if (path.length > 1) {
-                L.polyline(path, { color, weight: 3, opacity: 0.85, dashArray: '6 4' }).addTo(markerLayer!);
+                L.polyline(path, { color, weight: 3.5, opacity: 0.9, dashArray: '6 4' }).addTo(markerLayer!);
             }
             agent.rota.forEach((pt) => {
                 bounds.push([pt.lat, pt.lng]);
@@ -269,15 +275,27 @@ function initDashboardRadar(root: HTMLElement): void {
                     + `<div><strong>Telefone:</strong> ${esc(agent.telefone || 'Não cadastrado')}</div>`
                     + `<div><strong>Bateria:</strong> ${agent.bateria !== null && agent.bateria !== undefined ? `${esc(agent.bateria)}%` : 'N/D'}</div>`
                     + `<div><strong>Sinal:</strong> ${esc(signalLabel(agent.sinal))}</div>`
+                    + `<div class="mt-1 small nf-text-muted-2" data-nf-popup-addr>Carregando endereço real…</div>`
                     + `</div>`,
                 )
+                .on('click', () => {
+                    void engine?.resolveAddress(pos.lat, pos.lng).then((addr) => {
+                        if (!addr) return;
+                        engine?.showHudAddress(addr);
+                        const el = marker.getPopup()?.getElement()?.querySelector('[data-nf-popup-addr]');
+                        if (el) {
+                            el.textContent = addr.endereco_completo;
+                        }
+                    });
+                })
                 .addTo(markerLayer!);
 
             markerById.set(agent.id, { lat: pos.lat, lng: pos.lng, marker });
         });
 
-        if (bounds.length > 0) {
-            map.fitBounds(L.latLngBounds(bounds).pad(0.22), { maxZoom: 15 });
+        if (bounds.length > 0 && !hasFittedOnce) {
+            hasFittedOnce = true;
+            engine.map.fitBounds(L.latLngBounds(bounds).pad(0.22), { maxZoom: 17 });
         }
     };
 
@@ -306,28 +324,8 @@ function initDashboardRadar(root: HTMLElement): void {
             if (mode === 'satellite') {
                 ensureMap();
                 renderAgents(lastAgents);
-                window.setTimeout(() => map?.invalidateSize(), 100);
+                engine?.invalidate();
             }
-        });
-    });
-
-    root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-layer]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            ensureMap();
-            if (!map || !layers) return;
-            const kind = btn.dataset.nfRadarLayer;
-            if (kind === 'satellite') {
-                if (map.hasLayer(layers.street)) map.removeLayer(layers.street);
-                if (!map.hasLayer(layers.satellite)) layers.satellite.addTo(map);
-            } else {
-                if (map.hasLayer(layers.satellite)) map.removeLayer(layers.satellite);
-                if (!map.hasLayer(layers.street)) layers.street.addTo(map);
-            }
-            root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-layer]').forEach((other) => {
-                const active = other === btn;
-                other.classList.toggle('btn-primary', active);
-                other.classList.toggle('btn-outline-secondary', !active);
-            });
         });
     });
 
@@ -338,9 +336,15 @@ function initDashboardRadar(root: HTMLElement): void {
             const satBtn = root.querySelector<HTMLButtonElement>('[data-nf-radar-mode="satellite"]');
             satBtn?.click();
             const target = markerById.get(id);
-            if (target && map) {
-                map.setView([target.lat, target.lng], 16);
+            if (target && engine) {
+                engine.flyToCoords(target.lat, target.lng, 18);
                 target.marker.openPopup();
+                const addr = await engine.resolveAddress(target.lat, target.lng);
+                if (addr) {
+                    engine.showHudAddress(addr);
+                    const el = target.marker.getPopup()?.getElement()?.querySelector('[data-nf-popup-addr]');
+                    if (el) el.textContent = addr.endereco_completo;
+                }
             }
             return;
         }
@@ -357,6 +361,11 @@ function initDashboardRadar(root: HTMLElement): void {
             }
         }
     });
+
+    // Mapa ao Vivo inicia ativo no Radar para acesso imediato às ruas, vielas, becos e comunidades.
+    if (satPane && !satPane.hidden) {
+        ensureMap();
+    }
 
     void loadLive();
     window.setInterval(() => {

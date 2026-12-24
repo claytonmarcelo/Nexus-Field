@@ -332,6 +332,14 @@ Route::middleware(['auth', 'company'])->group(function () {
                 ->middleware(['permission:orders.view', 'throttle:60,1'])
                 ->name('monthly-alerts');
 
+            Route::get('geo/buscar', [GpsController::class, 'geocodeSearch'])
+                ->middleware(['permission:orders.view', 'throttle:60,1'])
+                ->name('geo.search');
+
+            Route::get('geo/reverso', [GpsController::class, 'geocodeReverse'])
+                ->middleware(['permission:orders.view', 'throttle:60,1'])
+                ->name('geo.reverse');
+
             Route::post('localizacao', [GpsController::class, 'localizacao'])
                 ->middleware('throttle:30,1')
                 ->name('localizacao');

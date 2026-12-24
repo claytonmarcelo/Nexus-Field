@@ -23,6 +23,8 @@
         data-nf-gps-url="{{ $rotaCompartilhamento }}"
         data-nf-gps-live="{{ $rotaAoVivo }}"
         data-nf-gps-monthly-url="{{ $rotaAlertasMensais ?? route('gps.monthly-alerts') }}"
+        data-nf-geo-search-url="{{ $rotaGeoBuscar ?? route('gps.geo.search') }}"
+        data-nf-geo-reverse-url="{{ $rotaGeoReverso ?? route('gps.geo.reverse') }}"
         data-nf-gps-msg-url="{{ $rotaMensagem ?? route('field.messages.store') }}"
         data-nf-gps-token="{{ csrf_token() }}"
     >
@@ -76,28 +78,66 @@
 
         <div class="row g-3">
             <div class="col-xl-8">
-                <x-ui.card title="Mapa em tempo real (Todos os funcionários)" subtitle="Atualização automática a cada 15 segundos com trilha completa e desvios.">
-                    <x-slot:tools>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Camada do mapa">
-                            <button type="button" class="btn btn-primary" data-nf-gps-layer="satellite" aria-pressed="true">Satélite</button>
-                            <button type="button" class="btn btn-outline-secondary" data-nf-gps-layer="street" aria-pressed="false">Ruas</button>
+                <x-ui.card title="Mapa em tempo real — Brasil (Ruas, Vielas, Becos &amp; Comunidades)" subtitle="Clique em qualquer ponto ou pesquise um endereço real (RJ, estados vizinhos e todo o Brasil). Atualização automática a cada 15 segundos.">
+                    <div class="nf-map-fullscreen-host"
+                        data-nf-gps-map-host
+                        data-nf-geo-search-url="{{ $rotaGeoBuscar ?? route('gps.geo.search') }}"
+                        data-nf-geo-reverse-url="{{ $rotaGeoReverso ?? route('gps.geo.reverse') }}"
+                    >
+                        <div class="nf-map-search-wrap">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+                                <input type="search"
+                                    class="form-control"
+                                    data-nf-map-search-input
+                                    placeholder="Buscar rua, avenida, viela, beco, bairro, comunidade ou CEP no Brasil…"
+                                    aria-label="Buscar endereço real no Brasil"
+                                    autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary" data-nf-map-search-clear hidden aria-label="Limpar busca">
+                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-primary" data-nf-map-search-btn>Buscar</button>
+                            </div>
+                            <div class="nf-map-search-results" data-nf-map-search-results hidden role="listbox" aria-label="Resultados de endereço"></div>
                         </div>
-                    </x-slot:tools>
 
-                    @if ($tecnicos === [])
-                        <x-ui.state tone="empty" title="Nenhuma equipe cadastrada"
-                            text="Cadastre os funcionários em Técnicos para monitorar posição, bateria e rotas aqui." />
-                    @else
-                        <div id="nf-gps-mapa" class="nf-gps-mapa" role="img"
-                            aria-label="Mapa das rotas dos técnicos de campo"></div>
-                        <p class="nf-gps-legenda mb-0">
-                            <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-                            Posição em tempo real
-                            <i class="fa-solid fa-route" aria-hidden="true"></i>
-                            Rota / desvios percorridos
-                            <span id="nf-gps-total-pontos">{{ $totalRotas }} {{ $totalRotas === 1 ? 'ponto registrado' : 'pontos registrados' }}</span>
-                        </p>
-                    @endif
+                        <div class="nf-map-controls-bar">
+                            <div class="btn-group btn-group-sm nf-map-layer-group" role="group" aria-label="Camada do mapa">
+                                <button type="button" class="btn btn-primary" data-nf-map-layer="hybrid" aria-pressed="true">Híbrido</button>
+                                <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="streets" aria-pressed="false">Ruas &amp; Vielas</button>
+                                <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="satellite" aria-pressed="false">Satélite</button>
+                                <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="clean" aria-pressed="false">Mapa Limpo</button>
+                            </div>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-locate title="Minha localização GPS">
+                                    <i class="fa-solid fa-crosshairs me-1" aria-hidden="true"></i><span>Minha posição</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-fit title="Enquadrar equipe">
+                                    <i class="fa-solid fa-users-viewfinder me-1" aria-hidden="true"></i><span>Equipe</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-wheel aria-pressed="false" title="Ativar zoom com roda do mouse">
+                                    <i class="fa-solid fa-computer-mouse" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-fullscreen aria-pressed="false">
+                                    <i class="fa-solid fa-expand me-1" aria-hidden="true"></i><span>Tela cheia</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="nf-gps-mapa" class="nf-gps-mapa" role="application"
+                            aria-label="Mapa em tempo real das rotas dos técnicos e vias detalhadas do Brasil"></div>
+                        <div class="nf-map-hud" data-nf-map-hud hidden aria-live="polite"></div>
+                    </div>
+
+                    <p class="nf-gps-legenda mb-0 mt-2">
+                        <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                        Posição em tempo real
+                        <i class="fa-solid fa-route" aria-hidden="true"></i>
+                        Rota / desvios percorridos
+                        <i class="fa-solid fa-hand-pointer" aria-hidden="true"></i>
+                        Clique no mapa para inspecionar rua, viela, beco ou comunidade
+                        <span id="nf-gps-total-pontos">{{ $totalRotas }} {{ $totalRotas === 1 ? 'ponto registrado' : 'pontos registrados' }}</span>
+                    </p>
                 </x-ui.card>
 
                 {{-- Painel Técnico de Inspeção do Funcionário Selecionado --}}
@@ -130,7 +170,7 @@
                     @endif
 
                     <ul class="nf-gps-lista" id="nf-gps-lista">
-                        @foreach ($tecnicos as $tecnico)
+                        @forelse ($tecnicos as $tecnico)
                             <li>
                                 <div class="nf-gps-pessoa-wrap{{ ! empty($tecnico['celular_desligado']) ? ' is-alert' : '' }}">
                                     <button type="button" class="nf-gps-pessoa d-flex align-items-center gap-2 text-start" data-nf-gps-foco="{{ $tecnico['id'] }}">
@@ -165,7 +205,12 @@
                                     </button>
                                 </div>
                             </li>
-                        @endforeach
+                        @empty
+                            <li class="py-2">
+                                <x-ui.state tone="empty" title="Nenhuma equipe cadastrada"
+                                    text="Cadastre os funcionários em Técnicos para monitorar posição, bateria e rotas ao lado do mapa em tempo real." />
+                            </li>
+                        @endforelse
                     </ul>
                 </x-ui.card>
             </div>

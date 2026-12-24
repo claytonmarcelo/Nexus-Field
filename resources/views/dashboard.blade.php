@@ -715,20 +715,22 @@
                             @if ($temGps)
                                 data-nf-field-radar
                                 data-nf-live-url="{{ route('gps.live') }}"
+                                data-nf-geo-search-url="{{ route('gps.geo.search') }}"
+                                data-nf-geo-reverse-url="{{ route('gps.geo.reverse') }}"
                                 data-nf-geofence-radius="{{ $raioGeofence ?? 50 }}"
                             @endif
                         >
                             @if ($temGps)
                                 <div class="nf-fr-toolbar">
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualização do radar">
-                                        <button type="button" class="btn btn-primary" data-nf-radar-mode="tactic" aria-pressed="true">Radar Tático</button>
-                                        <button type="button" class="btn btn-outline-secondary" data-nf-radar-mode="satellite" aria-pressed="false">Mapa Satélite</button>
+                                        <button type="button" class="btn btn-primary" data-nf-radar-mode="satellite" aria-pressed="true">Mapa ao Vivo</button>
+                                        <button type="button" class="btn btn-outline-secondary" data-nf-radar-mode="tactic" aria-pressed="false">Radar Tático</button>
                                     </div>
-                                    <span class="small nf-text-muted-2">Geofence: <strong>{{ $raioGeofence ?? 50 }} m</strong></span>
+                                    <span class="small nf-text-muted-2">Geofence: <strong>{{ $raioGeofence ?? 50 }} m</strong> · Brasil</span>
                                 </div>
                             @endif
 
-                            <div class="nf-radar-box" data-nf-radar-pane="tactic" aria-hidden="true">
+                            <div class="nf-radar-box" data-nf-radar-pane="tactic" @if ($temGps) hidden @endif aria-hidden="true">
                                 <div class="nf-radar-hud">
                                     <span class="nf-radar-hud-pill">
                                         <span class="nf-radar-hud-dot"></span>
@@ -780,12 +782,53 @@
                             </div>
 
                             @if ($temGps)
-                                <div data-nf-radar-pane="satellite" hidden>
-                                    <div class="d-flex gap-1 mb-2">
-                                        <button type="button" class="btn btn-sm btn-primary rounded-pill" data-nf-radar-layer="satellite">Satélite</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-radar-layer="street">Ruas</button>
+                                <div class="nf-map-fullscreen-host"
+                                    data-nf-radar-pane="satellite"
+                                    data-nf-geo-search-url="{{ route('gps.geo.search') }}"
+                                    data-nf-geo-reverse-url="{{ route('gps.geo.reverse') }}"
+                                >
+                                    <div class="nf-map-search-wrap">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+                                            <input type="search"
+                                                class="form-control"
+                                                data-nf-map-search-input
+                                                placeholder="Buscar rua, avenida, viela, beco, bairro, comunidade ou CEP no Brasil…"
+                                                aria-label="Buscar endereço real no Brasil"
+                                                autocomplete="off">
+                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-search-clear hidden aria-label="Limpar busca">
+                                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-primary" data-nf-map-search-btn>Buscar</button>
+                                        </div>
+                                        <div class="nf-map-search-results" data-nf-map-search-results hidden role="listbox" aria-label="Resultados de endereço"></div>
                                     </div>
-                                    <div id="nf-dash-radar-map" class="nf-fr-map" role="img" aria-label="Mapa via satélite da equipe em campo"></div>
+
+                                    <div class="nf-map-controls-bar">
+                                        <div class="btn-group btn-group-sm nf-map-layer-group" role="group" aria-label="Camadas cartográficas reais">
+                                            <button type="button" class="btn btn-primary" data-nf-map-layer="hybrid" aria-pressed="true">Híbrido</button>
+                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="streets" aria-pressed="false">Ruas &amp; Vielas</button>
+                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="satellite" aria-pressed="false">Satélite</button>
+                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="clean" aria-pressed="false">Mapa Limpo</button>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-locate title="Minha localização GPS">
+                                                <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-fit title="Enquadrar equipe">
+                                                <i class="fa-solid fa-users-viewfinder" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-wheel aria-pressed="false" title="Ativar zoom com roda do mouse">
+                                                <i class="fa-solid fa-computer-mouse" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-fullscreen aria-pressed="false">
+                                                <i class="fa-solid fa-expand me-1" aria-hidden="true"></i><span>Tela cheia</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div id="nf-dash-radar-map" class="nf-fr-map" role="application" aria-label="Mapa em tempo real de ruas, avenidas, vielas, becos, bairros e comunidades do Brasil"></div>
+                                    <div class="nf-map-hud" data-nf-map-hud hidden aria-live="polite"></div>
                                 </div>
                             @endif
 

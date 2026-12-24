@@ -6,6 +6,7 @@
  */
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { createBrazilMapEngine } from '../utils/brazilMapEngine';
 
 const CORES = ['#16a34a', '#2563eb', '#0891b2', '#7c3aed', '#b45309', '#be123c'];
 const INTERVALO_MINIMO_MS = 30000;
@@ -107,19 +108,30 @@ export function init() {
         ...(pessoa.posicao ? [[pessoa.posicao.lat, pessoa.posicao.lng]] : []),
     ]);
 
-    const mapa = L.map(alvo, { scrollWheelZoom: false })
-        .setView(centros[0] ?? [-15.78, -47.93], centros.length > 0 ? 12 : 4);
+    const mapHost = raiz.querySelector('[data-nf-gps-map-host]');
 
-    const satelliteLayer = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        { attribution: 'Tiles &copy; Esri', maxZoom: 19 },
-    ).addTo(mapa);
+    const enquadrarEquipe = () => {
+        const pts = equipe.flatMap((pessoa) => [
+            ...pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]),
+            ...(pessoa.posicao ? [[pessoa.posicao.lat, pessoa.posicao.lng]] : []),
+        ]);
+        if (pts.length > 0) {
+            engine.map.fitBounds(L.latLngBounds(pts).pad(0.22), { maxZoom: 17 });
+        }
+    };
 
-    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
-        maxZoom: 19,
+    const engine = createBrazilMapEngine({
+        mapElement: alvo,
+        hostElement: mapHost,
+        searchUrl: raiz.dataset.nfGeoSearchUrl || '/gps/geo/buscar',
+        reverseUrl: raiz.dataset.nfGeoReverseUrl || '/gps/geo/reverso',
+        defaultLayer: 'hybrid',
+        initialCenter: centros[0] ?? [-22.9068, -43.1729],
+        initialZoom: centros.length > 0 ? 14 : 12,
+        onFitTeam: enquadrarEquipe,
     });
 
+    const mapa = engine.map;
     const camada = L.layerGroup().addTo(mapa);
     const alvos = new Map();
     const porId = new Map();
@@ -248,6 +260,7 @@ export function init() {
             </div>
             <div class="nf-gps-inspector-grid mt-3">
                 <div><small class="nf-text-muted-2 d-block">Posição atual (satélite)</small><strong class="nf-mono small">${esc(coordsTexto)}</strong></div>
+                <div><small class="nf-text-muted-2 d-block">Endereço real (rua / viela / comunidade)</small><strong class="small" id="nf-gps-inspector-addr">${pessoa.posicao ? 'Consultando endereço real…' : 'Sem coordenadas'}</strong></div>
                 <div><small class="nf-text-muted-2 d-block">Última atualização</small><strong class="nf-mono small">${esc(ultimaLeitura)}</strong></div>
                 <div><small class="nf-text-muted-2 d-block">Bateria do celular</small><strong class="nf-mono small">${esc(batTexto)}</strong></div>
                 <div><small class="nf-text-muted-2 d-block">Ordem atual</small><strong class="small">${pessoa.ordem_atual ? esc(`${pessoa.ordem_atual.numero} — ${pessoa.ordem_atual.cliente}`) : 'Nenhuma ordem ativa'}</strong></div>
@@ -267,6 +280,21 @@ export function init() {
 
         const form = document.getElementById('nf-gps-msg-form');
         const feedback = document.getElementById('nf-gps-msg-feedback');
+
+        if (pessoa.posicao) {
+            const addrEl = document.getElementById('nf-gps-inspector-addr');
+            void engine.resolveAddress(pessoa.posicao.lat, pessoa.posicao.lng).then((addr) => {
+                if (!addr) {
+                    if (addrEl) addrEl.textContent = 'Provedor indisponível no momento';
+                    return;
+                }
+                if (addrEl) {
+                    const viaTag = addr.tipo_via ? `[${addr.tipo_via}] ` : '';
+                    addrEl.textContent = `${viaTag}${addr.endereco_completo}`;
+                }
+                engine.showHudAddress(addr);
+            });
+        }
         form?.addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const txt = document.getElementById('nf-gps-msg-text');
@@ -423,26 +451,6 @@ export function init() {
 
     renderizarEquipe(equipe);
 
-    // Alternador Satélite / Ruas
-    raiz.querySelectorAll('[data-nf-gps-layer]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const tipo = btn.dataset.nfGpsLayer;
-            if (tipo === 'satellite') {
-                if (mapa.hasLayer(streetLayer)) mapa.removeLayer(streetLayer);
-                if (!mapa.hasLayer(satelliteLayer)) satelliteLayer.addTo(mapa);
-            } else {
-                if (mapa.hasLayer(satelliteLayer)) mapa.removeLayer(satelliteLayer);
-                if (!mapa.hasLayer(streetLayer)) streetLayer.addTo(mapa);
-            }
-            raiz.querySelectorAll('[data-nf-gps-layer]').forEach((other) => {
-                const active = other === btn;
-                other.classList.toggle('btn-primary', active);
-                other.classList.toggle('btn-outline-secondary', !active);
-                other.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-        });
-    });
-
     // Atualização automática a cada 15s para a empresa acompanhar em tempo real.
     const urlAoVivo = raiz.dataset.nfGpsLive;
     if (urlAoVivo) {
@@ -481,7 +489,7 @@ export function init() {
         }
         const alvoPessoa = alvos.get(id);
         if (alvoPessoa) {
-            mapa.setView([alvoPessoa.posicao.lat, alvoPessoa.posicao.lng], 15);
+            engine.flyToCoords(alvoPessoa.posicao.lat, alvoPessoa.posicao.lng, 18);
             alvoPessoa.marcador.openPopup();
         }
     });

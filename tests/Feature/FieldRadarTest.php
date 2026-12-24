@@ -12,6 +12,7 @@ use App\Models\Technician;
 use App\Models\TechnicianLocation;
 use App\Support\SettingsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\CreatesFixtures;
 use Tests\TestCase;
 
@@ -448,6 +449,159 @@ class FieldRadarTest extends TestCase
                 'justification' => 'Admin não é o técnico do alerta',
             ])
             ->assertForbidden();
+    }
+
+    public function test_busca_e_geocodificacao_reversa_brasil_com_viacep_e_fallback_photon(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('radar-geo-br');
+        $admin = $this->makeUser('administrator', $empresa, 'admin-geobr@test.local');
+
+        Http::fake([
+            'https://nominatim.openstreetmap.org/search*' => Http::sequence()
+                ->push([
+                    [
+                        'lat' => '-22.988123',
+                        'lon' => '-43.248456',
+                        'category' => 'highway',
+                        'type' => 'footway',
+                        'name' => 'Viela da Paz',
+                        'display_name' => 'Viela da Paz, Rocinha, Zona Sul, Rio de Janeiro, RJ, 22451-263, Brasil',
+                        'boundingbox' => ['-22.989', '-22.987', '-43.249', '-43.247'],
+                        'address' => [
+                            'footway' => 'Viela da Paz',
+                            'quarter' => 'Rocinha',
+                            'suburb' => 'São Conrado',
+                            'city' => 'Rio de Janeiro',
+                            'state' => 'Rio de Janeiro',
+                            'ISO3166-2-lvl4' => 'BR-RJ',
+                            'postcode' => '22451-263',
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    [
+                        'lat' => '-22.987500',
+                        'lon' => '-43.248100',
+                        'category' => 'highway',
+                        'type' => 'residential',
+                        'name' => 'Estrada da Gávea',
+                        'display_name' => 'Estrada da Gávea, Rocinha, Rio de Janeiro, RJ, 22451-263, Brasil',
+                        'address' => [
+                            'road' => 'Estrada da Gávea',
+                            'suburb' => 'Rocinha',
+                            'city' => 'Rio de Janeiro',
+                            'state' => 'Rio de Janeiro',
+                            'ISO3166-2-lvl4' => 'BR-RJ',
+                            'postcode' => '22451-263',
+                        ],
+                    ],
+                ], 200)
+                ->push([], 503),
+            'https://viacep.com.br/ws/22451263/json/' => Http::response([
+                'cep' => '22451-263',
+                'logradouro' => 'Estrada da Gávea',
+                'bairro' => 'Rocinha',
+                'localidade' => 'Rio de Janeiro',
+                'uf' => 'RJ',
+            ], 200),
+            'https://photon.komoot.io/api*' => Http::response([
+                'features' => [
+                    [
+                        'geometry' => ['coordinates' => [-43.2472, -22.9888]],
+                        'properties' => [
+                            'name' => 'Beco do Carmo',
+                            'osm_key' => 'highway',
+                            'osm_value' => 'alley',
+                            'locality' => 'Rocinha',
+                            'district' => 'São Conrado',
+                            'city' => 'Rio de Janeiro',
+                            'state' => 'Rio de Janeiro',
+                            'countrycode' => 'BR',
+                            'postcode' => '22451-263',
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://nominatim.openstreetmap.org/reverse*' => Http::response([
+                'lat' => '-22.988123',
+                'lon' => '-43.248456',
+                'category' => 'highway',
+                'type' => 'alley',
+                'display_name' => 'Beco da União, Rocinha, Rio de Janeiro, RJ, 22451-263, Brasil',
+                'address' => [
+                    'alley' => 'Beco da União',
+                    'house_number' => '18',
+                    'quarter' => 'Rocinha',
+                    'suburb' => 'São Conrado',
+                    'city' => 'Rio de Janeiro',
+                    'state' => 'Rio de Janeiro',
+                    'ISO3166-2-lvl4' => 'BR-RJ',
+                    'postcode' => '22451-263',
+                ],
+            ], 200),
+        ]);
+
+        // 1. Busca de viela/comunidade no RJ
+        $this->actingAs($admin)->getJson(route('gps.geo.search', ['q' => 'Viela da Paz Rocinha']))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('resultados.0.tipo_via', 'Viela / Passagem')
+            ->assertJsonPath('resultados.0.sub_bairro', 'Rocinha')
+            ->assertJsonPath('resultados.0.cidade', 'Rio de Janeiro')
+            ->assertJsonPath('resultados.0.uf', 'RJ')
+            ->assertJsonPath('resultados.0.fonte', 'OpenStreetMap Brasil')
+            ->assertJsonPath('resultados.0.street_view_url', 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-22.988123,-43.248456');
+
+        // 2. Busca por CEP brasileiro via ViaCEP + Nominatim
+        $this->actingAs($admin)->getJson(route('gps.geo.search', ['q' => '22451-263']))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('resultados.0.cep', '22451-263')
+            ->assertJsonPath('resultados.0.fonte', 'ViaCEP + OpenStreetMap');
+
+        // 3. Fallback automático para Photon quando Nominatim retorna 503
+        $this->actingAs($admin)->getJson(route('gps.geo.search', ['q' => 'Beco do Carmo RJ']))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('resultados.0.tipo_via', 'Beco / Servidão')
+            ->assertJsonPath('resultados.0.fonte', 'Photon OSM Brasil');
+
+        // 4. Geocodificação reversa (zoom 18) para clique livre no mapa
+        $this->actingAs($admin)->getJson(route('gps.geo.reverse', ['lat' => -22.988123, 'lng' => -43.248456]))
+            ->assertOk()
+            ->assertJsonPath('disponivel', true)
+            ->assertJsonPath('logradouro', 'Beco da União')
+            ->assertJsonPath('tipo_via', 'Beco / Servidão')
+            ->assertJsonPath('numero', '18')
+            ->assertJsonPath('sub_bairro', 'Rocinha')
+            ->assertJsonPath('uf', 'RJ');
+
+        // 5. Validações e renderização das 4 camadas no /gps (inclusive com 0 técnicos) e /dashboard
+        $this->actingAs($admin)->getJson(route('gps.geo.search', ['q' => 'a']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['q']);
+
+        $this->actingAs($admin)->getJson(route('gps.geo.reverse', ['lat' => 95, 'lng' => -200]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['lat', 'lng']);
+
+        $this->actingAs($admin)->get(route('gps.index'))
+            ->assertOk()
+            ->assertSee('id="nf-gps-mapa"', false)
+            ->assertSee('Ruas &amp; Vielas', false)
+            ->assertSee('Híbrido', false)
+            ->assertSee('data-nf-geo-search-url', false)
+            ->assertSee('data-nf-geo-reverse-url', false);
+
+        $this->actingAs($admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Mapa ao Vivo', false)
+            ->assertSee('Ruas &amp; Vielas', false)
+            ->assertSee('data-nf-geo-search-url', false);
+
+        $this->post(route('logout'));
+        $this->get(route('gps.geo.search', ['q' => 'Copacabana']))->assertRedirect(route('login'));
     }
 
     private function ordem(
