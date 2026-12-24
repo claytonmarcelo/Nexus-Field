@@ -31,7 +31,11 @@ class CmsSiteContentTest extends TestCase
     {
         $this->get(route('welcome'))->assertOk()
             ->assertSee('Gestão de campo sem planilhas paralelas')
-            ->assertSee('© 2026 NEXUS-FIELD');
+            ->assertSee('© 2026 NEXUS-FIELD')
+            ->assertSee('href="#topo"', false)
+            ->assertSee('href="#modulos"', false)
+            ->assertSee('href="#planos"', false)
+            ->assertSee('href="#governanca"', false);
         $this->get(route('login'))->assertOk()->assertSee('Bem-vindo de volta');
         $this->get(route('plans.index'))->assertOk()
             ->assertSee('Capacidade alinhada à sua operação');

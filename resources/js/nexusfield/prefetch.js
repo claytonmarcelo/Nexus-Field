@@ -56,7 +56,7 @@ export function init() {
         return;
     }
 
-    const seletor = '.sidebar-menu a.nav-link, .nf-quick-actions a';
+    const seletor = '.sidebar-menu a.nav-link, .nf-quick-actions a, .nf-public-nav a, .nf-public-header-actions a';
 
     document.addEventListener('pointerenter', (event) => {
         const link = event.target?.closest?.(seletor);
