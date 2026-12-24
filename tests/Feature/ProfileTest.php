@@ -6,6 +6,8 @@ use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Technician;
+use App\Support\CryptoVault;
+use App\Support\Totp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -260,6 +262,64 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertSee('Meu perfil')
             ->assertSee(route('profile.show'), false);
+    }
+
+    public function test_fluxo_completo_2fa_persiste_segredo_e_controles_de_perfil_estao_ativos(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('alfa');
+        $conta = $this->makeUser('employee', $empresa, '2fa-perfil@test.local');
+
+        // IDs únicos de senha e controles de Aparência / Sino presentes na tela
+        $this->actingAs($conta)
+            ->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('id="perfil-password-senha"', false)
+            ->assertSee('id="perfil-2fa-enable-senha"', false)
+            ->assertSee('data-nf-theme-set="light"', false)
+            ->assertSee('data-nf-theme-set="dark"', false)
+            ->assertSee('data-nf-theme-set="system"', false)
+            ->assertSee('data-nf-bell-sound-toggle', false);
+
+        // 1) Inicia ativação 2FA
+        $this->actingAs($conta)
+            ->post(route('profile.two-factor.enable'), ['senha_atual' => self::SENHA])
+            ->assertRedirect(route('profile.show'));
+
+        $conta->refresh();
+        $this->assertNotNull($conta->two_factor_secret);
+        $secret = CryptoVault::decrypt((string) $conta->two_factor_secret);
+
+        // 2) Ao recarregar /perfil sem sessão flash, o segredo pendente continua visível
+        $this->actingAs($conta)
+            ->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee($secret, false)
+            ->assertSee('data-nf-copy-target="#nf-2fa-secret"', false)
+            ->assertSee(route('profile.two-factor.cancel'), false);
+
+        // 3) Cancela configuração pendente
+        $this->actingAs($conta)
+            ->post(route('profile.two-factor.cancel'))
+            ->assertRedirect(route('profile.show'));
+        $this->assertNull($conta->fresh()->two_factor_secret);
+
+        // 4) Ativa novamente e confirma com código TOTP válido
+        $this->actingAs($conta)
+            ->post(route('profile.two-factor.enable'), ['senha_atual' => self::SENHA])
+            ->assertRedirect(route('profile.show'));
+        $secretNovo = CryptoVault::decrypt((string) $conta->fresh()->two_factor_secret);
+
+        $this->actingAs($conta)
+            ->post(route('profile.two-factor.confirm'), ['code' => Totp::codeAt($secretNovo)])
+            ->assertRedirect(route('profile.show'));
+        $this->assertTrue($conta->fresh()->hasTwoFactorEnabled());
+
+        // 5) Desativa 2FA com senha atual
+        $this->actingAs($conta)
+            ->delete(route('profile.two-factor.disable'), ['senha_atual' => self::SENHA])
+            ->assertRedirect(route('profile.show'));
+        $this->assertFalse($conta->fresh()->hasTwoFactorEnabled());
     }
 
     private function janela(Company $empresa, Technician $tecnico, string $titulo): Appointment

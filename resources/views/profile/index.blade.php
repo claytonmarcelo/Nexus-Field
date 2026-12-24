@@ -32,7 +32,7 @@
         </div>
     </div>
 
-    <div class="row g-3">
+    <div class="row g-4" data-nf-profile-page>
         <div class="col-12 col-xl-7">
             <x-ui.card title="Como você se apresenta" subtitle="Nome e telefone: o que o time e o cliente leem de você.">
                 <form method="POST" action="{{ route('profile.update') }}" data-nf-guard novalidate>
@@ -40,10 +40,10 @@
                     @method('PUT')
 
                     <div class="nf-form-grade">
-                        <x-ui.input label="Nome" name="name" :value="$conta->name" required
+                        <x-ui.input label="Nome" name="name" id="perfil-nome" :value="$conta->name" required
                             placeholder="Como você quer aparecer" autocomplete="name" />
 
-                        <x-ui.input label="Telefone" name="phone" :value="$conta->phone" inputmode="tel"
+                        <x-ui.input label="Telefone" name="phone" id="perfil-telefone" :value="$conta->phone" inputmode="tel"
                             placeholder="(11) 4000-0000" autocomplete="tel"
                             hint="O número que a empresa liga para você. Fica vazio se você apagar." />
                     </div>
@@ -61,7 +61,7 @@
             </x-ui.card>
 
             <x-ui.card title="Chave de acesso" subtitle="O e-mail é o que se digita no login: mexer nele exige a senha atual."
-                class="mt-3">
+                class="mt-4">
                 @if ($raiz)
                     <x-ui.state tone="denied" title="A raiz não troca de chave"
                         text="Esta é a identidade administrativa do sistema. O e-mail dela é a última porta, e a guarda que impede a troca mora no modelo, não na tela: nem o administrador consegue por aqui." />
@@ -71,10 +71,10 @@
                         @method('PUT')
 
                         <div class="nf-form-grade">
-                            <x-ui.input label="E-mail atual" name="email" type="email" :value="$conta->email" required
+                            <x-ui.input label="E-mail atual" name="email" id="perfil-email" type="email" :value="$conta->email" required
                                 autocomplete="username" hint="É ele que abre a porta a partir da troca." />
 
-                            <x-ui.input label="Senha atual" name="senha_atual" type="password" required
+                            <x-ui.input label="Senha atual" name="senha_atual" id="perfil-email-senha" type="password" required
                                 autocomplete="current-password" hint="Prova de que quem está aqui é você." />
                         </div>
 
@@ -88,19 +88,19 @@
             </x-ui.card>
 
             <x-ui.card title="Senha" subtitle="Renovar a senha fecha as outras sessões da conta na mesma hora."
-                class="mt-3">
+                class="mt-4">
                 <form method="POST" action="{{ route('profile.password') }}" data-nf-guard novalidate>
                     @csrf
                     @method('PUT')
 
                     <div class="nf-form-grade">
-                        <x-ui.input label="Senha atual" name="senha_atual" type="password" required
+                        <x-ui.input label="Senha atual" name="senha_atual" id="perfil-password-senha" type="password" required
                             autocomplete="current-password" />
 
-                        <x-ui.input label="Senha nova" name="password" type="password" required
+                        <x-ui.input label="Senha nova" name="password" id="perfil-password-nova" type="password" required
                             autocomplete="new-password" hint="Mínimo de 10 caracteres, com letras e números." />
 
-                        <x-ui.input label="Repita a senha nova" name="password_confirmation" type="password" required
+                        <x-ui.input label="Repita a senha nova" name="password_confirmation" id="perfil-password-confirm" type="password" required
                             autocomplete="new-password" />
                     </div>
 
@@ -118,7 +118,7 @@
 
             <x-ui.card title="Autenticação em dois fatores (2FA)"
                 subtitle="Proteja sua conta com código temporário (TOTP) compatível com Google Authenticator, Authy e 1Password."
-                class="mt-3">
+                class="mt-4">
                 @if (($raiz || $conta->isAdministrator()) && ! $conta->hasTwoFactorEnabled())
                     <x-ui.state tone="denied" title="Recomendado para contas administrativas"
                         text="Sua conta possui privilégios administrativos. Ative o 2FA abaixo para proteger o acesso mesmo em caso de vazamento de senha." />
@@ -137,7 +137,7 @@
                         @method('DELETE')
 
                         <div class="nf-form-grade">
-                            <x-ui.input label="Senha atual para desativar" name="senha_atual" type="password" required
+                            <x-ui.input label="Senha atual para desativar" name="senha_atual" id="perfil-2fa-disable-senha" type="password" required
                                 autocomplete="current-password" />
                         </div>
 
@@ -148,22 +148,39 @@
                         </div>
                     </form>
                 @else
-                    @if (session('two_factor_setup_secret'))
-                        <div class="mb-3 p-3 rounded border">
-                            <p class="fw-semibold mb-1">1. Cadastre esta chave no seu aplicativo autenticador:</p>
-                            <p class="nf-mono small mb-2 user-select-all">{{ session('two_factor_setup_secret') }}</p>
+                    @php
+                        $segredoPendente = $twoFactorPendingSecret ?? session('two_factor_setup_secret');
+                        $codigosPendentes = ! empty($twoFactorPendingRecoveryCodes)
+                            ? $twoFactorPendingRecoveryCodes
+                            : (is_array(session('two_factor_recovery_codes')) ? session('two_factor_recovery_codes') : []);
+                    @endphp
 
-                            @if (is_array(session('two_factor_recovery_codes')))
-                                <p class="fw-semibold mb-1 mt-3">Códigos de recuperação (guarde em local seguro):</p>
-                                <p class="nf-mono small mb-0">{{ implode(' · ', session('two_factor_recovery_codes')) }}</p>
+                    @if ($segredoPendente)
+                        <div class="mb-3 p-3 rounded border">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                <p class="fw-semibold mb-0">1. Cadastre esta chave no seu aplicativo autenticador:</p>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-nf-copy-target="#nf-2fa-secret">
+                                    <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copiar chave
+                                </button>
+                            </div>
+                            <p class="nf-mono small mb-2 user-select-all" id="nf-2fa-secret">{{ $segredoPendente }}</p>
+
+                            @if ($codigosPendentes !== [])
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-1">
+                                    <p class="fw-semibold mb-0">Códigos de recuperação (guarde em local seguro):</p>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-nf-copy-target="#nf-2fa-recovery">
+                                        <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copiar códigos
+                                    </button>
+                                </div>
+                                <p class="nf-mono small mb-0 user-select-all" id="nf-2fa-recovery">{{ implode(' · ', $codigosPendentes) }}</p>
                             @endif
                         </div>
 
                         <form method="POST" action="{{ route('profile.two-factor.confirm') }}" data-nf-guard novalidate>
                             @csrf
                             <div class="nf-form-grade">
-                                <x-ui.input label="2. Código de 6 dígitos gerado pelo aplicativo" name="code" type="text"
-                                    required autocomplete="one-time-code" placeholder="000000" />
+                                <x-ui.input label="2. Código de 6 dígitos gerado pelo aplicativo" name="code" id="perfil-2fa-code" type="text"
+                                    required inputmode="numeric" autocomplete="one-time-code" placeholder="000000" />
                             </div>
 
                             <div class="nf-form-acoes">
@@ -172,11 +189,18 @@
                                 </x-ui.button>
                             </div>
                         </form>
+
+                        <form method="POST" action="{{ route('profile.two-factor.cancel') }}" class="mt-2" data-nf-guard novalidate>
+                            @csrf
+                            <x-ui.button type="submit" variant="ghost" size="sm" icon="fa-solid fa-xmark">
+                                Cancelar configuração
+                            </x-ui.button>
+                        </form>
                     @else
                         <form method="POST" action="{{ route('profile.two-factor.enable') }}" data-nf-guard novalidate>
                             @csrf
                             <div class="nf-form-grade">
-                                <x-ui.input label="Confirme sua senha atual" name="senha_atual" type="password" required
+                                <x-ui.input label="Confirme sua senha atual" name="senha_atual" id="perfil-2fa-enable-senha" type="password" required
                                     autocomplete="current-password" />
                             </div>
 
@@ -206,7 +230,23 @@
                     </div>
                     <div>
                         <dt>Plano</dt>
-                        <dd>{{ $conta->company?->plan?->name ?? Formatters::TIME_NULL }}</dd>
+                        <dd>
+                            @if (Route::has('billing.index'))
+                                <a href="{{ route('billing.index') }}">{{ $conta->company?->plan?->name ?? Formatters::TIME_NULL }}</a>
+                            @else
+                                {{ $conta->company?->plan?->name ?? Formatters::TIME_NULL }}
+                            @endif
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>2FA</dt>
+                        <dd>
+                            @if ($conta->hasTwoFactorEnabled())
+                                <span class="nf-status nf-status-done">Ativo</span>
+                            @else
+                                <span class="nf-status nf-status-waiting">Inativo</span>
+                            @endif
+                        </dd>
                     </div>
                     <div>
                         <dt>Papéis</dt>
@@ -234,21 +274,33 @@
             </x-ui.card>
 
             <x-ui.card title="Aparência" subtitle="A chave global mora no cabeçalho; aqui ela aparece de novo, grande."
-                class="mt-3">
+                class="mt-4">
                 <p class="nf-text-muted-2">
                     Dia claro ou noite bonita: a escolha é sua, fica guardada neste navegador e vale para todas as
                     telas da casa — painel, fichas, calendário e relatórios.
                 </p>
 
-                <div class="d-flex align-items-center gap-3">
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
                     <x-ui.theme-toggle />
-                    <span class="nf-mono small nf-text-muted-2">clique para virar a chave</span>
+                    <span class="nf-mono small nf-text-muted-2" data-nf-theme-label>clique para virar a chave</span>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2" role="group" aria-label="Selecionar tema da interface">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-nf-theme-set="light" aria-pressed="false">
+                        <i class="fa-solid fa-sun me-1" aria-hidden="true"></i>Claro
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-nf-theme-set="dark" aria-pressed="false">
+                        <i class="fa-solid fa-moon me-1" aria-hidden="true"></i>Escuro
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-nf-theme-set="system" aria-pressed="false">
+                        <i class="fa-solid fa-desktop me-1" aria-hidden="true"></i>Sistema
+                    </button>
                 </div>
             </x-ui.card>
 
             @if ($conta->technician)
                 <x-ui.card title="Suas próximas janelas" subtitle="A mesma agenda que o calendário mostra, na sua mão."
-                    class="mt-3">
+                    class="mt-4">
                     @if ($janelas->isEmpty())
                         <x-ui.state tone="empty" title="Escala livre"
                             text="Nenhuma janela marcada para você a partir de agora. O calendário é o lugar de ver o que já passou." />
@@ -284,7 +336,7 @@
 
             @if ($conta->client || $conta->technician)
                 <x-ui.card title="Onde mais esta conta existe" subtitle="Vínculos de ficha: cada um tem sua própria tela."
-                    class="mt-3">
+                    class="mt-4">
                     <ul class="nf-fact-list mb-0">
                         @if ($conta->technician)
                             <li>
@@ -316,15 +368,57 @@
             @endif
 
             @if ($temBandeja)
-                <x-ui.card title="Sino" subtitle="O que já foi dito a você, e o que ainda espera leitura." class="mt-3">
-                    <p class="nf-text-muted-2">
-                        {{ \App\Models\Notification::query()->where('user_id', $conta->id)->unread()->count() }}
+                @php
+                    $totalNaoLidas = isset($notificacoesNaoLidas)
+                        ? (int) $notificacoesNaoLidas
+                        : \App\Models\Notification::query()->where('user_id', $conta->id)->unread()->count();
+                @endphp
+                <x-ui.card title="Sino" subtitle="O que já foi dito a você, e o que ainda espera leitura." class="mt-4">
+                    <p class="nf-text-muted-2 mb-3">
+                        <strong class="nf-mono">{{ $totalNaoLidas }}</strong>
                         aviso(s) pendente(s) na sua bandeja.
                     </p>
 
-                    <x-ui.button variant="ghost" size="sm" :href="route('notifications.index')" icon="fa-regular fa-bell">
-                        Abrir o centro de notificações
-                    </x-ui.button>
+                    @if (isset($ultimosAvisos) && $ultimosAvisos->isNotEmpty())
+                        <ul class="nf-itens mb-3">
+                            @foreach ($ultimosAvisos as $aviso)
+                                <li class="nf-item-linha">
+                                    <p class="mb-0 fw-semibold small">{{ $aviso->title }}</p>
+                                    <small class="nf-text-muted-2 nf-mono">{{ Formatters::dateTime($aviso->created_at) }}</small>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <x-ui.button variant="ghost" size="sm" :href="route('notifications.index')" icon="fa-regular fa-bell">
+                            Abrir o centro de notificações
+                        </x-ui.button>
+
+                        @if ($totalNaoLidas > 0)
+                            <form method="POST" action="{{ route('notifications.mark-all') }}" class="m-0" data-nf-guard>
+                                @csrf
+                                @method('PATCH')
+                                <x-ui.button type="submit" variant="soft-primary" size="sm" icon="fa-solid fa-check-double">
+                                    Marcar todas como lidas
+                                </x-ui.button>
+                            </form>
+                        @endif
+                    </div>
+
+                    <div class="pt-3 border-top">
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-nf-bell-sound-toggle aria-pressed="true">
+                                <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i>Som de aviso: Ativo
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-nf-bell-sound-test>
+                                <i class="fa-solid fa-bell me-1" aria-hidden="true"></i>Testar sino
+                            </button>
+                        </div>
+                        <p class="small nf-text-muted-2 mb-0" data-nf-bell-sound-status role="status" aria-live="polite">
+                            Avisos sonoros ativados neste navegador.
+                        </p>
+                    </div>
                 </x-ui.card>
             @endif
         </div>

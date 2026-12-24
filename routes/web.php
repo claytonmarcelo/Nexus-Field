@@ -204,6 +204,7 @@ Route::middleware(['auth', 'company'])->group(function () {
         Route::put('senha', [ProfileController::class, 'password'])->name('password');
         Route::post('2fa/ativar', [TwoFactorController::class, 'enable'])->middleware('throttle:5,1')->name('two-factor.enable');
         Route::post('2fa/confirmar', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
+        Route::post('2fa/cancelar', [TwoFactorController::class, 'cancel'])->middleware('throttle:10,1')->name('two-factor.cancel');
         Route::delete('2fa', [TwoFactorController::class, 'disable'])->middleware('throttle:5,1')->name('two-factor.disable');
     });
 

@@ -13,7 +13,7 @@
     subtitle="Instale o NEXUS-FIELD no celular, use o mesmo login e transmita sua rota GPS em tempo real para a empresa."
     :trilha="['Operação' => null, 'Aplicativo de Campo' => null]"
 >
-    <div class="row g-3"
+    <div class="row g-4"
         data-nf-field-app
         data-nf-company-id="{{ $companyId ?? '' }}"
         data-nf-token="{{ csrf_token() }}"
@@ -54,7 +54,7 @@
 
             <x-ui.card title="Rastreamento GPS &amp; Buffer Offline"
                 subtitle="Envia automaticamente coordenadas, bateria e desvios; armazena localmente se ficar sem sinal."
-                class="mt-3">
+                class="mt-4">
                 @if ($tecnico === null)
                     <x-ui.state tone="no-results" title="Conta sem ficha de técnico vinculada"
                         text="Para transmitir localização GPS em tempo real pelo celular, vincule esta conta a um técnico em Cadastros › Técnicos." />
@@ -116,7 +116,7 @@
             @if ($tecnico !== null)
                 <x-ui.card title="Sequência de rota &amp; comprovação (Geofence {{ $raioGeofence ?? 50 }} m)"
                     subtitle="A próxima parada só libera após finalizar a anterior com 2 fotos pela câmera integrada (galeria bloqueada)."
-                    class="mb-3">
+                    class="mb-4">
                     <div class="d-grid gap-2" id="nf-field-stops-list"></div>
                 </x-ui.card>
             @endif
@@ -174,7 +174,7 @@
 
             <x-ui.card title="Comunicação com a Central &amp; Ocorrências"
                 subtitle="Envie relatos e receba alertas de verificação da empresa. Se estiver sem sinal, salvamos localmente e enviamos ao reconectar."
-                class="mt-3">
+                class="mt-4">
                 <form id="nf-field-msg-form" class="mb-3">
                     <div class="row g-2 mb-2">
                         <div class="col-12 col-sm-5">
@@ -222,7 +222,7 @@
 
             <x-ui.card title="Monitoramento Rigoroso &amp; Garantia Mensal ({{ $garantia['mes_label'] }})"
                 subtitle="Avisos de saída de rota com bateria ≤ {{ $alertaConfig['limite_bateria'] ?? 30 }}% ficam gravados o mês inteiro como garantia sua e da empresa."
-                class="mt-3" id="monitoramento-mensal">
+                class="mt-4" id="monitoramento-mensal">
                 <div class="nf-fr-alert-rules mb-3">
                     <span class="nf-gps-state-pill is-offline">Bateria ≤ {{ $alertaConfig['limite_bateria'] ?? 30 }}%</span>
                     <span class="nf-fr-rule-pill">Fora de rota &gt; {{ $alertaConfig['tolerancia_metros'] ?? 250 }} m</span>

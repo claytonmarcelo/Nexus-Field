@@ -243,6 +243,7 @@ class SecurityHardeningTest extends TestCase
             'profile.password',
             'profile.two-factor.enable',
             'profile.two-factor.confirm',
+            'profile.two-factor.cancel',
             'profile.two-factor.disable',
             'billing.index',
             'billing.checkout',

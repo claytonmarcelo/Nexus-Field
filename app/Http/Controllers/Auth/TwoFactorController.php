@@ -118,6 +118,9 @@ class TwoFactorController extends Controller
     {
         $request->validate([
             'senha_atual' => ['required', 'current_password'],
+        ], [
+            'senha_atual.required' => 'Informe sua senha atual para gerar a chave 2FA.',
+            'senha_atual.current_password' => 'A senha atual não confere.',
         ]);
 
         $user = $request->user();
@@ -165,10 +168,29 @@ class TwoFactorController extends Controller
         return redirect()->route('profile.show')->with('status', 'Autenticação em dois fatores (2FA) ativada com sucesso.');
     }
 
+    public function cancel(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $user->hasTwoFactorEnabled()) {
+            $user->forceFill([
+                'two_factor_secret' => null,
+                'two_factor_recovery_codes' => null,
+                'two_factor_confirmed_at' => null,
+            ])->save();
+        }
+
+        return redirect()->route('profile.show')
+            ->with('status', 'Configuração pendente do 2FA cancelada.');
+    }
+
     public function disable(Request $request): RedirectResponse
     {
         $request->validate([
             'senha_atual' => ['required', 'current_password'],
+        ], [
+            'senha_atual.required' => 'Informe sua senha atual para desativar o 2FA.',
+            'senha_atual.current_password' => 'A senha atual não confere.',
         ]);
 
         $user = $request->user();

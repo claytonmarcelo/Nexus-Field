@@ -105,7 +105,7 @@
         />
     </section>
 
-    <x-ui.card title="Histórico de pagamentos" subtitle="Pedidos de assinatura e confirmações registradas nesta empresa.">
+    <x-ui.card title="Histórico de pagamentos" subtitle="Pedidos de assinatura e confirmações registradas nesta empresa." class="mt-4">
         @if ($pagamentos->isEmpty())
             <x-ui.state
                 tone="empty"

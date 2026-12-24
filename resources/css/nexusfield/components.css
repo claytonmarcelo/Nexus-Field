@@ -575,9 +575,11 @@
 .nf-content .card + .row,
 .nf-content .row + .card,
 .nf-content .row + .row,
+.nf-content .nf-dashboard-section + .card,
+.nf-content .nf-dashboard-section + .row,
 .nf-content .nf-list-head + .card,
 .nf-content .nf-list-head + .row {
-    margin-top: 1.15rem;
+    margin-top: 1.25rem;
 }
 
 .nf-list-acoes .btn,

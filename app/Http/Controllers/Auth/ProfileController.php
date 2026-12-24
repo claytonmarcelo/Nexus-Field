@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ValidateSessionVersion;
 use App\Models\Appointment;
+use App\Models\Notification;
 use App\Models\User;
 use App\Support\Auditor;
+use App\Support\CryptoVault;
 use App\Support\SecurityLogger;
+use App\Support\Totp;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,11 +38,43 @@ class ProfileController extends Controller
 {
     public function show(Request $request): View
     {
-        $conta = $request->user();
+        $conta = $request->user()->load(['roles', 'company.plan', 'client', 'technician.teams']);
+
+        $twoFactorPendingSecret = session('two_factor_setup_secret');
+        $twoFactorPendingRecoveryCodes = session('two_factor_recovery_codes');
+        $twoFactorPendingUri = session('two_factor_setup_uri');
+
+        if (! $conta->hasTwoFactorEnabled() && blank($twoFactorPendingSecret) && filled($conta->two_factor_secret)) {
+            try {
+                $twoFactorPendingSecret = CryptoVault::decrypt((string) $conta->two_factor_secret);
+                $twoFactorPendingUri = Totp::otpAuthUri($conta->email, $twoFactorPendingSecret);
+                if (filled($conta->two_factor_recovery_codes)) {
+                    $decodedCodes = json_decode(CryptoVault::decrypt((string) $conta->two_factor_recovery_codes), true);
+                    if (is_array($decodedCodes)) {
+                        $twoFactorPendingRecoveryCodes = $decodedCodes;
+                    }
+                }
+            } catch (\Throwable) {
+                $twoFactorPendingSecret = null;
+                $twoFactorPendingRecoveryCodes = null;
+                $twoFactorPendingUri = null;
+            }
+        }
+
+        $notificacoesQuery = Notification::query()->where('user_id', $conta->id)->unread();
+        $notificacoesNaoLidas = (clone $notificacoesQuery)->count();
+        $ultimosAvisos = $conta->hasPermission('notifications.view')
+            ? (clone $notificacoesQuery)->latest()->limit(3)->get()
+            : Collection::make();
 
         return view('profile.index', [
-            'conta' => $conta->load(['roles', 'company.plan', 'client', 'technician.teams']),
+            'conta' => $conta,
             'janelas' => $this->proximasJanelas($conta),
+            'twoFactorPendingSecret' => is_string($twoFactorPendingSecret) ? $twoFactorPendingSecret : null,
+            'twoFactorPendingRecoveryCodes' => is_array($twoFactorPendingRecoveryCodes) ? $twoFactorPendingRecoveryCodes : [],
+            'twoFactorPendingUri' => is_string($twoFactorPendingUri) ? $twoFactorPendingUri : null,
+            'notificacoesNaoLidas' => $notificacoesNaoLidas,
+            'ultimosAvisos' => $ultimosAvisos,
         ]);
     }
 
@@ -143,7 +178,9 @@ class ProfileController extends Controller
             'senha_atual' => ['required', 'current_password'],
             'password' => ['required', 'confirmed', 'different:senha_atual', Password::min(10)->letters()->numbers()],
         ], [
+            'senha_atual.required' => 'Informe sua senha atual.',
             'senha_atual.current_password' => 'A senha atual não confere.',
+            'password.confirmed' => 'A confirmação da nova senha não confere.',
             'password.different' => 'A senha nova precisa ser diferente da atual.',
             'password.min' => 'A senha nova precisa de pelo menos 10 caracteres.',
         ]);

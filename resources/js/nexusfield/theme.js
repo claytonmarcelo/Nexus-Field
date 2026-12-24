@@ -53,11 +53,45 @@ function syncBrowserBar(mode) {
     }
 }
 
+function readPreference() {
+    const stored = window.localStorage?.getItem(STORAGE_KEY);
+    if (MODES.has(stored)) {
+        return stored;
+    }
+    const cookie = readCookie();
+    if (MODES.has(cookie)) {
+        return cookie;
+    }
+    return 'system';
+}
+
+function clearPreference() {
+    window.localStorage?.removeItem(STORAGE_KEY);
+    document.cookie = `${COOKIE_NAME}=; Max-Age=0; Path=/; SameSite=Lax`;
+}
+
 // A pílula mostra o tema atual pelo CSS, mas o estado também precisa chegar ao
 // leitor de tela: aria-pressed="true" significa "estou no modo escuro".
 function syncToggleState(mode) {
+    const pref = readPreference();
+
     document.querySelectorAll('[data-nf-theme-toggle]').forEach((toggle) => {
         toggle.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('[data-nf-theme-set]').forEach((btn) => {
+        const active = btn.dataset.nfThemeSet === pref;
+        btn.classList.toggle('btn-primary', active);
+        btn.classList.toggle('btn-outline-secondary', !active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('[data-nf-theme-label]').forEach((label) => {
+        if (pref === 'system') {
+            label.textContent = `Seguindo o sistema (${mode === 'dark' ? 'escuro' : 'claro'})`;
+        } else {
+            label.textContent = mode === 'dark' ? 'Tema escuro ativo' : 'Tema claro ativo';
+        }
     });
 }
 
@@ -83,7 +117,6 @@ export function apply(mode, { remember = true } = {}) {
     document.documentElement.dataset.bsTheme = mode;
     syncNativeScheme(mode);
     syncBrowserBar(mode);
-    syncToggleState(mode);
 
     if (mudou) {
         animaVirada();
@@ -94,6 +127,7 @@ export function apply(mode, { remember = true } = {}) {
         writeCookie(mode);
     }
 
+    syncToggleState(mode);
     document.dispatchEvent(new CustomEvent('nf:tema', { detail: { modo: mode } }));
 }
 
@@ -107,6 +141,20 @@ export function init() {
     syncToggleState(current());
 
     document.addEventListener('click', (event) => {
+        const setter = event.target.closest('[data-nf-theme-set]');
+        if (setter) {
+            event.preventDefault();
+            const target = setter.dataset.nfThemeSet;
+            if (target === 'system') {
+                clearPreference();
+                const prefersDark = Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+                apply(prefersDark ? 'dark' : 'light', { remember: false });
+            } else if (MODES.has(target)) {
+                apply(target);
+            }
+            return;
+        }
+
         const trigger = event.target.closest('[data-nf-theme-toggle]');
 
         if (trigger) {

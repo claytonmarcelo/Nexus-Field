@@ -128,16 +128,24 @@
     color: var(--nf-text-muted);
 }
 
-/* Zera margem automática `.card + .card` (de components.css) dentro de grids e rows. */
+/* Zera margem automática `.card + .card` (de components.css) apenas dentro de grids CSS que usam `gap`. */
 .nf-kpi-grid > .card,
 .nf-dash-analytics > .card,
 .nf-dash-ops > .card,
 .nf-dash-intel > .card,
 .nf-plans-compare > .card,
 .nf-cms-stack > .card,
-.nf-cms-grid > .card,
-.row > [class*="col-"] > .card {
+.nf-cms-grid > .card {
     margin: 0 !important;
+}
+
+/* Em colunas Bootstrap (como /campo e /perfil), cartões empilhados sempre respiram. */
+.row > [class*="col-"] > .card:first-child {
+    margin-top: 0;
+}
+
+.row > [class*="col-"] > .card + .card {
+    margin-top: 1.15rem;
 }
 
 /* Grades fluidas de KPI (sem colunas vazias em nenhuma quantidade). */
