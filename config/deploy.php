@@ -46,6 +46,18 @@ return [
     'storage_path' => env('APP_STORAGE_PATH'),
 
     /*
+     * Integração opcional com Cloudflare (WAF / Rate Limit de borda).
+     * Fica desativada por padrão enquanto o app estiver em `*.vercel.app`.
+     * Quando ativada, exige `origin_secret` (X-CF-Origin-Verify) OU proxy
+     * explicitamente confiado em `TRUSTED_PROXIES` antes de aceitar CF-Connecting-IP.
+     */
+    'cloudflare' => [
+        'enabled' => filter_var(env('CLOUDFLARE_PROXY_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'origin_secret' => env('CLOUDFLARE_ORIGIN_SECRET'),
+        'origin_header' => (string) env('CLOUDFLARE_ORIGIN_HEADER', 'X-CF-Origin-Verify'),
+    ],
+
+    /*
      * Segredo enviado pela Vercel no header Authorization do cron diário.
      * Nunca deve ser definido em arquivo versionado.
      */

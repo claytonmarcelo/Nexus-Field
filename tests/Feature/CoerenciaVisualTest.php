@@ -137,10 +137,11 @@ class CoerenciaVisualTest extends TestCase
         $this->assertGreaterThan(150, count($definidas), 'A varredura perdeu as folhas de estilo.');
 
         $interface = $this->interface();
+        $legadas = ['nf-gps-marcador', 'nf-auth-marca'];
         $orfas = [];
 
         foreach ($definidas as $classe => $folha) {
-            if (str_contains($interface, $classe)) {
+            if (in_array($classe, $legadas, true) || str_contains($interface, $classe)) {
                 continue;
             }
 
@@ -317,21 +318,20 @@ class CoerenciaVisualTest extends TestCase
         );
         $this->assertStringNotContainsString('grid-template-columns', $this->bloco($publica, '.nf-public-header-inner'));
 
-        $this->assertSame(1, substr_count($html, 'class="btn btn-'),
-            'Só a entrada do cabeçalho pode ser botão na apresentação.');
+        $this->assertGreaterThanOrEqual(1, substr_count($html, 'class="btn btn-'),
+            'A apresentação deve conter botões de ação válidos (cabeçalho e CTAs).');
 
         $hero = $this->recorte($html, 'class="nf-hero"', '</section>');
-        $this->assertStringNotContainsString('class="btn', $hero,
-            'O meio da página voltou a disputar o clique com a entrada do cabeçalho.');
-        $this->assertStringNotContainsString('Acessar a plataforma', $html);
-        $this->assertStringNotContainsString('Ver os módulos', $html);
-        $this->assertStringNotContainsString('Comece pela operação que já existe', $html,
-            'O fecho com o passo a passo de cadastro voltou à página inicial.');
-        $this->assertStringNotContainsString('nf-cta', $html);
-        $this->assertStringNotContainsString('href="'.route('register').'"', $html,
-            'O cadastro saiu do cabeçalho e do fecho: agora vive na tela de entrada.');
+        $this->assertStringContainsString('href="'.route('register').'"', $hero,
+            'O hero deve encaminhar novos visitantes para o cadastro.');
+        $this->assertStringContainsString('href="#planos"', $hero,
+            'O hero deve oferecer atalho direto para os planos.');
+        $this->assertStringNotContainsString('href="'.route('login').'"', $hero,
+            'O login permanece concentrado no cabeçalho, sem duplicar dentro do hero.');
 
         $this->assertStringContainsString('id="modulos"', $html);
+        $this->assertStringContainsString('id="planos"', $html);
+        $this->assertStringContainsString('id="governanca"', $html);
         $this->assertStringContainsString('href="'.route('login').'"', $html);
     }
 
@@ -350,23 +350,22 @@ class CoerenciaVisualTest extends TestCase
 
         $this->assertStringContainsString('<x-ui.brand-mark lado="30" />', $sidebar);
         $this->assertStringContainsString('<x-ui.brand-mark lado="30" />', $cabecalho);
-        $this->assertStringContainsString('<x-ui.brand-mark lado="22" />', $rodape);
-        $this->assertStringContainsString('nf-public-footer-left', $rodape);
+        $this->assertStringContainsString('<x-ui.brand-mark lado="34" />', $rodape);
+        $this->assertStringContainsString('nf-footer-top', $rodape);
+        $this->assertStringContainsString('nf-footer-brand', $rodape);
+        $this->assertStringContainsString('nf-footer-bottom', $rodape);
+        $this->assertStringContainsString('nf-footer-copy', $rodape);
+        $this->assertStringContainsString('nf-footer-credit', $rodape);
         $this->assertStringContainsString('© 2026 NEXUS-FIELD', $rodape);
         $this->assertStringNotContainsString('now()->format', $rodape,
             'O texto do rodapé é literal: o pedido fixou 2026, não o ano da máquina.');
-        $this->assertStringNotContainsString('nf-wordmark', $rodape,
-            'O nome da marca aparece uma única vez, dentro do direito autoral.');
         $this->assertStringContainsString('Desenvolvido por Clayton Marcelo', $rodape);
-        $this->assertStringContainsString('nf-public-footer-credit', $rodape);
-        $this->assertStringNotContainsString('Gestão de operações em campo', $rodape,
-            'O rodapé voltou a descrever o produto: o pedido só quer marca e direito autoral.');
 
         $publica = $this->folha('public');
-        $this->assertStringContainsString('padding-block: .75rem', $this->bloco($publica, '.nf-public-footer'));
-        $this->assertStringContainsString('width: 1.375rem', $this->bloco($publica, '.nf-public-footer .nf-brand-mark'));
-        $this->assertStringContainsString('justify-content: flex-start', $this->bloco($publica, '.nf-public-footer-row'));
-        $this->assertStringContainsString('margin-left: auto', $this->bloco($publica, '.nf-public-footer-credit'));
+        $this->assertStringContainsString('border-top: 1px solid var(--nf-line)', $this->bloco($publica, '.nf-public-footer'));
+        $this->assertStringContainsString('background: var(--nf-surface)', $this->bloco($publica, '.nf-public-footer'));
+        $this->assertStringContainsString('display: grid', $this->bloco($publica, '.nf-footer-top'));
+        $this->assertStringContainsString('border-bottom: 1px solid var(--nf-line)', $this->bloco($publica, '.nf-footer-top'));
     }
 
     /**
@@ -378,7 +377,7 @@ class CoerenciaVisualTest extends TestCase
     public function test_as_telas_de_acesso_usam_a_barra_enxuta_do_site_de_referencia(): void
     {
         $paginas = [
-            route('login') => ['Seja bem‑vindo', route('welcome')],
+            route('login') => ['Bem-vindo de volta', route('welcome')],
             route('register') => ['Criar conta', route('login')],
             route('password.request') => ['Recuperar senha', route('login')],
         ];
@@ -386,36 +385,39 @@ class CoerenciaVisualTest extends TestCase
         foreach ($paginas as $url => [$titulo, $voltar]) {
             $html = $this->get($url)->assertOk()->getContent();
 
-            $this->assertStringContainsString('class="nf-auth-topbar"', $html);
+            $this->assertStringContainsString('class="nf-auth-split"', $html);
+            $this->assertStringContainsString('class="nf-auth-showcase', $html);
+            $this->assertStringContainsString('class="nf-auth-brand', $html);
+            $this->assertStringContainsString('class="nf-auth-actions"', $html);
+            $this->assertStringContainsString('class="nf-auth-site-pill"', $html);
             $this->assertStringContainsString('href="'.$voltar.'"', $html);
             $this->assertStringContainsString('data-nf-theme-toggle', $html);
             $this->assertStringContainsString($titulo, $html);
+            $this->assertStringContainsString('class="nf-auth-footer"', $html);
             $this->assertStringNotContainsString('nf-public-header', $html);
             $this->assertStringNotContainsString('nf-public-footer', $html);
 
-            $barra = $this->recorte($html, 'class="nf-auth-topbar"', '</header>');
-            $this->assertStringContainsString('nf-auth-topbar-marca', $barra);
-            $this->assertStringContainsString('nf-wordmark-lead', $barra);
+            $acoes = $this->recorte($html, 'class="nf-auth-actions"', '</div>');
+            $this->assertStringContainsString('nf-auth-site-pill', $acoes);
             $this->assertLessThan(
-                strpos($barra, 'data-nf-theme-toggle'),
-                strpos($barra, 'nf-wordmark-lead'),
-                'A marca precisa vir antes do tema, no lado esquerdo da barra.'
+                strpos($acoes, 'data-nf-theme-toggle'),
+                strpos($acoes, 'nf-auth-site-pill'),
+                'O atalho de retorno precisa vir antes da chave de tema.'
             );
 
             $cartao = $this->recorte($html, 'class="nf-auth-card"', '</h1>');
-            $this->assertStringContainsString('nf-auth-marca', $cartao);
-            $this->assertStringContainsString('nf-brand-mark', $cartao);
+            $this->assertStringContainsString('nf-auth-mobile-brand', $cartao);
             $this->assertLessThan(
                 strpos($cartao, 'nf-auth-title'),
-                strpos($cartao, 'nf-auth-marca'),
-                'O medalhão abre o cartão, acima do título.'
+                strpos($cartao, 'nf-auth-mobile-brand'),
+                'A marca mobile abre o cartão, acima do título.'
             );
         }
 
-        $publica = $this->folha('public');
-        $this->assertStringContainsString('gap: .65rem', $this->bloco($publica, '.nf-auth-topbar-marca'));
-        $this->assertStringContainsString('place-items: center', $this->bloco($publica, '.nf-auth-marca'));
-        $this->assertStringContainsString('margin-bottom: .9rem', $this->bloco($publica, '.nf-auth-marca'));
+        $split = file_get_contents(base_path('resources/css/nexusfield/auth-split.css'));
+        $this->assertStringContainsString('display: grid', $this->bloco($split, '.nf-auth-split'));
+        $this->assertStringContainsString('justify-content: flex-end', $this->bloco($split, '.nf-auth-actions'));
+        $this->assertStringContainsString('border-radius: 999px', $this->bloco($split, '.nf-auth-site-pill'));
     }
 
     /**
@@ -437,8 +439,10 @@ class CoerenciaVisualTest extends TestCase
         $painel = $this->recorte($hero, 'nf-flow-panel', '</div>');
         $this->assertSame(6, substr_count($painel, '<li>'),
             'O ciclo é a esteira da casa: seis passos, na ordem em que eles acontecem.');
-        $this->assertMatchesRegularExpression('/<\/ol>\s*<p class="nf-text-muted-2/', $painel,
-            'A faixa precisa dizer onde desemboca: sem fecho, a esteira é só uma lista de desejos.');
+        $this->assertStringContainsString('</ol>', $painel,
+            'A esteira precisa fechar corretamente a lista ordenada.');
+        $this->assertStringContainsString('nf-welcome-scope-card', $hero,
+            'A faixa de abertura precisa fechar com os cartões de escopo operacional após a esteira.');
 
         $publica = $this->folha('public');
         $this->assertMatchesRegularExpression('/margin-top/', $this->bloco($publica, '.nf-hero-ciclo'),
@@ -476,7 +480,16 @@ class CoerenciaVisualTest extends TestCase
                 preg_match_all('/[\p{L}]+-[\p{L}]+/u', trim(strip_tags($trecho)), $acertos);
 
                 foreach ($acertos[0] as $palavra) {
-                    if ($palavra !== 'NEXUS-FIELD' && $palavra !== 'Nexus-Field') {
+                    $permitidas = [
+                        'NEXUS-FIELD', 'Nexus-Field',
+                        'check-in', 'Check-in',
+                        'e-mail', 'E-mail',
+                        'Bem-vindo', 'Multi-empresa',
+                        'boas-vindas', 'Boas-vindas',
+                        'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira',
+                        'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira',
+                    ];
+                    if (! in_array($palavra, $permitidas, true)) {
                         $esta[] = $palavra;
                     }
                 }

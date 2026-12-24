@@ -9,6 +9,7 @@ use App\Http\Middleware\ResolveCompany;
 use App\Http\Middleware\SanitizeReferer;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SecurityTelemetry;
+use App\Http\Middleware\TrustCloudflareIp;
 use App\Http\Middleware\ValidateSessionVersion;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -40,6 +41,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PORT
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
+
+        // Aceita CF-Connecting-IP somente quando CLOUDFLARE_PROXY_ENABLED=true
+        // e houver prova de confiança (X-CF-Origin-Verify ou TRUSTED_PROXIES).
+        $middleware->append(TrustCloudflareIp::class);
 
         // O cron da Vercel precisa funcionar mesmo durante manutenção.
         $middleware->preventRequestsDuringMaintenance(except: ['cron/schedule']);
