@@ -12,6 +12,7 @@ use App\Support\Auditor;
 use App\Support\CryptoVault;
 use App\Support\Export;
 use App\Support\PreloaderCatalog;
+use App\Support\SafeImageUpload;
 use App\Support\SafeUrl;
 use App\Support\Totp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -368,6 +369,10 @@ class SecurityHardeningTest extends TestCase
             ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()')
             ->assertHeaderMissing('X-Powered-By');
 
+        $csp = (string) $resposta->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("connect-src 'self'", $csp);
+        $this->assertStringContainsString('upgrade-insecure-requests', $csp);
+
         $this->assertNotEmpty($resposta->headers->get('X-Request-Id'));
 
         // ID válido é propagado; ID com caracteres suspeitos é substituído por UUID limpo.
@@ -407,6 +412,64 @@ class SecurityHardeningTest extends TestCase
 
         $this->assertTrue((bool) config('hashing.rehash_on_login'));
         $this->assertGreaterThanOrEqual(65536, (int) config('hashing.argon.memory'));
+    }
+
+    public function test_safe_image_upload_bloqueia_svg_e_base64_falsificado_mas_aceita_png_real(): void
+    {
+        $pngValido = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $svgXss = 'data:image/svg+xml;base64,'.base64_encode('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>');
+        $textoDisfarcado = 'data:image/png;base64,'.base64_encode('<?php echo "hack"; ?>');
+
+        $this->assertTrue(SafeImageUpload::validateDataUrl($pngValido));
+        $this->assertFalse(SafeImageUpload::validateDataUrl($svgXss));
+        $this->assertFalse(SafeImageUpload::validateDataUrl($textoDisfarcado));
+    }
+
+    public function test_cms_rejeita_svg_e_url_ssrf_em_campos_de_imagem(): void
+    {
+        $dados = $this->criarEmpresaComUsuario();
+        $raiz = User::query()->create([
+            'company_id' => $dados['company']->id,
+            'name' => 'Conta Raiz CMS',
+            'email' => 'root-cms-sec-'.uniqid().'@nexusfield.test',
+            'password' => 'SenhaForte123',
+            'status' => 'active',
+            'session_version' => 1,
+        ]);
+        $raiz->forceFill(['is_root' => true])->save();
+
+        // Bloqueia URL interna (SSRF)
+        $this->actingAs($raiz)->put(route('platform.cms.section.update', 'aparencia'), [
+            'brand_name' => 'NEXUS-FIELD',
+            'primary_color' => '#1c6b28',
+            'logo_url' => 'http://127.0.0.1/interno.png',
+        ])->assertSessionHasErrors(['logo_url']);
+
+        // Bloqueia SVG em data URL (Stored XSS)
+        $svgDataUrl = 'data:image/svg+xml;base64,'.base64_encode('<svg onload="alert(1)"></svg>');
+        $this->actingAs($raiz)->put(route('platform.cms.section.update', 'aparencia'), [
+            'brand_name' => 'NEXUS-FIELD',
+            'primary_color' => '#1c6b28',
+            'logo_url' => $svgDataUrl,
+        ])->assertSessionHasErrors(['logo_url']);
+    }
+
+    public function test_origin_invalido_em_requisicao_mutavel_retorna_403(): void
+    {
+        // Origem externa maliciosa é bloqueada imediatamente com 403.
+        $this->withHeader('Origin', 'https://atacante.evil')
+            ->post('/login', ['email' => 'a@b.com', 'password' => '123456'])
+            ->assertStatus(403);
+
+        // Origin null (iframe sandbox / ataque cross-site) também é bloqueado.
+        $this->withHeader('Origin', 'null')
+            ->post('/login', ['email' => 'a@b.com', 'password' => '123456'])
+            ->assertStatus(403);
+
+        // Mesma origem segue normalmente até a validação de credenciais.
+        $this->withHeader('Origin', 'http://localhost')
+            ->post('http://localhost/login', ['email' => '', 'password' => ''])
+            ->assertStatus(302);
     }
 
     /** @return array{company: Company, user: User} */

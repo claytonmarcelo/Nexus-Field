@@ -7,6 +7,8 @@ use App\Models\Plan;
 use App\Support\Auditor;
 use App\Support\PlanCatalog;
 use App\Support\PreloaderCatalog;
+use App\Support\SafeImageUpload;
+use App\Support\SafeUrl;
 use App\Support\SiteContent;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -193,7 +195,28 @@ class CmsController extends Controller
                 in_array($campo, ['auth_bg_color_1', 'auth_bg_color_2'], true) => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
                 $campo === 'auth_bg_mode' => ['nullable', 'string', Rule::in(['preset', 'solid', 'gradient'])],
                 $campo === 'auth_bg_angle' => ['nullable', 'integer', 'min:0', 'max:360'],
-                in_array($campo, ['logo_url', 'auth_cover_image', 'emblem_image', 'og_image'], true) => ['nullable', 'string', 'max:700000', 'regex:#^(https?://|data:image/(png|jpeg|webp|svg\+xml);base64,)#'],
+                in_array($campo, ['logo_url', 'auth_cover_image', 'emblem_image', 'og_image'], true) => [
+                    'nullable',
+                    'string',
+                    'max:700000',
+                    'regex:#^(https?://|data:image/(png|jpeg|webp);base64,)#',
+                    static function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (! is_string($value) || trim($value) === '') {
+                            return;
+                        }
+                        $trimmed = trim($value);
+                        if (str_starts_with(strtolower($trimmed), 'data:')) {
+                            if (! SafeImageUpload::validateDataUrl($trimmed, 700000)) {
+                                $fail('A imagem informada em base64 é inválida ou não pertence aos formatos PNG, JPG ou WebP.');
+                            }
+
+                            return;
+                        }
+                        if (! SafeUrl::isSafe($trimmed)) {
+                            $fail('A URL de imagem informada não é permitida (apenas endereços públicos HTTP/HTTPS).');
+                        }
+                    },
+                ],
                 $campo === 'contact_email' => ['nullable', 'email', 'max:160'],
                 str_starts_with($campo, 'show_') || $campo === 'emblem_visible' => ['nullable', 'boolean'],
                 in_array($campo, ['auth_overlay', 'emblem_size', 'emblem_opacity', 'emblem_offset_x', 'emblem_offset_y', 'emblem_rotate', 'brand_logo_size', 'brand_offset_x', 'brand_offset_y'], true) => ['nullable', 'integer', 'min:-360', 'max:1000'],
@@ -201,9 +224,9 @@ class CmsController extends Controller
                 default => ['nullable', 'string', 'max:300'],
             };
         }
-        $regras['upload_logo'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'];
+        $regras['upload_logo'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
         $regras['upload_cover'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
-        $regras['upload_emblem'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'];
+        $regras['upload_emblem'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
         $regras['upload_og'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'];
         $regras['remove_logo'] = ['nullable', 'boolean'];
         $regras['remove_cover'] = ['nullable', 'boolean'];
@@ -236,11 +259,15 @@ class CmsController extends Controller
             }
             unset($validado[$flag]);
         }
-        // Upload vira data URL validada (container efêmero, sem disco).
+        // Upload vira data URL validada por magic bytes e re-encodada (sem SVG/EXIF/polyglot).
         foreach (['upload_logo' => 'logo_url', 'upload_cover' => 'auth_cover_image', 'upload_emblem' => 'emblem_image', 'upload_og' => 'og_image'] as $file => $campo) {
             if ($request->hasFile($file)) {
                 $f = $request->file($file);
-                $validado[$campo] = 'data:'.$f->getMimeType().';base64,'.base64_encode(file_get_contents($f->getRealPath()));
+                $safeDataUrl = $f !== null ? SafeImageUpload::toSafeDataUrl($f, 524288) : null;
+                if ($safeDataUrl === null) {
+                    return back()->withErrors([$file => 'Arquivo de imagem inválido ou não permitido (somente PNG, JPG ou WebP reais).'])->withInput();
+                }
+                $validado[$campo] = $safeDataUrl;
             }
             unset($validado[$file]);
         }

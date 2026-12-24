@@ -13,6 +13,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Support\FichaHistorico;
 use App\Support\ListFilters;
+use App\Support\SafeImageUpload;
 use App\Support\SchemaCache;
 use App\Support\StatusCatalog;
 use App\Support\TenantContext;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -332,7 +334,13 @@ class TechnicianController extends Controller
 
         if ($request->hasFile('avatar_file') && SchemaCache::hasColumn('technicians', 'avatar_data')) {
             $arquivo = $request->file('avatar_file');
-            $validado['avatar_data'] = 'data:'.$arquivo->getMimeType().';base64,'.base64_encode(file_get_contents($arquivo->getRealPath()));
+            $safeAvatar = $arquivo !== null ? SafeImageUpload::toSafeDataUrl($arquivo, 524288) : null;
+            if ($safeAvatar === null) {
+                throw ValidationException::withMessages([
+                    'avatar_file' => 'A foto do colaborador deve ser uma imagem PNG, JPG ou WebP válida.',
+                ]);
+            }
+            $validado['avatar_data'] = $safeAvatar;
         }
         unset($validado['avatar_file']);
 

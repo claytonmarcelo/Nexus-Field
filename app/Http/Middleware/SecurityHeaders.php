@@ -22,7 +22,7 @@ class SecurityHeaders
         'Cross-Origin-Resource-Policy' => 'same-origin',
         'X-Permitted-Cross-Domain-Policies' => 'none',
         'Permissions-Policy' => 'camera=(self), microphone=(), geolocation=(self), payment=()',
-        'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:",
+        'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:",
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -38,19 +38,20 @@ class SecurityHeaders
         $response->headers->remove('Server');
 
         // Preview do CMS embute as telas de acesso em iframe da mesma origem.
+        $csp = self::CABECALHOS['Content-Security-Policy'];
         if ($request->routeIs('platform.cms.preview')) {
             $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
-            $response->headers->set(
-                'Content-Security-Policy',
-                str_replace("frame-ancestors 'none'", "frame-ancestors 'self'", self::CABECALHOS['Content-Security-Policy']),
-            );
+            $csp = str_replace("frame-ancestors 'none'", "frame-ancestors 'self'", $csp);
         }
 
-        // HSTS só faz sentido em HTTPS: em HTTP o navegador ignoraria a diretiva,
-        // e marcá-la aqui poderia trancar um ambiente local num esquema errado.
+        // HSTS e upgrade-insecure-requests só fazem sentido em HTTPS: em HTTP
+        // poderiam travar um ambiente local num esquema errado.
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+            $csp .= '; upgrade-insecure-requests';
         }
+
+        $response->headers->set('Content-Security-Policy', $csp);
 
         return $response;
     }

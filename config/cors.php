@@ -20,7 +20,7 @@ if ($allowedOrigins === []) {
 }
 
 return [
-    'paths' => ['api/*', 'gps/ao-vivo', 'gps/alertas-mensais', 'health/*'],
+    'paths' => ['api/*', 'gps/ao-vivo', 'gps/alertas-mensais', 'gps/geo/buscar', 'gps/geo/reverso', 'health/*'],
 
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 

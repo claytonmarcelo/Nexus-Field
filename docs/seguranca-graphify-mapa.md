@@ -71,3 +71,14 @@ flowchart LR
 | **Médio** | Sem Correlation ID (`X-Request-Id`), limite JSON global ou log automático de 401/403/429 | Criado middleware `SecurityTelemetry` + canal `security_json` (JSONL/stderr) + mascaramento de `x-api-key`/`api_key`/`bearer`/`session`/`email` em `SecurityLogger` |
 | **Baixo** | `.gitignore` com `.vercel` duplicado e sem exceção `!.env.example` | Corrigido em `.gitignore` e variáveis documentadas (sem segredos) em `.env.example` |
 | **Info** | `docker/nginx/default.conf` já possui `nosniff`, `DENY`, `HSTS` e `location ~ /\.` | Preservado intacto para manter deploy rápido com cache Docker |
+| **Alto** | Uploads de `CmsController` e `TechnicianController` aceitavam SVG / `file_get_contents` sem `finfo` nem re-encode GD; `GpsController::storeEvidence` checava apenas regex no base64 | Criado `SafeImageUpload` (bloqueia SVG, valida magic bytes via `finfo`, valida dimensões via `getimagesizefromstring`, re-encoda via GD para remover EXIF/polyglot); `CmsController` agora valida URLs de imagem com `SafeUrl::isSafe()` (anti-SSRF) e removeu `image/svg+xml` do upload |
+| **Médio** | `SanitizeReferer` sanitizava apenas `Referer`, sem bloquear `Origin` externo/nulo em requisições mutáveis (`POST/PUT/PATCH/DELETE`) | Adicionada validação estrita de `Origin` (403 + evento `http.origin_mismatch` em `SecurityLogger`), exceto webhooks HMAC e cron |
+| **Médio** | CSP sem `connect-src 'self'` explícito e sem `upgrade-insecure-requests` em HTTPS; canal `security_json` não recebia cópia dos eventos de `SecurityLogger` | `SecurityHeaders` agora emite `connect-src 'self'` (+ `upgrade-insecure-requests` em HTTPS); `SecurityLogger` escreve também no canal estruturado `security_json`; `config/cors.php` cobre `gps/geo/buscar` e `gps/geo/reverso` |
+
+---
+
+## 6. Atualização de Rotas & Integrações (Rodada 2026-12-23)
+
+- **Novas rotas autenticadas (`267` no total):** `GET /gps/geo/buscar` (`gps.geo.search`) e `GET /gps/geo/reverso` (`gps.geo.reverse`), ambas protegidas por `auth`, `subscribed`, `plan.feature:gps`, `permission:orders.view` e `throttle:60,1`.
+- **Anti-SSRF em Geocodificação (`BrazilGeocodingService`):** allowlist fixa HTTPS (`nominatim.openstreetmap.org`, `viacep.com.br`, `photon.komoot.io`), timeout explícito (`6s`), cache server-side e zero exposição de chaves externas no bundle client-side.
+- **Auditoria `npm audit --omit=dev`:** `0 vulnerabilities`.

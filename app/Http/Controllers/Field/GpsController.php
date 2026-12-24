@@ -17,6 +17,7 @@ use App\Services\Field\RouteSequenceValidator;
 use App\Services\Recusa;
 use App\Support\Auditor;
 use App\Support\NotificationBadge;
+use App\Support\SafeImageUpload;
 use App\Support\SchemaCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -651,12 +652,22 @@ class GpsController extends Controller
                 'string',
                 'max:'.self::MAX_PHOTO_DATA_URL_LENGTH,
                 'regex:#^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$#',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value) || ! SafeImageUpload::validateDataUrl($value, 1_048_576)) {
+                        $fail('A foto da fachada não é uma imagem PNG, JPG ou WebP válida.');
+                    }
+                },
             ],
             'product_photo_data' => [
                 'required',
                 'string',
                 'max:'.self::MAX_PHOTO_DATA_URL_LENGTH,
                 'regex:#^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$#',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value) || ! SafeImageUpload::validateDataUrl($value, 1_048_576)) {
+                        $fail('A foto do produto entregue não é uma imagem PNG, JPG ou WebP válida.');
+                    }
+                },
             ],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],

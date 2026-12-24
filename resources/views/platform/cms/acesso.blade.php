@@ -74,7 +74,7 @@
                             </div>
                         </div>
                         <label class="nf-drop" data-nf-drop data-nf-target="{{ $campoHidden }}">
-                            <input class="visually-hidden" type="file" name="{{ $nomeInput }}" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-nf-drop-input>
+                            <input class="visually-hidden" type="file" name="{{ $nomeInput }}" accept="image/png,image/jpeg,image/webp" data-nf-drop-input>
                             <img src="{{ $atual }}" alt="Prévia atual" data-nf-drop-img @unless($atual) hidden @endunless>
                             <div class="nf-drop-empty" @if($atual) hidden @endif>
                                 <i class="fa-solid fa-arrow-up-from-bracket d-block mb-2" aria-hidden="true"></i>

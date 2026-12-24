@@ -42,6 +42,12 @@ final class SecurityLogger
 
         Log::log($level, 'security.'.$event, $payload);
 
+        try {
+            Log::channel('security_json')->log($level, 'security.'.$event, $payload);
+        } catch (Throwable) {
+            // Falha de canal secundário JSON nunca interrompe o fluxo principal.
+        }
+
         if (in_array($level, ['warning', 'error', 'critical', 'alert'], true)) {
             self::notifyWebhook($event, $level, $payload);
         }
