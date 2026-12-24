@@ -757,9 +757,14 @@ function initPreloader(form, notifyChange) {
             clone.removeAttribute('id');
             clone.style.opacity = '1';
             clone.style.filter = '';
-            clone.style.width = '100%';
-            clone.style.height = '100%';
-            clone.style.background = preloaderBg;
+            clone.style.width = 'auto';
+            clone.style.height = 'auto';
+            clone.style.background = 'transparent';
+            clone.style.border = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.borderRadius = '0';
+            clone.style.padding = '0';
+            clone.style.minHeight = '0';
             clone.style.setProperty('--nf-preloader-logo', `${logoPx}px`);
             clone.style.setProperty('--nf-preloader-stage', `${stagePx}px`);
             if (speedInput) {

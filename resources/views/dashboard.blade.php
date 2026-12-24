@@ -721,67 +721,29 @@
                             @endif
                         >
                             @if ($temGps)
-                                <div class="nf-fr-toolbar">
-                                    <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualização do radar">
-                                        <button type="button" class="btn btn-primary" data-nf-radar-mode="satellite" aria-pressed="true">Mapa ao Vivo</button>
-                                        <button type="button" class="btn btn-outline-secondary" data-nf-radar-mode="tactic" aria-pressed="false">Radar Tático</button>
+                                <div class="nf-fr-live-strip" aria-live="polite">
+                                    <div class="nf-fr-live-chip is-online">
+                                        <span class="nf-fr-live-dot" aria-hidden="true"></span>
+                                        <strong class="nf-mono" data-nf-fr-stat="online">0</strong>
+                                        <span>Online GPS</span>
                                     </div>
-                                    <span class="small nf-text-muted-2">Geofence: <strong>{{ $raioGeofence ?? 50 }} m</strong> · Brasil</span>
+                                    <div class="nf-fr-live-chip is-alert">
+                                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                                        <strong class="nf-mono" data-nf-fr-stat="alert">0</strong>
+                                        <span>Alerta</span>
+                                    </div>
+                                    <div class="nf-fr-live-chip">
+                                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                                        <strong class="nf-mono" data-nf-fr-stat="orders">0</strong>
+                                        <span>Ordens no mapa</span>
+                                    </div>
+                                    <div class="nf-fr-live-chip">
+                                        <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                                        <strong class="nf-mono" data-nf-fr-stat="points">0</strong>
+                                        <span>Pontos GPS</span>
+                                    </div>
                                 </div>
-                            @endif
 
-                            <div class="nf-radar-box" data-nf-radar-pane="tactic" @if ($temGps) hidden @endif aria-hidden="true">
-                                <div class="nf-radar-hud">
-                                    <span class="nf-radar-hud-pill">
-                                        <span class="nf-radar-hud-dot"></span>
-                                        Telemetria em campo · Ao vivo
-                                    </span>
-                                    <span class="nf-radar-hud-freq">GPS · 15S</span>
-                                </div>
-
-                                <span class="nf-radar-sweep"></span>
-
-                                <svg viewBox="0 0 400 196" class="nf-radar-svg">
-                                    <g class="nf-radar-grid">
-                                        <line x1="0" y1="49" x2="400" y2="49" />
-                                        <line x1="0" y1="98" x2="400" y2="98" />
-                                        <line x1="0" y1="147" x2="400" y2="147" />
-                                        <line x1="80" y1="0" x2="80" y2="196" />
-                                        <line x1="160" y1="0" x2="160" y2="196" />
-                                        <line x1="240" y1="0" x2="240" y2="196" />
-                                        <line x1="320" y1="0" x2="320" y2="196" />
-                                    </g>
-                                    <path d="M 18 158 Q 112 118 200 134 T 386 78" class="nf-radar-contour" />
-                                    <path d="M 12 42 Q 110 88 206 54 T 390 142" class="nf-radar-contour" />
-                                    <line x1="200" y1="18" x2="200" y2="178" class="nf-radar-axis" />
-                                    <line x1="112" y1="98" x2="288" y2="98" class="nf-radar-axis" />
-                                    <circle cx="200" cy="98" r="28" class="nf-radar-ring is-dashed" />
-                                    <circle cx="200" cy="98" r="56" class="nf-radar-ring" />
-                                    <circle cx="200" cy="98" r="82" class="nf-radar-ring is-dashed" />
-                                    <text x="200" y="14" text-anchor="middle" class="nf-radar-cardinal">N</text>
-                                    <text x="296" y="101" text-anchor="start" class="nf-radar-cardinal">L</text>
-                                    <text x="200" y="191" text-anchor="middle" class="nf-radar-cardinal">S</text>
-                                    <text x="104" y="101" text-anchor="end" class="nf-radar-cardinal">O</text>
-
-                                    <path d="M 134 74 Q 170 64 200 98 T 258 64 L 296 120" class="nf-radar-route" />
-
-                                    <circle cx="200" cy="98" r="3" class="nf-radar-pin" />
-
-                                    <circle cx="134" cy="74" r="9" class="nf-radar-halo" />
-                                    <circle cx="134" cy="74" r="4.5" class="nf-radar-pin" />
-
-                                    <circle cx="258" cy="64" r="10" class="nf-radar-halo delay-1" />
-                                    <circle cx="258" cy="64" r="4.5" class="nf-radar-pin" />
-
-                                    <circle cx="176" cy="136" r="8" class="nf-radar-halo delay-2" />
-                                    <circle cx="176" cy="136" r="4" class="nf-radar-pin" />
-
-                                    <circle cx="296" cy="120" r="8" class="nf-radar-halo delay-3" />
-                                    <circle cx="296" cy="120" r="4" class="nf-radar-pin" />
-                                </svg>
-                            </div>
-
-                            @if ($temGps)
                                 <div class="nf-map-fullscreen-host"
                                     data-nf-radar-pane="satellite"
                                     data-nf-geo-search-url="{{ route('gps.geo.search') }}"
@@ -806,16 +768,16 @@
 
                                     <div class="nf-map-controls-bar">
                                         <div class="btn-group btn-group-sm nf-map-layer-group" role="group" aria-label="Camadas cartográficas reais">
-                                            <button type="button" class="btn btn-primary" data-nf-map-layer="hybrid" aria-pressed="true">Híbrido</button>
-                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="streets" aria-pressed="false">Ruas &amp; Vielas</button>
+                                            <button type="button" class="btn btn-primary" data-nf-map-layer="streets" aria-pressed="true">Ruas &amp; Vielas</button>
+                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="hybrid" aria-pressed="false">Satélite + Ruas</button>
                                             <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="satellite" aria-pressed="false">Satélite</button>
-                                            <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="clean" aria-pressed="false">Mapa Limpo</button>
                                         </div>
-                                        <div class="d-flex flex-wrap gap-1">
+                                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                                            <span class="small nf-text-muted-2 me-1 d-none d-sm-inline">Raio: <strong>{{ $raioGeofence ?? 50 }} m</strong></span>
                                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-locate title="Minha localização GPS">
                                                 <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
                                             </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-fit title="Enquadrar equipe">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-fit title="Enquadrar cobertura">
                                                 <i class="fa-solid fa-users-viewfinder" aria-hidden="true"></i>
                                             </button>
                                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-wheel aria-pressed="false" title="Ativar zoom com roda do mouse">
@@ -829,6 +791,23 @@
 
                                     <div id="nf-dash-radar-map" class="nf-fr-map" role="application" aria-label="Mapa em tempo real de ruas, avenidas, vielas, becos, bairros e comunidades do Brasil"></div>
                                     <div class="nf-map-hud" data-nf-map-hud hidden aria-live="polite"></div>
+
+                                    <div class="nf-fr-empty-hint" data-nf-fr-empty-hint hidden>
+                                        <span class="small">
+                                            <i class="fa-solid fa-satellite-dish me-1" aria-hidden="true"></i>
+                                            Nenhum técnico ou ordem com GPS ativo agora. Pesquise qualquer rua/comunidade acima ou ative o rastreamento no celular.
+                                        </span>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <x-ui.button :href="route('field.app')" variant="soft-primary" size="sm" icon="fa-solid fa-mobile-screen-button">
+                                                Ativar GPS no Celular
+                                            </x-ui.button>
+                                            @if ($usuario->hasPermission('technicians.create') && Route::has('technicians.create'))
+                                                <x-ui.button :href="route('technicians.create')" variant="ghost" size="sm" icon="fa-solid fa-user-plus">
+                                                    Novo Técnico
+                                                </x-ui.button>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </div>
                             @endif
 

@@ -19,6 +19,7 @@ use App\Support\Auditor;
 use App\Support\NotificationBadge;
 use App\Support\SafeImageUpload;
 use App\Support\SchemaCache;
+use App\Support\StatusCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,11 +45,13 @@ class GpsController extends Controller
     {
         $usuario = $request->user();
         $tecnicos = $this->carregarTecnicos($usuario);
+        $ordensAtivas = $this->carregarOrdensNoMapa($usuario);
         $resumoAlertas = $this->montarResumoAlertas($tecnicos);
         $garantiaMensal = RouteBatteryAlertService::resumoMensal($usuario, $request->query('mes'));
 
         return view('gps.index', [
             'tecnicos' => $tecnicos,
+            'ordensAtivas' => $ordensAtivas,
             'resumoAlertas' => $resumoAlertas,
             'garantiaMensal' => $garantiaMensal,
             'comPartilhar' => $usuario->technician !== null,
@@ -74,6 +77,7 @@ class GpsController extends Controller
     {
         $usuario = $request->user();
         $tecnicos = $this->carregarTecnicos($usuario);
+        $ordensAtivas = $this->carregarOrdensNoMapa($usuario);
 
         return response()->json([
             'atualizado_em' => now()->toIso8601String(),
@@ -82,6 +86,7 @@ class GpsController extends Controller
             'resumo_alertas' => $this->montarResumoAlertas($tecnicos),
             'garantia_mensal' => RouteBatteryAlertService::resumoMensal($usuario, $request->query('mes')),
             'tecnicos' => $tecnicos,
+            'ordens_ativas' => $ordensAtivas,
             'total_pontos' => collect($tecnicos)->sum(fn (array $t) => count($t['rota'])),
         ]);
     }
@@ -820,6 +825,57 @@ class GpsController extends Controller
             ],
             'evidencias' => $evidencias,
         ]);
+    }
+
+    /**
+     * Ordens de serviço ativas com coordenadas reais para plotagem no Radar e no Mapa GPS.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function carregarOrdensNoMapa(User $usuario): array
+    {
+        if (! SchemaCache::hasTable('service_orders')) {
+            return [];
+        }
+
+        $query = ServiceOrder::query()
+            ->with(['client:id,name', 'technician:id,name'])
+            ->whereIn('status', ['open', 'in_progress', 'on_hold'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude');
+
+        if ($usuario->technician !== null) {
+            $tecnicoId = $usuario->technician->id;
+            $query->where(function (Builder $q) use ($tecnicoId): void {
+                $q->where('technician_id', $tecnicoId)
+                    ->orWhereHas('assignments', fn (Builder $a) => $a
+                        ->where('technician_id', $tecnicoId)
+                        ->whereNull('released_at'));
+            });
+        } elseif ($usuario->client_id !== null) {
+            $query->where('client_id', $usuario->client_id);
+        }
+
+        return $query
+            ->latest('scheduled_starts_at')
+            ->latest('id')
+            ->limit(40)
+            ->get()
+            ->map(static fn (ServiceOrder $ordem): array => [
+                'id' => $ordem->id,
+                'numero' => $ordem->number,
+                'titulo' => $ordem->title,
+                'cliente' => $ordem->client?->name ?? 'Cliente',
+                'endereco' => $ordem->address ?? null,
+                'status' => $ordem->status,
+                'status_label' => StatusCatalog::label('order', $ordem->status),
+                'tecnico_nome' => $ordem->technician?->name,
+                'lat' => (float) $ordem->latitude,
+                'lng' => (float) $ordem->longitude,
+                'url' => route('orders.show', $ordem),
+            ])
+            ->values()
+            ->all();
     }
 
     /** @return array<int, array<string, mixed>> */

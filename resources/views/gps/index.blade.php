@@ -20,6 +20,7 @@
 
     <div class="nf-gps" data-nf-gps
         data-nf-gps-dados="{{ $dados }}"
+        data-nf-gps-ordens="{{ json_encode($ordensAtivas ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}"
         data-nf-gps-url="{{ $rotaCompartilhamento }}"
         data-nf-gps-live="{{ $rotaAoVivo }}"
         data-nf-gps-monthly-url="{{ $rotaAlertasMensais ?? route('gps.monthly-alerts') }}"
@@ -103,10 +104,9 @@
 
                         <div class="nf-map-controls-bar">
                             <div class="btn-group btn-group-sm nf-map-layer-group" role="group" aria-label="Camada do mapa">
-                                <button type="button" class="btn btn-primary" data-nf-map-layer="hybrid" aria-pressed="true">Híbrido</button>
-                                <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="streets" aria-pressed="false">Ruas &amp; Vielas</button>
+                                <button type="button" class="btn btn-primary" data-nf-map-layer="streets" aria-pressed="true">Ruas &amp; Vielas</button>
+                                <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="hybrid" aria-pressed="false">Satélite + Ruas</button>
                                 <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="satellite" aria-pressed="false">Satélite</button>
-                                <button type="button" class="btn btn-outline-secondary" data-nf-map-layer="clean" aria-pressed="false">Mapa Limpo</button>
                             </div>
                             <div class="d-flex flex-wrap gap-1">
                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-locate title="Minha localização GPS">

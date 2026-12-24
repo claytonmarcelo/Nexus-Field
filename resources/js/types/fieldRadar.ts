@@ -101,11 +101,31 @@ export interface OfflineTelemetryEvent {
     recorded_at: string;
 }
 
+export interface MapActiveOrder {
+    id: number;
+    numero: string;
+    titulo: string;
+    cliente: string;
+    endereco: string | null;
+    status: string;
+    status_label: string;
+    tecnico_nome: string | null;
+    lat: number;
+    lng: number;
+    url: string;
+}
+
 export interface FieldRadarSnapshot {
     atualizado_em: string;
     company_id: number | null;
     geofence_radius_meters: number;
+    resumo_alertas?: {
+        total_ativos: number;
+        online_agora: number;
+        com_alerta: number;
+    };
     tecnicos: FieldAgent[];
+    ordens_ativas?: MapActiveOrder[];
     total_pontos: number;
 }
 

@@ -13,7 +13,7 @@
             :showBrand="$cfg['show_brand']"
             :speed="$cfg['speed'] ?? 100"
             :logoSize="$cfg['logo_size'] ?? 48"
-            :bgStyle="$bgCss"
+            :bgStyle="null"
         />
     </div>
 @endif

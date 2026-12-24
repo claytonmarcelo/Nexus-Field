@@ -17,6 +17,89 @@
     background: var(--nf-bg);
 }
 
+/* Faixa objetiva de cobertura em tempo real no Radar */
+.nf-fr-live-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+    gap: .45rem;
+    margin-bottom: .65rem;
+}
+
+.nf-fr-live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .42rem .65rem;
+    border: 1px solid var(--nf-line);
+    border-radius: .75rem;
+    background: var(--nf-bg);
+    font-size: .76rem;
+    color: var(--nf-text-muted);
+    min-width: 0;
+}
+
+.nf-fr-live-chip strong {
+    color: var(--nf-text);
+    font-size: .92rem;
+    line-height: 1;
+}
+
+.nf-fr-live-chip span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nf-fr-live-chip.is-online {
+    border-color: color-mix(in srgb, #22c55e 42%, var(--nf-line));
+}
+
+.nf-fr-live-chip.is-alert {
+    border-color: color-mix(in srgb, #ef4444 42%, var(--nf-line));
+}
+
+.nf-fr-live-chip.is-alert i {
+    color: #ef4444;
+}
+
+.nf-fr-live-dot {
+    width: .52rem;
+    height: .52rem;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 24%, transparent);
+    flex: none;
+}
+
+.nf-fr-empty-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    flex-wrap: wrap;
+    padding: .62rem .8rem;
+    border: 1px dashed color-mix(in srgb, var(--nf-primary) 45%, var(--nf-line));
+    border-radius: .75rem;
+    background: color-mix(in srgb, var(--nf-primary) 6%, var(--nf-bg));
+    color: var(--nf-text-muted);
+}
+
+.nf-fr-empty-hint[hidden] {
+    display: none;
+}
+
+.nf-fr-order-pin {
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 2px solid #ffffff;
+    background: var(--nf-primary);
+    color: #ffffff;
+    font-size: .68rem;
+    font-weight: 800;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .45);
+}
+
 /* Barra de busca real Brasil, camadas, HUD de endereço e modo tela cheia */
 .nf-map-fullscreen-host {
     position: relative;

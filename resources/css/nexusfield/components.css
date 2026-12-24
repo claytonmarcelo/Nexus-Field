@@ -2831,6 +2831,15 @@
     display: none;
 }
 
+.nf-loading-overlay .nf-preloader {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+}
+
 .nf-preloader {
     display: flex;
     flex-direction: column;

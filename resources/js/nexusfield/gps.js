@@ -103,18 +103,31 @@ export function init() {
         equipe = [];
     }
 
-    const centros = equipe.flatMap((pessoa) => [
-        ...pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]),
-        ...(pessoa.posicao ? [[pessoa.posicao.lat, pessoa.posicao.lng]] : []),
-    ]);
+    let ordensAtivas = [];
+    try {
+        ordensAtivas = JSON.parse(raiz.dataset.nfGpsOrdens || '[]');
+    } catch {
+        ordensAtivas = [];
+    }
+
+    const centros = [
+        ...equipe.flatMap((pessoa) => [
+            ...pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]),
+            ...(pessoa.posicao ? [[pessoa.posicao.lat, pessoa.posicao.lng]] : []),
+        ]),
+        ...ordensAtivas.map((ord) => [ord.lat, ord.lng]),
+    ];
 
     const mapHost = raiz.querySelector('[data-nf-gps-map-host]');
 
     const enquadrarEquipe = () => {
-        const pts = equipe.flatMap((pessoa) => [
-            ...pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]),
-            ...(pessoa.posicao ? [[pessoa.posicao.lat, pessoa.posicao.lng]] : []),
-        ]);
+        const pts = [
+            ...equipe.flatMap((pessoa) => [
+                ...pessoa.rota.map((ponto) => [ponto.lat, ponto.lng]),
+                ...(pessoa.posicao ? [[pessoa.posicao.lat, pessoa.posicao.lng]] : []),
+            ]),
+            ...ordensAtivas.map((ord) => [ord.lat, ord.lng]),
+        ];
         if (pts.length > 0) {
             engine.map.fitBounds(L.latLngBounds(pts).pad(0.22), { maxZoom: 17 });
         }
@@ -125,7 +138,7 @@ export function init() {
         hostElement: mapHost,
         searchUrl: raiz.dataset.nfGeoSearchUrl || '/gps/geo/buscar',
         reverseUrl: raiz.dataset.nfGeoReverseUrl || '/gps/geo/reverso',
-        defaultLayer: 'hybrid',
+        defaultLayer: 'streets',
         initialCenter: centros[0] ?? [-22.9068, -43.1729],
         initialZoom: centros.length > 0 ? 14 : 12,
         onFitTeam: enquadrarEquipe,
@@ -382,11 +395,33 @@ export function init() {
         `).join('');
     };
 
-    function renderizarEquipe(lista) {
+    function renderizarEquipe(lista, ordens = ordensAtivas) {
         equipe = lista;
+        ordensAtivas = Array.isArray(ordens) ? ordens : [];
         camada.clearLayers();
         alvos.clear();
         porId.clear();
+
+        ordensAtivas.forEach((ord) => {
+            const ordIcon = L.divIcon({
+                className: 'nf-fr-order-pin',
+                html: '<i class="fa-solid fa-wrench" aria-hidden="true"></i>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14],
+            });
+            L.marker([ord.lat, ord.lng], { icon: ordIcon })
+                .bindPopup(
+                    `<div class="nf-gps-popup">`
+                    + `<strong>${esc(ord.numero)} — ${esc(ord.cliente)}</strong>`
+                    + `<div class="small">${esc(ord.titulo)}</div>`
+                    + `<div><strong>Status:</strong> ${esc(ord.status_label)}</div>`
+                    + `${ord.tecnico_nome ? `<div><strong>Técnico:</strong> ${esc(ord.tecnico_nome)}</div>` : ''}`
+                    + `${ord.endereco ? `<div class="small mt-1">${esc(ord.endereco)}</div>` : ''}`
+                    + `<div class="mt-2"><a class="btn btn-sm btn-primary rounded-pill py-0 px-2" href="${esc(ord.url)}">Abrir ordem</a></div>`
+                    + `</div>`,
+                )
+                .addTo(camada);
+        });
 
         let total = 0;
         lista.forEach((pessoa, indice) => {
@@ -464,7 +499,7 @@ export function init() {
                 if (!resp.ok) return;
                 const payload = await resp.json();
                 if (Array.isArray(payload.tecnicos)) {
-                    renderizarEquipe(payload.tecnicos);
+                    renderizarEquipe(payload.tecnicos, Array.isArray(payload.ordens_ativas) ? payload.ordens_ativas : ordensAtivas);
                 }
                 if (payload.garantia_mensal) {
                     renderGarantiaMensal(payload.garantia_mensal);

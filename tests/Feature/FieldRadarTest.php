@@ -590,18 +590,46 @@ class FieldRadarTest extends TestCase
             ->assertOk()
             ->assertSee('id="nf-gps-mapa"', false)
             ->assertSee('Ruas &amp; Vielas', false)
-            ->assertSee('Híbrido', false)
+            ->assertSee('Satélite + Ruas', false)
+            ->assertDontSee('Mapa Limpo', false)
             ->assertSee('data-nf-geo-search-url', false)
             ->assertSee('data-nf-geo-reverse-url', false);
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Mapa ao Vivo', false)
             ->assertSee('Ruas &amp; Vielas', false)
+            ->assertSee('Satélite + Ruas', false)
+            ->assertDontSee('Mapa Limpo', false)
+            ->assertDontSee('nf-radar-box', false)
+            ->assertSee('data-nf-fr-stat="online"', false)
             ->assertSee('data-nf-geo-search-url', false);
+
+        // Confirma que /gps/ao-vivo entrega ordens ativas reais com coordenadas para o mapa.
+        $clienteOrdem = Client::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente Copacabana',
+            'status' => 'active',
+        ]);
+        $tecnicoOrdem = Technician::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Técnico Zona Sul',
+            'status' => 'available',
+        ]);
+        $this->ordem($empresa, $clienteOrdem, $tecnicoOrdem, 'OS-MAPA-RJ-01', -22.971177, -43.182543, now()->addHour());
+
+        $this->actingAs($admin)->getJson(route('gps.live'))
+            ->assertOk()
+            ->assertJsonPath('ordens_ativas.0.numero', 'OS-MAPA-RJ-01')
+            ->assertJsonPath('ordens_ativas.0.cliente', 'Cliente Copacabana');
 
         $this->post(route('logout'));
         $this->get(route('gps.geo.search', ['q' => 'Copacabana']))->assertRedirect(route('login'));
+
+        // Confirma que o preloader global NÃO duplica `background:` dentro de `.nf-preloader` (sem quadrado).
+        $htmlLogin = $this->get(route('login'))->assertOk()->getContent();
+        preg_match('/<div class="nf-preloader[^"]*" style="([^"]*)"/', $htmlLogin, $mPreloader);
+        $this->assertNotEmpty($mPreloader, 'Preloader deve estar presente em /login');
+        $this->assertStringNotContainsString('background:', $mPreloader[1]);
     }
 
     private function ordem(

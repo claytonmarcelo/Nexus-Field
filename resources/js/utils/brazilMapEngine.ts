@@ -3,10 +3,9 @@
  * (com destaque inicial no Rio de Janeiro, estados vizinhos e cobertura nacional).
  *
  * Camadas cartográficas 100% reais (maxNativeZoom 19 / maxZoom 22):
+ * - streets:   OpenStreetMap Brasil (ruas, avenidas, vielas, becos, escadarias, corredores) — padrão
  * - hybrid:    Satélite Esri + malha viária + nomes de bairros/comunidades
- * - streets:   OpenStreetMap Brasil (ruas, avenidas, vielas, becos, escadarias, corredores)
  * - satellite: Esri World Imagery puro (inspeção limpa de telhados e fachadas)
- * - clean:     Carto Voyager (claro) / Dark Matter (escuro) sincronizado com o tema
  *
  * Recursos em tempo real via backend (/gps/geo/buscar e /gps/geo/reverso):
  * - Busca de rua, avenida, travessa, viela, beco, corredor, bairro, comunidade e CEP
@@ -16,7 +15,7 @@
  */
 import L from 'leaflet';
 
-export type BrazilMapLayerMode = 'hybrid' | 'streets' | 'satellite' | 'clean';
+export type BrazilMapLayerMode = 'streets' | 'hybrid' | 'satellite';
 
 export interface GeocodedAddress {
     disponivel?: boolean;
@@ -74,16 +73,6 @@ function esc(value: string | number | null | undefined): string {
         .replace(/'/g, '&#39;');
 }
 
-function isDarkTheme(): boolean {
-    return document.documentElement.getAttribute('data-bs-theme') === 'dark';
-}
-
-function buildCleanTileUrl(): string {
-    return isDarkTheme()
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-}
-
 function buildLayers(): Record<BrazilMapLayerMode, L.Layer> {
     const imagery = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -130,18 +119,10 @@ function buildLayers(): Record<BrazilMapLayerMode, L.Layer> {
         },
     );
 
-    const clean = L.tileLayer(buildCleanTileUrl(), {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxNativeZoom: 19,
-        maxZoom: 22,
-    });
-
     return {
-        hybrid: L.layerGroup([hybridImagery, hybridRoads, hybridPlaces]),
         streets,
+        hybrid: L.layerGroup([hybridImagery, hybridRoads, hybridPlaces]),
         satellite: imagery,
-        clean,
     };
 }
 
@@ -218,7 +199,7 @@ export function createBrazilMapEngine(options: BrazilMapEngineOptions): BrazilMa
     }).setView(options.initialCenter ?? DEFAULT_CENTER_RJ, options.initialZoom ?? 12);
 
     const layers = buildLayers();
-    let currentLayer: BrazilMapLayerMode = options.defaultLayer ?? 'hybrid';
+    let currentLayer: BrazilMapLayerMode = options.defaultLayer ?? 'streets';
     layers[currentLayer].addTo(map);
 
     const inspectLayer = L.layerGroup().addTo(map);
@@ -250,9 +231,6 @@ export function createBrazilMapEngine(options: BrazilMapEngineOptions): BrazilMa
                 map.removeLayer(layers[key]);
             }
         });
-        if (mode === 'clean') {
-            (layers.clean as L.TileLayer).setUrl(buildCleanTileUrl());
-        }
         layers[mode].addTo(map);
         currentLayer = mode;
 
@@ -553,14 +531,6 @@ export function createBrazilMapEngine(options: BrazilMapEngineOptions): BrazilMa
             setFullscreen(false);
         }
     });
-
-    // Observa troca de tema claro/escuro para atualizar a camada `clean`.
-    const observer = new MutationObserver(() => {
-        if (currentLayer === 'clean') {
-            (layers.clean as L.TileLayer).setUrl(buildCleanTileUrl());
-        }
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
 
     invalidate();
 

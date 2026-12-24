@@ -14,7 +14,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
-import type { DeliveryEvidence, FieldAgent, FieldRouteAlertPayload, ReceiverRole, RouteStop } from '../types/fieldRadar';
+import type { DeliveryEvidence, FieldAgent, FieldRouteAlertPayload, MapActiveOrder, ReceiverRole, RouteStop } from '../types/fieldRadar';
 import {
     createFieldRadarService,
     detectDeviceModel,
@@ -149,14 +149,19 @@ function initDashboardRadar(root: HTMLElement): void {
     const radius = Number(root.dataset.nfGeofenceRadius || GEOFENCE_RADIUS_METERS);
     const service = createFieldRadarService({ liveUrl, geofenceRadiusMeters: radius });
 
-    const tacticPane = root.querySelector<HTMLElement>('[data-nf-radar-pane="tactic"]');
     const satPane = root.querySelector<HTMLElement>('[data-nf-radar-pane="satellite"]');
     const mapEl = root.querySelector<HTMLElement>('#nf-dash-radar-map');
     const agentsList = root.querySelector<HTMLElement>('[data-nf-radar-agents]');
+    const emptyHintEl = root.querySelector<HTMLElement>('[data-nf-fr-empty-hint]');
+    const statOnline = root.querySelector<HTMLElement>('[data-nf-fr-stat="online"]');
+    const statAlert = root.querySelector<HTMLElement>('[data-nf-fr-stat="alert"]');
+    const statOrders = root.querySelector<HTMLElement>('[data-nf-fr-stat="orders"]');
+    const statPoints = root.querySelector<HTMLElement>('[data-nf-fr-stat="points"]');
 
     let engine: BrazilMapEngine | null = null;
     let markerLayer: L.LayerGroup | null = null;
     let lastAgents: FieldAgent[] = [];
+    let lastOrders: MapActiveOrder[] = [];
     let hasFittedOnce = false;
     const markerById = new Map<number, { lat: number; lng: number; marker: L.Marker }>();
 
@@ -167,6 +172,7 @@ function initDashboardRadar(root: HTMLElement): void {
             agent.rota.forEach((pt) => bounds.push([pt.lat, pt.lng]));
             if (agent.posicao) bounds.push([agent.posicao.lat, agent.posicao.lng]);
         });
+        lastOrders.forEach((ord) => bounds.push([ord.lat, ord.lng]));
         if (bounds.length > 0) {
             engine.map.fitBounds(L.latLngBounds(bounds).pad(0.22), { maxZoom: 17 });
         }
@@ -179,7 +185,7 @@ function initDashboardRadar(root: HTMLElement): void {
             hostElement: satPane,
             searchUrl: geoSearchUrl,
             reverseUrl: geoReverseUrl,
-            defaultLayer: 'hybrid',
+            defaultLayer: 'streets',
             initialCenter: [-22.9068, -43.1729],
             initialZoom: 12,
             onFitTeam: fitAgentsBounds,
@@ -188,8 +194,22 @@ function initDashboardRadar(root: HTMLElement): void {
         engine.invalidate();
     };
 
-    const renderAgents = (agents: FieldAgent[]) => {
+    const renderAgents = (agents: FieldAgent[], orders: MapActiveOrder[] = lastOrders) => {
         lastAgents = agents;
+        lastOrders = orders;
+
+        const onlineCount = agents.filter((a) => {
+            const extra = a as FieldAgent & { online_agora?: boolean; celular_desligado?: boolean };
+            return typeof extra.online_agora === 'boolean' ? extra.online_agora : !extra.celular_desligado;
+        }).length;
+        const alertCount = agents.length - onlineCount;
+        const pointsCount = agents.reduce((acc, a) => acc + (Array.isArray(a.rota) ? a.rota.length : 0), 0);
+
+        if (statOnline) statOnline.textContent = String(onlineCount);
+        if (statAlert) statAlert.textContent = String(alertCount);
+        if (statOrders) statOrders.textContent = String(orders.length);
+        if (statPoints) statPoints.textContent = String(pointsCount);
+
         if (agentsList) {
             if (agents.length === 0) {
                 agentsList.innerHTML = '<p class="small nf-text-muted-2 mb-0">Nenhum colaborador com sinal GPS registrado ainda.</p>';
@@ -230,6 +250,30 @@ function initDashboardRadar(root: HTMLElement): void {
         markerById.clear();
 
         const bounds: Array<[number, number]> = [];
+
+        // Ordens de serviço ativas com coordenadas reais
+        orders.forEach((ord) => {
+            bounds.push([ord.lat, ord.lng]);
+            const ordIcon = L.divIcon({
+                className: 'nf-fr-order-pin',
+                html: `<i class="fa-solid fa-wrench" aria-hidden="true"></i>`,
+                iconSize: [28, 28],
+                iconAnchor: [14, 14],
+            });
+            L.marker([ord.lat, ord.lng], { icon: ordIcon })
+                .bindPopup(
+                    `<div class="nf-gps-popup">`
+                    + `<strong>${esc(ord.numero)} — ${esc(ord.cliente)}</strong>`
+                    + `<div class="small">${esc(ord.titulo)}</div>`
+                    + `<div><strong>Status:</strong> ${esc(ord.status_label)}</div>`
+                    + `${ord.tecnico_nome ? `<div><strong>Técnico:</strong> ${esc(ord.tecnico_nome)}</div>` : ''}`
+                    + `${ord.endereco ? `<div class="small mt-1">${esc(ord.endereco)}</div>` : ''}`
+                    + `<div class="mt-2"><a class="btn btn-sm btn-primary rounded-pill py-0 px-2" href="${esc(ord.url)}">Abrir ordem</a></div>`
+                    + `</div>`,
+                )
+                .addTo(markerLayer!);
+        });
+
         agents.forEach((agent, idx) => {
             const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
             const path = agent.rota.map((pt) => [pt.lat, pt.lng] as [number, number]);
@@ -293,6 +337,10 @@ function initDashboardRadar(root: HTMLElement): void {
             markerById.set(agent.id, { lat: pos.lat, lng: pos.lng, marker });
         });
 
+        if (emptyHintEl) {
+            emptyHintEl.hidden = bounds.length > 0;
+        }
+
         if (bounds.length > 0 && !hasFittedOnce) {
             hasFittedOnce = true;
             engine.map.fitBounds(L.latLngBounds(bounds).pad(0.22), { maxZoom: 17 });
@@ -303,38 +351,17 @@ function initDashboardRadar(root: HTMLElement): void {
         try {
             const snap = await service.fetchSnapshot();
             if (Array.isArray(snap.tecnicos)) {
-                renderAgents(snap.tecnicos);
+                renderAgents(snap.tecnicos, Array.isArray(snap.ordens_ativas) ? snap.ordens_ativas : []);
             }
         } catch {
             // Mantém último estado visível sem poluir o console.
         }
     };
 
-    root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-mode]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const mode = btn.dataset.nfRadarMode;
-            root.querySelectorAll<HTMLButtonElement>('[data-nf-radar-mode]').forEach((other) => {
-                const active = other === btn;
-                other.classList.toggle('btn-primary', active);
-                other.classList.toggle('btn-outline-secondary', !active);
-                other.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-            if (tacticPane) tacticPane.hidden = mode !== 'tactic';
-            if (satPane) satPane.hidden = mode !== 'satellite';
-            if (mode === 'satellite') {
-                ensureMap();
-                renderAgents(lastAgents);
-                engine?.invalidate();
-            }
-        });
-    });
-
     root.addEventListener('click', async (e) => {
         const focusBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-nf-fr-focus]');
         if (focusBtn) {
             const id = Number(focusBtn.dataset.nfFrFocus);
-            const satBtn = root.querySelector<HTMLButtonElement>('[data-nf-radar-mode="satellite"]');
-            satBtn?.click();
             const target = markerById.get(id);
             if (target && engine) {
                 engine.flyToCoords(target.lat, target.lng, 18);
