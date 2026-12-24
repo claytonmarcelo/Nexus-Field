@@ -4,13 +4,18 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\ValidateSessionVersion;
 use App\Models\AuditLog;
+use App\Models\Client;
 use App\Models\Company;
+use App\Models\Permission;
 use App\Models\Plan;
 use App\Models\Role;
+use App\Models\Technician;
 use App\Models\User;
 use App\Support\Auditor;
 use App\Support\CryptoVault;
 use App\Support\Export;
+use App\Support\Navigation;
+use App\Support\PermissionCatalog;
 use App\Support\PreloaderCatalog;
 use App\Support\SafeImageUpload;
 use App\Support\SafeUrl;
@@ -471,6 +476,172 @@ class SecurityHardeningTest extends TestCase
         $this->withHeader('Origin', 'http://localhost')
             ->post('http://localhost/login', ['email' => '', 'password' => ''])
             ->assertStatus(302);
+    }
+
+    public function test_navegacao_dedicada_por_perfil_auditoria_rbac_e_logo_mobile(): void
+    {
+        foreach (PermissionCatalog::all() as $slug => $meta) {
+            Permission::query()->firstOrCreate(
+                ['slug' => $slug],
+                ['module' => $meta['module'], 'action' => $meta['action']],
+            );
+        }
+
+        $plano = Plan::query()->create([
+            'name' => 'Operação Total',
+            'slug' => 'operacao-rbac-'.uniqid(),
+            'price_monthly' => 299,
+            'max_users' => 50,
+            'max_technicians' => 50,
+            'max_clients' => 500,
+            'max_service_orders_per_month' => 5000,
+            'features' => ['orders', 'tickets', 'agenda', 'gps', 'stock', 'financial', 'audit'],
+            'is_active' => true,
+        ]);
+        $empresa = Company::query()->create([
+            'name' => 'Empresa RBAC',
+            'slug' => 'empresa-rbac-'.uniqid(),
+            'plan_id' => $plano->id,
+            'subscription_status' => 'active',
+            'status' => 'active',
+        ]);
+
+        // 1. Papel administrador recebe todas as permissões do catálogo.
+        $roleAdmin = Role::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Administrador',
+            'slug' => 'administrator',
+            'is_system' => true,
+        ]);
+        $roleAdmin->permissions()->sync(Permission::query()->pluck('id')->all());
+        $admin = User::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Admin RBAC',
+            'email' => 'admin-rbac-'.uniqid().'@test.local',
+            'password' => 'SenhaForte123',
+            'status' => 'active',
+            'session_version' => 1,
+        ]);
+        $admin->roles()->attach($roleAdmin->id);
+
+        // 2. Técnico de campo vê grupos dedicados e zero menus administrativos.
+        $roleTec = Role::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Técnico',
+            'slug' => 'technician',
+            'is_system' => true,
+        ]);
+        $permsTec = Permission::query()
+            ->whereIn('slug', ['dashboard.view', 'orders.view', 'orders.execute', 'tickets.view', 'agenda.view', 'notifications.view', 'stock.view'])
+            ->pluck('id')->all();
+        $roleTec->permissions()->sync($permsTec);
+        $tecUser = User::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Técnico Campo',
+            'email' => 'tec-rbac-'.uniqid().'@test.local',
+            'password' => 'SenhaForte123',
+            'status' => 'active',
+            'session_version' => 1,
+        ]);
+        $tecUser->roles()->attach($roleTec->id);
+        Technician::query()->create([
+            'company_id' => $empresa->id,
+            'user_id' => $tecUser->id,
+            'name' => 'Técnico Campo',
+            'status' => 'available',
+        ]);
+
+        $secoesTec = collect(Navigation::for($tecUser->fresh()))->pluck('label')->all();
+        $this->assertContains('Minha Rota', $secoesTec);
+        $this->assertContains('Meus Atendimentos', $secoesTec);
+        $this->assertNotContains('Administração & Sistema', $secoesTec);
+        $tabsTec = collect(Navigation::mobileTabs($tecUser->fresh()))->pluck('label')->all();
+        $this->assertContains('Rota', $tabsTec);
+        $this->assertNotContains('Caixa', $tabsTec);
+
+        // 3. Cliente vê apenas Portal do Cliente (sem Aplicativo de Campo nem Admin).
+        $cliente = Client::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente RBAC',
+            'status' => 'active',
+        ]);
+        $roleCli = Role::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente',
+            'slug' => 'client',
+            'is_system' => true,
+        ]);
+        $permsCli = Permission::query()
+            ->whereIn('slug', ['dashboard.view', 'orders.view', 'tickets.view', 'notifications.view'])
+            ->pluck('id')->all();
+        $roleCli->permissions()->sync($permsCli);
+        $cliUser = User::query()->create([
+            'company_id' => $empresa->id,
+            'client_id' => $cliente->id,
+            'name' => 'Cliente Portal',
+            'email' => 'cli-rbac-'.uniqid().'@test.local',
+            'password' => 'SenhaForte123',
+            'status' => 'active',
+            'session_version' => 1,
+        ]);
+        $cliUser->roles()->attach($roleCli->id);
+
+        $secoesCli = collect(Navigation::for($cliUser->fresh()))->pluck('label')->all();
+        $this->assertContains('Portal do Cliente', $secoesCli);
+        $this->assertNotContains('Minha Rota', $secoesCli);
+        $this->assertNotContains('Administração & Sistema', $secoesCli);
+        $tabsCli = collect(Navigation::mobileTabs($cliUser->fresh()))->pluck('label')->all();
+        $this->assertContains('Início', $tabsCli);
+        $this->assertNotContains('Rota', $tabsCli);
+        $this->assertNotContains('GPS', $tabsCli);
+
+        // 4. Alteração de papel personalizado grava diff de permissões + X-Request-Id no AuditLog imutável.
+        $papelCustom = Role::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Apoio Campo',
+            'slug' => 'apoio-campo',
+            'is_system' => false,
+        ]);
+        $permInicial = Permission::query()->where('slug', 'dashboard.view')->value('id');
+        $papelCustom->permissions()->sync([$permInicial]);
+
+        $this->actingAs($admin->fresh())
+            ->withHeader('X-Request-Id', 'req-rbac-audit-01')
+            ->put(route('roles.update', $papelCustom), [
+                'name' => 'Apoio Campo Plus',
+                'permissoes' => ['dashboard.view', 'orders.view'],
+            ])
+            ->assertRedirect(route('roles.show', $papelCustom));
+
+        $log = AuditLog::query()->withoutGlobalScopes()
+            ->where('action', 'papel atualizado')
+            ->where('entity_id', (string) $papelCustom->id)
+            ->latest('id')
+            ->firstOrFail();
+        $mudancas = AuditLog::mudancas($log);
+        $this->assertSame('req-rbac-audit-01', $mudancas['request_id'][1] ?? null);
+        $this->assertArrayHasKey('permissions', $mudancas);
+        $this->assertSame(['Apoio Campo', 'Apoio Campo Plus'], $mudancas['name']);
+
+        // 5. Tentativa de auto-escalonamento em profile.update não eleva privilégios.
+        $this->actingAs($tecUser->fresh())
+            ->put(route('profile.update'), [
+                'name' => 'Técnico Campo',
+                'phone' => '21999998888',
+                'is_root' => true,
+                'roles' => [$roleAdmin->id],
+            ])
+            ->assertSessionHas('status');
+
+        $tecUser->refresh();
+        $this->assertFalse($tecUser->isRoot());
+        $this->assertFalse($tecUser->hasRole('administrator'));
+
+        // 6. Login renderiza marca mobile proporcional (< 992px).
+        $this->post(route('logout'));
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('nf-auth-mobile-brand', false);
     }
 
     /** @return array{company: Company, user: User} */

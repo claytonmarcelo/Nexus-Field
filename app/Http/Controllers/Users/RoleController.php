@@ -98,10 +98,11 @@ class RoleController extends Controller
 
         UserContext::invalidate();
 
-        Auditor::gravar(
+        Auditor::gravarRbac(
+            'rbac.role_created',
             'papel criado',
             $papel,
-            [],
+            ['permissions' => [[], $papel->permissions()->pluck('slug')->sort()->values()->all()]],
             sprintf('%s (%s) nasceu com %d permissão%s.', $papel->name, $papel->slug, $papel->permissions->count(), $papel->permissions->count() === 1 ? '' : 's'),
         );
 
@@ -129,6 +130,7 @@ class RoleController extends Controller
         $validado = $request->validate($this->regras($papel), $this->mensagens());
 
         $antes = $papel->permissions()->pluck('slug')->sort()->values()->all();
+        $nomeAntes = $papel->name;
 
         DB::transaction(function () use ($papel, $validado): void {
             $papel->update([
@@ -158,10 +160,19 @@ class RoleController extends Controller
             );
         }
 
-        Auditor::gravar(
+        $diffRbac = [];
+        if ($antes !== $depois) {
+            $diffRbac['permissions'] = [$antes, $depois];
+        }
+        if ($nomeAntes !== $papel->name) {
+            $diffRbac['name'] = [$nomeAntes, $papel->name];
+        }
+
+        Auditor::gravarRbac(
+            'rbac.role_updated',
             'papel atualizado',
             $papel,
-            [],
+            $diffRbac,
             $mudancas === []
                 ? sprintf('%s revisou o papel %s.', $request->user()->name, $papel->name)
                 : sprintf('%s · %s.', $papel->name, implode(' · ', $mudancas)),
@@ -195,9 +206,10 @@ class RoleController extends Controller
         }
 
         $nome = $papel->name;
+        $permsAntes = $papel->permissions()->pluck('slug')->sort()->values()->all();
         $papel->delete();
 
-        Auditor::gravar('papel excluído', null, [], sprintf('%s saiu do catálogo da empresa sem deixar conta órfã.', $nome));
+        Auditor::gravarRbac('rbac.role_deleted', 'papel excluído', null, ['name' => [$nome, null], 'permissions' => [$permsAntes, []]], sprintf('%s saiu do catálogo da empresa sem deixar conta órfã.', $nome));
 
         return redirect()
             ->route('roles.index')

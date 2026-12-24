@@ -309,6 +309,17 @@
     padding-block: .25rem;
 }
 
+.app-sidebar .sidebar-brand .nf-brand-mark,
+.app-sidebar .sidebar-brand .nf-sidebar-logo {
+    width: auto;
+    height: auto;
+    max-width: 36px;
+    max-height: 36px;
+    object-fit: contain;
+    object-position: center;
+    flex: none;
+}
+
 /*
  * O menu é a superfície da casa, não um painel escuro fixo: no claro ele é o
  * elevado do tema com o halo de marca no topo e o fio de borda na emenda, no

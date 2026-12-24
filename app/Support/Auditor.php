@@ -135,4 +135,36 @@ class Auditor
 
         return Str::limit(json_encode($valor, JSON_UNESCAPED_UNICODE), 120, '');
     }
+
+    /**
+     * Grava alteração de RBAC (papel/permissão/usuário) no AuditLog imutável com
+     * diff estruturado, X-Request-Id e cópia no canal JSON de segurança.
+     *
+     * @param  array<string, array{0: mixed, 1: mixed}>  $mudancas
+     */
+    public static function gravarRbac(
+        string $eventoSeguranca,
+        string $acaoAudit,
+        Model|string|null $entidade,
+        array $mudancas = [],
+        ?string $descricao = null,
+    ): void {
+        $req = app()->bound('request') ? request() : null;
+        $requestId = $req?->headers->get('X-Request-Id');
+
+        $payloadMudancas = $mudancas;
+        if (is_string($requestId) && $requestId !== '') {
+            $payloadMudancas['request_id'] = [null, $requestId];
+        }
+
+        static::gravar($acaoAudit, $entidade, $payloadMudancas, $descricao);
+
+        SecurityLogger::event($eventoSeguranca, [
+            'action' => $acaoAudit,
+            'entity_type' => $entidade instanceof Model ? class_basename($entidade) : $entidade,
+            'entity_id' => $entidade instanceof Model ? $entidade->getKey() : null,
+            'changes' => $mudancas,
+            'description' => $descricao,
+        ], 'warning', $req);
+    }
 }

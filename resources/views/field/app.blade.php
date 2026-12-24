@@ -13,6 +13,23 @@
     subtitle="Instale o NEXUS-FIELD no celular, use o mesmo login e transmita sua rota GPS em tempo real para a empresa."
     :trilha="['Operação' => null, 'Aplicativo de Campo' => null]"
 >
+    @php
+        $nfCampoMarca = \App\Support\SiteContent::get('brand_name');
+        $nfCampoLogo = \App\Support\SiteContent::get('logo_url') ?: asset('img/logo-nexus-480.png');
+        $nfCampoRoleBadge = \App\Support\Navigation::roleBadge($usuario);
+    @endphp
+
+    <div class="nf-field-app-hero">
+        <div class="nf-field-app-brand">
+            <img class="nf-field-app-logo" src="{{ $nfCampoLogo }}" alt="{{ $nfCampoMarca }}" decoding="async">
+            <div class="nf-field-app-brand-copy">
+                <strong>{{ $nfCampoMarca }} Campo</strong>
+                <span>{{ $tecnico?->name ?? $usuario->name }}</span>
+            </div>
+        </div>
+        <span class="nf-status nf-status-done">{{ $nfCampoRoleBadge }}</span>
+    </div>
+
     <div class="row g-4"
         data-nf-field-app
         data-nf-company-id="{{ $companyId ?? '' }}"

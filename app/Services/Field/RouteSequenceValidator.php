@@ -105,8 +105,29 @@ final class RouteSequenceValidator
     }
 
     /**
-     * Valida no servidor: (1) sequência obrigatória da rota e (2) presença física
-     * via fórmula de Haversine dentro do raio configurável (50m padrão).
+     * Garante (anti-IDOR/BOLA) que a ordem de serviço pertence diretamente ao
+     * técnico informado ou possui atribuição ativa (`released_at IS NULL`).
+     */
+    public static function ordemPertenceAoTecnico(Technician $tecnico, ServiceOrder $ordem): bool
+    {
+        if ((int) $ordem->company_id !== (int) $tecnico->company_id) {
+            return false;
+        }
+
+        if ((int) $ordem->technician_id === (int) $tecnico->id) {
+            return true;
+        }
+
+        return $ordem->assignments()
+            ->where('technician_id', $tecnico->id)
+            ->whereNull('released_at')
+            ->exists();
+    }
+
+    /**
+     * Valida no servidor: (0) propriedade/atribuição da ordem (anti-IDOR),
+     * (1) sequência obrigatória da rota e (2) presença física via fórmula de
+     * Haversine dentro do raio configurável (50m padrão).
      *
      * @return array{distancia_metros: ?float, raio_metros: int}
      *
@@ -119,6 +140,13 @@ final class RouteSequenceValidator
         float $longitude,
     ): array {
         $raio = self::raioConfigurado();
+
+        if (! self::ordemPertenceAoTecnico($tecnico, $ordem)) {
+            throw new Recusa(sprintf(
+                'A ordem %s não está atribuída a este técnico.',
+                $ordem->number,
+            ));
+        }
 
         if (! in_array($ordem->status, ['open', 'in_progress', 'on_hold'], true)) {
             throw new Recusa(sprintf(

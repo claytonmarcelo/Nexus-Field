@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\RegistroRequest;
 use App\Services\Auth\RegistradorDeAcesso;
 use App\Services\Recusa;
 use App\Support\Auditor;
+use App\Support\SecurityLogger;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,17 @@ class RegisterController extends Controller
 
     public function store(RegistroRequest $request): RedirectResponse
     {
+        $camposProibidos = array_values(array_intersect(
+            array_keys($request->all()),
+            ['role', 'roles', 'papeis', 'permissions', 'permissoes', 'is_root', 'company_id', 'status', 'subscription_status', 'plan_id'],
+        ));
+        if ($camposProibidos !== []) {
+            SecurityLogger::event('rbac.escalation_attempt', [
+                'action' => 'register.store',
+                'blocked_fields' => $camposProibidos,
+            ], 'warning', $request);
+        }
+
         try {
             $usuario = $this->registrador->registrar($request->validated());
         } catch (Recusa $recusa) {

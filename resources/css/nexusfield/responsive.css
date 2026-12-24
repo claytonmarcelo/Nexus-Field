@@ -397,6 +397,122 @@ canvas {
     }
 }
 
+/* Barra inferior mobile/tablet (< 992px, alinhada a d-lg-none) dedicada por perfil (Zero Trust RBAC) */
+@media (max-width: 991.98px) {
+    body[data-nf-has-mobile-nav="1"] .app-main {
+        padding-bottom: calc(4.6rem + env(safe-area-inset-bottom));
+    }
+
+    body[data-nf-has-mobile-nav="1"] .app-footer {
+        padding-bottom: calc(4.9rem + env(safe-area-inset-bottom));
+    }
+
+    body[data-nf-has-mobile-nav="1"] .nf-back-top {
+        bottom: max(5.1rem, calc(env(safe-area-inset-bottom) + 4.8rem));
+    }
+
+    .nf-mobile-nav {
+        position: fixed;
+        inset: auto 0 0 0;
+        z-index: 1035;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        align-items: stretch;
+        padding: .35rem max(.4rem, env(safe-area-inset-right)) max(.4rem, env(safe-area-inset-bottom)) max(.4rem, env(safe-area-inset-left));
+        border-top: 1px solid var(--nf-line);
+        background-color: color-mix(in srgb, var(--nf-surface) 94%, transparent);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, .18);
+    }
+
+    .nf-mobile-nav-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: .18rem;
+        min-height: 3.1rem;
+        padding: .25rem .2rem;
+        border-radius: .65rem;
+        color: var(--nf-text-muted);
+        font-size: .68rem;
+        font-weight: 650;
+        text-decoration: none;
+        line-height: 1.1;
+        transition: color var(--nf-duration) var(--nf-ease), background-color var(--nf-duration) var(--nf-ease);
+    }
+
+    .nf-mobile-nav-item i {
+        font-size: 1rem;
+    }
+
+    .nf-mobile-nav-item span {
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .nf-mobile-nav-item.is-active {
+        color: var(--nf-primary);
+        background: color-mix(in srgb, var(--nf-primary) 12%, transparent);
+    }
+}
+
+/* Cabeçalho compacto do Aplicativo de Campo (/campo) com logo proporcional */
+.nf-field-app-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem;
+    flex-wrap: wrap;
+    padding: .8rem 1rem;
+    margin-bottom: 1.15rem;
+    border: 1px solid var(--nf-line);
+    border-radius: var(--bs-border-radius-lg);
+    background: var(--nf-elevated);
+    box-shadow: var(--nf-shadow-sm);
+}
+
+.nf-field-app-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .7rem;
+    min-width: 0;
+}
+
+.nf-field-app-logo {
+    width: 36px;
+    height: 36px;
+    max-width: 40px;
+    max-height: 40px;
+    object-fit: contain;
+    object-position: center;
+    flex: none;
+}
+
+.nf-field-app-brand-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.nf-field-app-brand-copy strong {
+    font-size: .92rem;
+    font-weight: 800;
+    color: var(--nf-text);
+}
+
+.nf-field-app-brand-copy span {
+    font-size: .74rem;
+    color: var(--nf-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* ------------------------------------------------------------------ *
  * 5) Celular estreito (≤ 575.98px — 360×800 e 390×844)
  * ------------------------------------------------------------------ */
@@ -483,6 +599,11 @@ canvas {
 
     .nf-brand .nf-wordmark {
         white-space: nowrap;
+    }
+
+    .nf-preloader--full .nf-preloader-brand img {
+        max-width: 80px !important;
+        max-height: 80px !important;
     }
 
     .nf-auth-label-row {

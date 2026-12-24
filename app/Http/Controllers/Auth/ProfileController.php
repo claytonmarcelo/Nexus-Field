@@ -86,6 +86,17 @@ class ProfileController extends Controller
     {
         $conta = $request->user();
 
+        $camposProibidos = array_values(array_intersect(
+            array_keys($request->all()),
+            ['role', 'roles', 'papeis', 'permissions', 'permissoes', 'is_root', 'company_id', 'status', 'client_id'],
+        ));
+        if ($camposProibidos !== []) {
+            SecurityLogger::event('rbac.escalation_attempt', [
+                'action' => 'profile.update',
+                'blocked_fields' => $camposProibidos,
+            ], 'warning', $request);
+        }
+
         $validado = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],

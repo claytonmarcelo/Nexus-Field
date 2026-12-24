@@ -8,14 +8,17 @@
     'modulo' => 'geral',
 ])
 
-@php($usuario = auth()->user())
+@php
+    $usuario = auth()->user();
+    $temMobileNav = $usuario !== null && \App\Support\Navigation::mobileTabs($usuario) !== [];
+@endphp
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-lte-color-mode="off">
 <head>
     <x-site-head :title="$title.' — '.config('app.name', 'NEXUS-FIELD')" :description="$subtitle" />
 </head>
-<body class="hold-transition sidebar-mini sidebar-expand-lg layout-fixed fixed-header" data-nf-sessao="autenticada">
+<body class="hold-transition sidebar-mini sidebar-expand-lg layout-fixed fixed-header" data-nf-sessao="autenticada"@if ($temMobileNav) data-nf-has-mobile-nav="1"@endif>
     <x-skip-links />
 
     <div class="app-wrapper">
@@ -34,6 +37,10 @@
 
         <x-app.footer />
     </div>
+
+    @if ($temMobileNav)
+        <x-app.mobile-nav :user="$usuario" />
+    @endif
 
     <x-ui.loading-screen />
     <x-flash-messages />

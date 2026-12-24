@@ -295,9 +295,157 @@ class Navigation
             return $restrito === [] ? [] : [['label' => 'Acesso inicial', 'items' => $restrito]];
         }
 
+        // Navegação exclusiva para Técnico / Funcionário de Campo (sem menus administrativos).
+        if (self::isFieldOnly($user)) {
+            return self::buildScopedSections($user, [
+                [
+                    'label' => 'Minha Rota',
+                    'items' => [
+                        ['label' => 'Aplicativo de Campo', 'route' => 'field.app', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-mobile-screen-button'],
+                        ['label' => 'Visitas de campo', 'route' => 'checkins.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-route'],
+                        ['label' => 'Mapa GPS', 'route' => 'gps.index', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-map-location-dot'],
+                        ['label' => 'Notificações', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell'],
+                    ],
+                ],
+                [
+                    'label' => 'Meus Atendimentos',
+                    'items' => [
+                        ['label' => 'Ordens de serviço', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
+                        ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset'],
+                        ['label' => 'Agenda', 'route' => 'agenda.index', 'permission' => 'agenda.view', 'feature' => 'agenda', 'icon' => 'fa-solid fa-calendar-days'],
+                        ['label' => 'Estoque', 'route' => 'movements.index', 'permission' => 'stock.view', 'feature' => 'stock', 'icon' => 'fa-solid fa-right-left'],
+                    ],
+                ],
+                [
+                    'label' => 'Minha Conta',
+                    'items' => [
+                        ['label' => 'Meu Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-id-badge'],
+                    ],
+                ],
+            ]);
+        }
+
+        // Navegação exclusiva para Cliente final (sem menus operacionais internos ou admin).
+        if (self::isClientOnly($user)) {
+            return self::buildScopedSections($user, [
+                [
+                    'label' => 'Portal do Cliente',
+                    'items' => [
+                        ['label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'icon' => 'fa-solid fa-gauge-high'],
+                        ['label' => 'Ordens de serviço', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
+                        ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset'],
+                        ['label' => 'Notificações', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell'],
+                    ],
+                ],
+                [
+                    'label' => 'Minha Conta',
+                    'items' => [
+                        ['label' => 'Meu Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-id-badge'],
+                    ],
+                ],
+            ]);
+        }
+
+        return self::buildScopedSections($user, static::sections());
+    }
+
+    /**
+     * Abas inferiores exclusivas do celular (`< 992px`), estritamente filtradas
+     * pela função do usuário (Zero Trust RBAC).
+     *
+     * @return list<array{label: string, url: string, icon: string, active: bool}>
+     */
+    public static function mobileTabs(User $user): array
+    {
+        if (! PlanCatalog::hasOperationalAccess($user)) {
+            return [];
+        }
+
+        $candidatos = match (true) {
+            self::isFieldOnly($user) => [
+                ['label' => 'Rota', 'route' => 'field.app', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-route'],
+                ['label' => 'Ordens', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
+                ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset'],
+                ['label' => 'Agenda', 'route' => 'agenda.index', 'permission' => 'agenda.view', 'feature' => 'agenda', 'icon' => 'fa-solid fa-calendar-days'],
+                ['label' => 'Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-user'],
+            ],
+            self::isClientOnly($user) => [
+                ['label' => 'Início', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'icon' => 'fa-solid fa-house'],
+                ['label' => 'Ordens', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
+                ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset'],
+                ['label' => 'Avisos', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell'],
+                ['label' => 'Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-user'],
+            ],
+            default => [
+                ['label' => 'Painel', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'icon' => 'fa-solid fa-gauge-high'],
+                ['label' => 'Ordens', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
+                ['label' => 'GPS', 'route' => 'gps.index', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-map-location-dot'],
+                ['label' => 'Caixa', 'route' => 'financial.index', 'permission' => 'financial.view', 'feature' => 'financial', 'icon' => 'fa-solid fa-sack-dollar'],
+                ['label' => 'Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-user'],
+            ],
+        };
+
+        $tabs = [];
+        foreach ($candidatos as $item) {
+            if (! Route::has($item['route'])) {
+                continue;
+            }
+            if ($item['permission'] !== null && ! $user->hasPermission($item['permission'])) {
+                continue;
+            }
+            if (isset($item['feature']) && ! PlanCatalog::allowsFeature($user, $item['feature'])) {
+                continue;
+            }
+
+            $tabs[] = [
+                'label' => $item['label'],
+                'url' => route($item['route']),
+                'icon' => $item['icon'],
+                'active' => request()->routeIs($item['route']) || request()->routeIs(static::familia($item['route'])),
+            ];
+        }
+
+        return count($tabs) >= 2 ? array_slice($tabs, 0, 5) : [];
+    }
+
+    public static function roleBadge(User $user): string
+    {
+        return match (true) {
+            $user->isRoot() => 'Administrador Raiz',
+            $user->isAdministrator() => 'Administrador',
+            $user->hasRole('supervisor') => 'Supervisor / Gestor',
+            self::isFieldOnly($user) => 'Técnico de Campo',
+            self::isClientOnly($user) => 'Cliente',
+            $user->technician !== null => 'Operação de Campo',
+            default => 'Equipe Interna',
+        };
+    }
+
+    public static function isFieldOnly(User $user): bool
+    {
+        return ! $user->isRoot()
+            && ! $user->isAdministrator()
+            && $user->technician !== null
+            && ! $user->hasAnyPermission(['users.view', 'roles.view', 'settings.view', 'financial.view', 'audit.view']);
+    }
+
+    public static function isClientOnly(User $user): bool
+    {
+        return ! $user->isRoot()
+            && ! $user->isAdministrator()
+            && $user->client_id !== null
+            && ! $user->hasAnyPermission(['users.view', 'roles.view', 'settings.view', 'financial.view', 'orders.execute']);
+    }
+
+    /**
+     * @param  array<int, array{label: string, items: array<int, array{label: string, route: string, permission: string|null, icon: string, feature?: string, root?: bool}>}>  $sections
+     * @return array<int, array{label: string, items: array<int, array{label: string, url: string, icon: string, active: bool, locked?: bool}>}>
+     */
+    private static function buildScopedSections(User $user, array $sections): array
+    {
         $visible = [];
 
-        foreach (static::sections() as $section) {
+        foreach ($sections as $section) {
             $items = [];
 
             foreach ($section['items'] as $item) {

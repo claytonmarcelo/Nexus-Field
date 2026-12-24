@@ -14,6 +14,7 @@
     src="{{ \App\Support\SiteContent::get('logo_url') ?: asset('img/'.$arquivo.'.png') }}"
     width="{{ $lado }}"
     height="{{ $lado }}"
-    style="width: {{ $lado / 16 }}rem; height: {{ $lado / 16 }}rem"
+    style="width: {{ $lado / 16 }}rem; height: {{ $lado / 16 }}rem; max-width: 100%; max-height: 100%; object-fit: contain"
+    decoding="async"
     alt=""
 />

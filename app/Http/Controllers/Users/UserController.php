@@ -96,10 +96,14 @@ class UserController extends Controller
 
         UserContext::invalidate();
 
-        Auditor::gravar(
+        Auditor::gravarRbac(
+            'rbac.user_created',
             'conta criada',
             $conta,
-            [],
+            [
+                'roles' => [[], $conta->roles()->orderBy('name')->pluck('name')->all()],
+                'status' => [null, $conta->status],
+            ],
             sprintf('%s (%s) entrou com %s.', $conta->name, $conta->email, $this->descreverPapeis($conta)),
         );
 
@@ -162,9 +166,13 @@ class UserController extends Controller
         }
 
         $mudou = [];
+        $diffRbac = [];
 
-        DB::transaction(function () use ($conta, $validado, &$mudou): void {
+        DB::transaction(function () use ($conta, $validado, &$mudou, &$diffRbac): void {
             $antes = $conta->roles()->pluck('roles.id')->all();
+            $antesNomes = $conta->roles()->orderBy('name')->pluck('name')->all();
+            $statusAntes = $conta->status;
+            $emailAntes = $conta->email;
 
             $conta->update([
                 'name' => $validado['name'],
@@ -177,30 +185,36 @@ class UserController extends Controller
             if (filled($validado['password'] ?? null)) {
                 $conta->update(['password' => $validado['password']]);
                 $mudou[] = 'senha redefinida';
+                $diffRbac['password'] = ['[alterada]', '[redefinida]'];
             }
 
             $conta->roles()->sync($validado['papeis']);
             $conta->unsetRelation('roles');
 
             if ($antes !== $conta->roles()->pluck('roles.id')->all()) {
+                $depoisNomes = $conta->roles()->orderBy('name')->pluck('name')->all();
                 $mudou[] = 'papéis agora: '.$this->descreverPapeis($conta);
+                $diffRbac['roles'] = [$antesNomes, $depoisNomes];
             }
 
             if ($conta->wasChanged('status')) {
                 $mudou[] = sprintf('situação: %s', StatusCatalog::label('user', $conta->status));
+                $diffRbac['status'] = [$statusAntes, $conta->status];
             }
 
             if ($conta->wasChanged('email')) {
                 $mudou[] = sprintf('e-mail: %s', $conta->email);
+                $diffRbac['email'] = [$emailAntes, $conta->email];
             }
         });
 
         UserContext::invalidate();
 
-        Auditor::gravar(
+        Auditor::gravarRbac(
+            isset($diffRbac['roles']) ? 'rbac.user_roles_changed' : 'rbac.user_updated',
             'conta atualizada',
             $conta,
-            [],
+            $diffRbac,
             $mudou === []
                 ? sprintf('%s revisou os dados de %s.', $editor->name, $conta->name)
                 : sprintf('%s · %s.', $conta->name, implode(' · ', $mudou)),
@@ -233,9 +247,10 @@ class UserController extends Controller
             ));
         }
 
+        $papeisAntes = $conta->roles()->orderBy('name')->pluck('name')->all();
         $conta->delete();
 
-        Auditor::gravar('conta excluída', $conta, [], sprintf('%s saiu do acesso; o histórico dela fica onde está.', $conta->name));
+        Auditor::gravarRbac('rbac.user_deleted', 'conta excluída', $conta, ['roles' => [$papeisAntes, []], 'status' => [$conta->status, 'deleted']], sprintf('%s saiu do acesso; o histórico dela fica onde está.', $conta->name));
 
         return redirect()
             ->route('users.index')

@@ -82,3 +82,25 @@ flowchart LR
 - **Novas rotas autenticadas (`267` no total):** `GET /gps/geo/buscar` (`gps.geo.search`) e `GET /gps/geo/reverso` (`gps.geo.reverse`), ambas protegidas por `auth`, `subscribed`, `plan.feature:gps`, `permission:orders.view` e `throttle:60,1`.
 - **Anti-SSRF em Geocodificação (`BrazilGeocodingService`):** allowlist fixa HTTPS (`nominatim.openstreetmap.org`, `viacep.com.br`, `photon.komoot.io`), timeout explícito (`6s`), cache server-side e zero exposição de chaves externas no bundle client-side.
 - **Auditoria `npm audit --omit=dev`:** `0 vulnerabilities`.
+
+---
+
+## 7. Blindagem Zero Trust RBAC, Anti-IDOR de Campo & Logo Mobile (Rodada 2026-12-23)
+
+- **Logo proporcional no aplicativo de campo e mobile (Dark/Light):**
+  - `brand-mark.blade.php`: `max-width: 100%; max-height: 100%; object-fit: contain; decoding="async"`.
+  - Telas de autenticação (`auth-shell.blade.php` + `auth-split.css`): bloco `.nf-auth-mobile-brand` exibido apenas em `< 992px` com altura `clamp(64px, 16vw, 80px)` (`max 88px`) e `drop-shadow` calibrado para tema claro/escuro.
+  - Cabeçalho/sidebar (`components.css`, `public.css`): `max-width/max-height` entre `32px` e `40px` (`object-fit: contain`); logo de destaque da boas-vindas mobile em `64–88px`; preloader mobile em `max 80px`.
+  - Aplicativo de campo (`field/app.blade.php` + `responsive.css`): cabeçalho compacto `.nf-field-app-hero` com `.nf-field-app-logo` (`36px`, `max 40px`) e selo de perfil `Navigation::roleBadge($usuario)`.
+- **Prevenção rigorosa de IDOR/BOLA em campo:**
+  - `RouteSequenceValidator::ordemPertenceAoTecnico()`: valida `company_id`, `technician_id` ou atribuição ativa (`released_at IS NULL`) antes de aceitar operação em ordem.
+  - `GpsController::app()`: bloqueia contas exclusivas de cliente (`403 Forbidden`).
+  - `GpsController::storeEvidence()`, `storeMessage()`, `localizacao()` e `syncOffline()`: bloqueiam ordens ou `technician_id` alheios com `403` e registram evento `rbac.idor_attempt` no `SecurityLogger` (e filtram IDs inválidos nos breadcrumbs/sync offline).
+- **Auditoria RBAC imutável com `X-Request-Id` e detecção de escalonamento:**
+  - `Auditor::gravarRbac()`: grava diff estruturado + `request_id` no `AuditLog` append-only e emite evento JSON `warning` em `SecurityLogger`.
+  - `RoleController` e `UserController`: passaram a registrar criação, atualização e exclusão de papéis/usuários (incluindo diff de `permissions`, `roles`, `status`, `email` e marcador `[redefinida]` para senha) via `Auditor::gravarRbac()`.
+  - `ProfileController::update()` e `RegisterController::store()`: detectam e logam `rbac.escalation_attempt` sempre que campos privilegiados (`role`, `roles`, `papeis`, `permissions`, `permissoes`, `is_root`, `company_id`, `status`, `client_id`, `subscription_status`, `plan_id`) são enviados indevidamente no payload.
+- **Navegação exclusiva por perfil e abas inferiores mobile/tablet (`< 992px`):**
+  - `Navigation::for()` entrega grupos dedicados para técnico de campo (`Minha Rota`, `Meus Atendimentos`, `Minha Conta`) e cliente (`Portal do Cliente`, `Minha Conta`), ocultando menus administrativos.
+  - `Navigation::mobileTabs()` + `resources/views/components/app/mobile-nav.blade.php` + `responsive.css` (`@media (max-width: 991.98px)`) renderizam barra inferior fixa com `env(safe-area-inset-bottom)` e até 5 atalhos exclusivos do papel ativo.
+  - Contrato existente preservado: `supervisor` mantém gestão de usuários dentro do próprio alcance, bloqueado (`403`) para editar papéis de sistema/criar papéis/atribuir `administrator`/tocar em `is_root`.

@@ -807,6 +807,24 @@ html {
         font-size: .95rem;
     }
 
+    .nf-public-header .nf-brand-mark {
+        width: clamp(32px, 8vw, 36px) !important;
+        height: clamp(32px, 8vw, 36px) !important;
+        max-width: 40px;
+        max-height: 40px;
+        object-fit: contain;
+    }
+
+    .nf-brand-stage {
+        padding-block: .5rem;
+    }
+
+    .nf-brand-stage-logo {
+        width: clamp(64px, 22vw, 88px);
+        max-width: 88px;
+        max-height: 88px;
+        object-fit: contain;
+    }
 }
 
 /* Cadastro público em etapas. A casca reaproveita `.nf-auth`; aqui só o que é

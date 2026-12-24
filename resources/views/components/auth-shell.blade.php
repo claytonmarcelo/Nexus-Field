@@ -62,6 +62,18 @@
 
             <main class="nf-auth-main" id="conteudo">
                 <div class="nf-auth-card">
+                    <div class="nf-auth-mobile-brand">
+                        <img
+                            src="{{ $nfAuth['logo_url'] ?: asset('img/logo-nexus-480.png') }}"
+                            alt="{{ $nfAuth['brand_name'] }}"
+                            decoding="async"
+                            fetchpriority="high"
+                        />
+                        <div class="nf-auth-mobile-brand-copy">
+                            <strong>{{ $nfAuth['brand_name'] }}</strong>
+                            <span>{{ $nfAuth['brand_tagline'] }}</span>
+                        </div>
+                    </div>
                     <p class="nf-auth-greeting">{{ (now()->hour < 12 ? 'Bom dia' : (now()->hour < 18 ? 'Boa tarde' : 'Boa noite')) . ' · ' . ucfirst(now()->translatedFormat('l, d \d\e F')) }}</p>
                     <h1 class="nf-auth-title">{{ $title }}</h1>
                     @if ($subtitle)

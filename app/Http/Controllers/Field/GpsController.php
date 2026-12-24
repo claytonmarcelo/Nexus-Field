@@ -19,6 +19,7 @@ use App\Support\Auditor;
 use App\Support\NotificationBadge;
 use App\Support\SafeImageUpload;
 use App\Support\SchemaCache;
+use App\Support\SecurityLogger;
 use App\Support\StatusCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -156,6 +157,11 @@ class GpsController extends Controller
     public function app(Request $request): View
     {
         $usuario = $request->user();
+        abort_if(
+            $usuario->client_id !== null && $usuario->technician === null,
+            403,
+            'O aplicativo de campo é exclusivo para equipes internas e técnicos.',
+        );
         $tecnico = $usuario->technician;
         $raioGeofence = RouteSequenceValidator::raioConfigurado();
 
@@ -250,9 +256,26 @@ class GpsController extends Controller
         $ordemNumero = null;
         $ordemId = null;
         if (! empty($validado['service_order_id'])) {
-            $ordem = ServiceOrder::query()->whereKey((int) $validado['service_order_id'])->first(['id', 'number']);
+            $ordem = ServiceOrder::query()->whereKey((int) $validado['service_order_id'])->first(['id', 'company_id', 'technician_id', 'number']);
+            if ($ordem !== null && $usuario->technician !== null && ! RouteSequenceValidator::ordemPertenceAoTecnico($usuario->technician, $ordem)) {
+                SecurityLogger::event('rbac.idor_attempt', [
+                    'resource' => 'service_order',
+                    'resource_id' => $ordem->id,
+                    'action' => 'field.messages.store',
+                ], 'warning', $request);
+                abort(403, 'Você não tem permissão para vincular mensagens a esta ordem.');
+            }
             $ordemId = $ordem?->id;
             $ordemNumero = $ordem?->number;
+        }
+
+        if ($usuario->technician !== null && ! empty($validado['technician_id']) && (int) $validado['technician_id'] !== (int) $usuario->technician->id) {
+            SecurityLogger::event('rbac.idor_attempt', [
+                'resource' => 'technician',
+                'resource_id' => (int) $validado['technician_id'],
+                'action' => 'field.messages.store',
+            ], 'warning', $request);
+            abort(403, 'Técnicos não podem enviar alertas em nome de outro colaborador.');
         }
 
         $meta = array_filter([
@@ -405,9 +428,12 @@ class GpsController extends Controller
 
         $ordemId = null;
         if (! empty($validado['service_order_id'])) {
-            $ordemId = ServiceOrder::query()
+            $ordemAlvo = ServiceOrder::query()
                 ->whereKey((int) $validado['service_order_id'])
-                ->value('id');
+                ->first(['id', 'company_id', 'technician_id']);
+            if ($ordemAlvo !== null && RouteSequenceValidator::ordemPertenceAoTecnico($tecnico, $ordemAlvo)) {
+                $ordemId = $ordemAlvo->id;
+            }
         }
 
         if (SchemaCache::hasTable('technician_locations')) {
@@ -480,6 +506,8 @@ class GpsController extends Controller
 
         $ordemIdsValidas = ServiceOrder::query()
             ->whereIn('id', collect($validado['events'])->pluck('service_order_id')->filter()->unique()->all())
+            ->get(['id', 'company_id', 'technician_id'])
+            ->filter(static fn (ServiceOrder $o): bool => RouteSequenceValidator::ordemPertenceAoTecnico($tecnico, $o))
             ->pluck('id')
             ->all();
         $mapaOrdens = array_flip($ordemIdsValidas);
@@ -647,6 +675,14 @@ class GpsController extends Controller
         $tecnico = $usuario->technician;
 
         abort_unless($tecnico !== null, 403, 'Somente técnicos vinculados podem registrar comprovação de entrega.');
+        if (! RouteSequenceValidator::ordemPertenceAoTecnico($tecnico, $ordem)) {
+            SecurityLogger::event('rbac.idor_attempt', [
+                'resource' => 'service_order',
+                'resource_id' => $ordem->id,
+                'action' => 'field.evidence.store',
+            ], 'warning', $request);
+            abort(403, 'Você não tem permissão para registrar comprovação em uma ordem atribuída a outro técnico.');
+        }
         abort_unless(SchemaCache::hasTable('delivery_evidences'), 503, 'Módulo de evidências ainda não foi migrado neste ambiente.');
 
         $validado = $request->validate([

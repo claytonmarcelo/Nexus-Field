@@ -10,6 +10,7 @@ use App\Models\FieldRouteAlert;
 use App\Models\ServiceOrder;
 use App\Models\Technician;
 use App\Models\TechnicianLocation;
+use App\Models\User;
 use App\Support\SettingsCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -633,6 +634,82 @@ class FieldRadarTest extends TestCase
         preg_match('/<div class="nf-preloader[^"]*" style="([^"]*)"/', $htmlLogin, $mPreloader);
         $this->assertNotEmpty($mPreloader, 'Preloader deve estar presente em /login');
         $this->assertStringNotContainsString('background:', $mPreloader[1]);
+    }
+
+    public function test_anti_idor_campo_bloqueia_evidencia_mensagem_alheia_e_acesso_cliente(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('radar-idor');
+        $userA = $this->makeUser('technician', $empresa, 'tec-idor-a@test.local');
+        $tecA = Technician::query()->create([
+            'company_id' => $empresa->id,
+            'user_id' => $userA->id,
+            'name' => 'Técnico A',
+            'status' => 'available',
+        ]);
+        $userB = User::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Usuário technician B',
+            'email' => 'tec-idor-b@test.local',
+            'password' => 'Senha-Forte-123',
+            'status' => 'active',
+        ]);
+        $userB->roles()->attach($userA->roles->first()->id);
+        $tecB = Technician::query()->create([
+            'company_id' => $empresa->id,
+            'user_id' => $userB->id,
+            'name' => 'Técnico B',
+            'status' => 'available',
+        ]);
+        $cliente = Client::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente IDOR',
+            'status' => 'active',
+        ]);
+        $ordemDeA = $this->ordem($empresa, $cliente, $tecA, 'OS-IDOR-01', -22.9068, -43.1729, now()->addHour());
+
+        // Técnico B não pode registrar evidência na OS do Técnico A (403).
+        $this->actingAs($userB->fresh())
+            ->postJson(route('field.evidence.store', $ordemDeA), [
+                'receiver_name' => 'Intruso',
+                'receiver_role' => 'employee',
+                'facade_photo_data' => self::FOTO_PIXEL,
+                'product_photo_data' => self::FOTO_PIXEL,
+                'latitude' => -22.9068,
+                'longitude' => -43.1729,
+            ])
+            ->assertForbidden();
+
+        // Técnico B não pode vincular mensagem à OS do Técnico A nem se passar pelo Técnico A (403).
+        $this->actingAs($userB->fresh())
+            ->postJson(route('field.messages.store'), [
+                'service_order_id' => $ordemDeA->id,
+                'message' => 'Tentativa de vincular OS alheia.',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($userB->fresh())
+            ->postJson(route('field.messages.store'), [
+                'technician_id' => $tecA->id,
+                'message' => 'Tentativa de falsificar remetente.',
+            ])
+            ->assertForbidden();
+
+        // Cliente vinculado não pode abrir o Aplicativo de Campo (403).
+        $usuarioCliente = $this->makeUser('client', $empresa, 'cliente-idor@test.local');
+        $usuarioCliente->forceFill(['client_id' => $cliente->id])->save();
+        $this->actingAs($usuarioCliente->fresh())
+            ->get(route('field.app'))
+            ->assertForbidden();
+
+        // Técnico autorizado vê cabeçalho compacto com logo proporcional e barra inferior mobile dedicada.
+        $this->actingAs($userA->fresh())
+            ->get(route('field.app'))
+            ->assertOk()
+            ->assertSee('nf-field-app-hero', false)
+            ->assertSee('nf-field-app-logo', false)
+            ->assertSee('nf-mobile-nav', false)
+            ->assertSee('Técnico de Campo');
     }
 
     private function ordem(
