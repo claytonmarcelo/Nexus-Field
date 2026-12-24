@@ -996,27 +996,19 @@
     box-shadow: var(--nf-shadow-lg), 0 0 0 1px var(--nf-primary);
 }
 
-.nf-tier-tone--deep {
-    --nf-tier-accent: var(--nf-brand-deep);
+.nf-tier-tone--deep,
+.nf-tier-tone--core,
+.nf-tier-tone--vivid {
+    --nf-tier-accent: var(--nf-primary);
     --nf-tier-accent-deep: var(--nf-brand-deep);
 }
 
-.nf-tier-tone--core {
+[data-bs-theme="dark"] .nf-tier-card,
+[data-bs-theme="dark"] .nf-tier-tone--deep,
+[data-bs-theme="dark"] .nf-tier-tone--core,
+[data-bs-theme="dark"] .nf-tier-tone--vivid {
     --nf-tier-accent: var(--nf-primary);
     --nf-tier-accent-deep: var(--nf-brand-core);
-}
-
-.nf-tier-tone--vivid {
-    --nf-tier-accent: var(--nf-brand-core);
-    --nf-tier-accent-deep: var(--nf-brand-deep);
-}
-
-[data-bs-theme="dark"] .nf-tier-tone--deep {
-    --nf-tier-accent: var(--nf-brand-core);
-}
-
-[data-bs-theme="dark"] .nf-tier-tone--vivid {
-    --nf-tier-accent: var(--nf-brand-vivid);
 }
 
 .nf-tier-top {

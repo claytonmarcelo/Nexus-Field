@@ -157,6 +157,9 @@ function initDashboardRadar(root: HTMLElement): void {
     const statAlert = root.querySelector<HTMLElement>('[data-nf-fr-stat="alert"]');
     const statOrders = root.querySelector<HTMLElement>('[data-nf-fr-stat="orders"]');
     const statPoints = root.querySelector<HTMLElement>('[data-nf-fr-stat="points"]');
+    const radarOverlayEl = root.querySelector<HTMLElement>('[data-nf-radar-overlay]');
+    const radarOverlayToggle = root.querySelector<HTMLButtonElement>('[data-nf-radar-overlay-toggle]');
+    const radarBeaconEl = root.querySelector<SVGElement>('[data-nf-radar-beacon]');
 
     let engine: BrazilMapEngine | null = null;
     let markerLayer: L.LayerGroup | null = null;
@@ -302,11 +305,16 @@ function initDashboardRadar(root: HTMLElement): void {
             if (!pos) return;
             bounds.push([pos.lat, pos.lng]);
 
+            const extra = agent as FieldAgent & { celular_desligado?: boolean };
+            const pinStateClass = extra.celular_desligado ? 'is-alert' : 'is-live';
+            const innerContent = agent.avatar
+                ? `<img src="${esc(agent.avatar)}" alt="${esc(agent.nome)}">`
+                : `<span>${esc(initials(agent.nome))}</span>`;
             const icon = L.divIcon({
-                className: 'nf-fr-map-pin',
-                html: agent.avatar
-                    ? `<img src="${esc(agent.avatar)}" alt="${esc(agent.nome)}">`
-                    : `<span>${esc(initials(agent.nome))}</span>`,
+                className: `nf-fr-map-pin ${pinStateClass}`,
+                html: `<span class="nf-fr-map-pin-pulse" aria-hidden="true"></span>`
+                    + `<span class="nf-fr-map-pin-core">${innerContent}</span>`
+                    + `<span class="nf-fr-map-pin-status" aria-hidden="true"></span>`,
                 iconSize: [34, 34],
                 iconAnchor: [17, 17],
             });
@@ -336,6 +344,10 @@ function initDashboardRadar(root: HTMLElement): void {
 
             markerById.set(agent.id, { lat: pos.lat, lng: pos.lng, marker });
         });
+
+        if (radarBeaconEl) {
+            radarBeaconEl.toggleAttribute('hidden', markerById.size > 0);
+        }
 
         if (emptyHintEl) {
             emptyHintEl.hidden = bounds.length > 0;
@@ -388,6 +400,16 @@ function initDashboardRadar(root: HTMLElement): void {
             }
         }
     });
+
+    if (radarOverlayToggle && radarOverlayEl) {
+        radarOverlayToggle.addEventListener('click', () => {
+            const visible = radarOverlayEl.hidden;
+            radarOverlayEl.hidden = !visible;
+            radarOverlayToggle.classList.toggle('btn-primary', visible);
+            radarOverlayToggle.classList.toggle('btn-outline-secondary', !visible);
+            radarOverlayToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+        });
+    }
 
     // Mapa ao Vivo inicia ativo no Radar para acesso imediato às ruas, vielas, becos e comunidades.
     if (satPane && !satPane.hidden) {

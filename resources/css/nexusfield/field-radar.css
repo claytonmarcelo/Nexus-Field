@@ -8,6 +8,12 @@
     margin-bottom: .75rem;
 }
 
+.nf-fr-map-stage {
+    position: relative;
+    border-radius: .85rem;
+    overflow: hidden;
+}
+
 .nf-fr-map {
     width: 100%;
     height: 22rem;
@@ -15,6 +21,173 @@
     border: 1px solid var(--nf-line);
     overflow: hidden;
     background: var(--nf-bg);
+}
+
+/* Sobreposição tática transparente do Radar (risco girando + N/S/L/O + ponto verde piscando) */
+.nf-fr-radar-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 450;
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: .85rem;
+}
+
+.nf-fr-radar-overlay[hidden] {
+    display: none;
+}
+
+.nf-fr-radar-sweep {
+    position: absolute;
+    width: min(20rem, 85%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: conic-gradient(
+        from 0deg,
+        color-mix(in srgb, #22c55e 28%, transparent) 0deg,
+        color-mix(in srgb, #22c55e 10%, transparent) 38deg,
+        transparent 78deg,
+        transparent 360deg
+    );
+    animation: nf-radar-spin 6s linear infinite;
+}
+
+.nf-fr-radar-arm {
+    position: absolute;
+    left: 50%;
+    bottom: 50%;
+    width: 2px;
+    height: 50%;
+    transform-origin: bottom center;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, #4ade80 0%, rgba(34, 197, 94, .45) 75%, transparent 100%);
+    box-shadow: 0 0 8px rgba(34, 197, 94, .85), 0 0 16px rgba(34, 197, 94, .45);
+}
+
+.nf-fr-radar-reticle {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.nf-fr-radar-axis {
+    stroke: rgba(34, 197, 94, .42);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+}
+
+.nf-fr-radar-ring {
+    stroke: rgba(34, 197, 94, .5);
+    stroke-width: 1.1;
+    fill: none;
+}
+
+.nf-fr-radar-ring.is-dashed {
+    stroke-dasharray: 5 5;
+    stroke: rgba(34, 197, 94, .36);
+}
+
+.nf-fr-radar-dot {
+    fill: #22c55e;
+    stroke: #ffffff;
+    stroke-width: 1.8;
+    filter: drop-shadow(0 0 6px rgba(34, 197, 94, .95));
+}
+
+.nf-fr-radar-halo {
+    fill: rgba(34, 197, 94, .28);
+    stroke: rgba(74, 222, 128, .75);
+    stroke-width: 1.2;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: nf-fr-pulse-ring 2s ease-out infinite;
+}
+
+.nf-fr-radar-halo.is-delay {
+    animation-delay: .85s;
+}
+
+.nf-fr-radar-beacon[hidden] {
+    display: none;
+}
+
+.nf-fr-cardinal {
+    position: absolute;
+    z-index: 2;
+    padding: .12rem .48rem;
+    border-radius: 999px;
+    background: rgba(5, 22, 12, .78);
+    border: 1px solid rgba(34, 197, 94, .55);
+    color: #86efac;
+    font-family: var(--nf-font-mono);
+    font-size: .62rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    line-height: 1.3;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+
+.nf-fr-cardinal.is-n {
+    top: .45rem;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.nf-fr-cardinal.is-s {
+    bottom: .45rem;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.nf-fr-cardinal.is-l {
+    right: .5rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.nf-fr-cardinal.is-o {
+    left: .5rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+@keyframes nf-fr-pulse-ring {
+    0% {
+        transform: scale(.55);
+        opacity: .95;
+    }
+    100% {
+        transform: scale(2.15);
+        opacity: 0;
+    }
+}
+
+@keyframes nf-fr-pin-blink {
+    0% {
+        transform: scale(.92);
+        opacity: .95;
+    }
+    70%, 100% {
+        transform: scale(1.9);
+        opacity: 0;
+    }
+}
+
+@keyframes nf-fr-dot-blink {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: .4;
+        transform: scale(.85);
+    }
 }
 
 /* Faixa objetiva de cobertura em tempo real no Radar */
@@ -118,6 +291,12 @@
     background: var(--nf-surface);
     box-shadow: 0 1.4rem 3.5rem rgba(0, 0, 0, .65);
     height: calc(100dvh - 1.5rem);
+}
+
+.nf-map-fullscreen-host.is-fullscreen .nf-fr-map-stage {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
 }
 
 .nf-map-fullscreen-host.is-fullscreen .nf-fr-map,
@@ -383,22 +562,77 @@ body.nf-map-lock-scroll {
 }
 
 .nf-fr-map-pin {
+    position: relative;
     display: grid;
     place-items: center;
     border-radius: 50%;
+    overflow: visible;
+    background: transparent;
+    border: 0;
+}
+
+.nf-fr-map-pin-core {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
     overflow: hidden;
-    border: 2.5px solid var(--nf-primary);
-    background: #0a140d;
+    display: grid;
+    place-items: center;
+    border: 2.5px solid #22c55e;
+    background: #07190e;
     color: #fff;
     font-size: .72rem;
     font-weight: 800;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
+    box-shadow: 0 0 12px rgba(34, 197, 94, .6), 0 4px 12px rgba(0, 0, 0, .45);
 }
 
-.nf-fr-map-pin img {
+.nf-fr-map-pin-core img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.nf-fr-map-pin-pulse {
+    position: absolute;
+    inset: -3px;
+    z-index: 1;
+    border-radius: 50%;
+    border: 2px solid #22c55e;
+    background: rgba(34, 197, 94, .28);
+    animation: nf-fr-pin-blink 1.8s ease-out infinite;
+    pointer-events: none;
+}
+
+.nf-fr-map-pin-status {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    z-index: 3;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 0 6px rgba(34, 197, 94, .95);
+    animation: nf-fr-dot-blink 1.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.nf-fr-map-pin.is-alert .nf-fr-map-pin-core {
+    border-color: #ef4444;
+    box-shadow: 0 0 12px rgba(239, 68, 68, .65), 0 4px 12px rgba(0, 0, 0, .45);
+}
+
+.nf-fr-map-pin.is-alert .nf-fr-map-pin-pulse {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, .28);
+}
+
+.nf-fr-map-pin.is-alert .nf-fr-map-pin-status {
+    background: #ef4444;
+    box-shadow: 0 0 6px rgba(239, 68, 68, .95);
 }
 
 /* Lista de paradas sequenciais no /campo */

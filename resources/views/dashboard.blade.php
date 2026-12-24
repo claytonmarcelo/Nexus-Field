@@ -774,6 +774,9 @@
                                         </div>
                                         <div class="d-flex flex-wrap gap-1 align-items-center">
                                             <span class="small nf-text-muted-2 me-1 d-none d-sm-inline">Raio: <strong>{{ $raioGeofence ?? 50 }} m</strong></span>
+                                            <button type="button" class="btn btn-sm btn-primary rounded-pill" data-nf-radar-overlay-toggle aria-pressed="true" title="Exibir/ocultar varredura do radar">
+                                                <i class="fa-solid fa-satellite-dish me-1" aria-hidden="true"></i><span>Radar</span>
+                                            </button>
                                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-nf-map-locate title="Minha localização GPS">
                                                 <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
                                             </button>
@@ -789,7 +792,30 @@
                                         </div>
                                     </div>
 
-                                    <div id="nf-dash-radar-map" class="nf-fr-map" role="application" aria-label="Mapa em tempo real de ruas, avenidas, vielas, becos, bairros e comunidades do Brasil"></div>
+                                    <div class="nf-fr-map-stage">
+                                        <div id="nf-dash-radar-map" class="nf-fr-map" role="application" aria-label="Mapa em tempo real de ruas, avenidas, vielas, becos, bairros e comunidades do Brasil"></div>
+                                        <div class="nf-fr-radar-overlay" data-nf-radar-overlay aria-hidden="true">
+                                            <span class="nf-fr-radar-sweep">
+                                                <span class="nf-fr-radar-arm"></span>
+                                            </span>
+                                            <svg viewBox="0 0 400 260" class="nf-fr-radar-reticle" preserveAspectRatio="xMidYMid meet">
+                                                <line x1="200" y1="22" x2="200" y2="238" class="nf-fr-radar-axis" />
+                                                <line x1="70" y1="130" x2="330" y2="130" class="nf-fr-radar-axis" />
+                                                <circle cx="200" cy="130" r="36" class="nf-fr-radar-ring is-dashed" />
+                                                <circle cx="200" cy="130" r="72" class="nf-fr-radar-ring" />
+                                                <circle cx="200" cy="130" r="108" class="nf-fr-radar-ring is-dashed" />
+                                                <g class="nf-fr-radar-beacon" data-nf-radar-beacon>
+                                                    <circle cx="200" cy="130" r="15" class="nf-fr-radar-halo" />
+                                                    <circle cx="200" cy="130" r="9" class="nf-fr-radar-halo is-delay" />
+                                                    <circle cx="200" cy="130" r="5" class="nf-fr-radar-dot" />
+                                                </g>
+                                            </svg>
+                                            <span class="nf-fr-cardinal is-n">N · NORTE</span>
+                                            <span class="nf-fr-cardinal is-s">S · SUL</span>
+                                            <span class="nf-fr-cardinal is-l">L · LESTE</span>
+                                            <span class="nf-fr-cardinal is-o">O · OESTE</span>
+                                        </div>
+                                    </div>
                                     <div class="nf-map-hud" data-nf-map-hud hidden aria-live="polite"></div>
 
                                     <div class="nf-fr-empty-hint" data-nf-fr-empty-hint hidden>
