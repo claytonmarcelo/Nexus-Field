@@ -6,8 +6,8 @@
     // os filtros seguem sendo um FORM GET de verdade e o botão de marcar continua
     // levando ao formulário que grava.
     $rotuloAlcance = $restrito
-        ? 'A sua escala: só o que é seu sai do banco — nem compromisso, nem a janela marcada de uma ordem.'
-        : 'A escala da empresa num quadro só: o que o escritório marcou e a janela que cada ordem já pediu.';
+        ? 'Sua escala operacional: exibe apenas os compromissos e ordens de serviço atribuídos a você.'
+        : 'Escala unificada da empresa: compromissos registrados pelo escritório e janelas previstas das ordens de serviço.';
 @endphp
 
 <x-layouts.app
@@ -18,11 +18,11 @@
 >
     <div class="nf-list-head">
         <p class="nf-list-head-titulo">
-            Compromissos marcados aqui, ordens agendadas ali embaixo
+            Compromissos e ordens agendadas
             @if ($restrito)
-                · seus
+                · sua escala
             @else
-                · da empresa
+                · toda a empresa
             @endif
         </p>
 
@@ -38,16 +38,15 @@
     @unless ($restrito)
         <x-ui.filters :rota="route('agenda.index')" :limpar="route('agenda.index')">
             <x-ui.select label="Técnico" name="tecnico" :opcoes="$tecnicos" :value="$tecnico"
-                placeholder="A escala inteira" data-nf-autosubmit
-                hint="Filtra o quadro pelo banco, não pelo que o navegador já desenhou." />
+                placeholder="Todos os técnicos" data-nf-autosubmit
+                hint="Aplica o filtro diretamente na consulta ao servidor." />
 
             <x-ui.select label="Tipo" name="tipo" :opcoes="$tipos" :value="$tipo"
                 placeholder="Todos os tipos" data-nf-autosubmit />
 
             <div class="nf-filters-largo">
                 <p class="nf-text-muted-2 small mb-0">
-                    O calendário lê a janela que está na tela. Mude de mês, de semana ou de dia e a
-                    consulta ao banco acontece de novo, com o filtro junto.
+                    O calendário carrega apenas o período visível. Ao alternar entre mês, semana ou dia, os dados são atualizados automaticamente com os filtros aplicados.
                 </p>
             </div>
         </x-ui.filters>
@@ -55,8 +54,8 @@
 
     <x-ui.card :title="$restrito ? 'Sua agenda' : 'Agenda da operação'"
         :subtitle="$podeMover
-            ? 'Arraste um compromisso para remarcar a janela; a ordem agendada não se move daqui — ela é movida na ficha dela, onde o motivo fica registrado.'
-            : 'Esta conta lê a agenda. Remarcar uma janela é do escritório, de quem conduz a escala.'">
+            ? 'Arraste um compromisso para reagendar o horário. Ordens de serviço devem ser reagendadas na própria ficha, onde o motivo fica registrado.'
+            : 'Modo leitura: o reagendamento de janelas é realizado pelo escritório ou pela gestão da escala.'">
         {{-- A janela é buscada no servidor a cada navegação de mês, semana ou
              dia. Esta faixa é o esqueleto daquele intervalo: as linhas que o
              quadro vai preencher, com o shimmer da folha de componentes. Ela
@@ -87,9 +86,9 @@
         </div>
     </x-ui.card>
 
-    <div class="row g-3 mt-0">
+    <div class="row g-3 mt-3">
         <div class="col-12 col-lg-5">
-            <x-ui.card title="O que cada cor significa" subtitle="Rótulo e tom vêm do catálogo de estados do banco.">
+            <x-ui.card class="h-100" title="O que cada cor significa" subtitle="Rótulos e cores definidos no catálogo de estados do sistema.">
                 <ul class="nf-legenda mb-0">
                     @foreach ($tipos as $slug => $rotulo)
                         <li>
@@ -100,37 +99,36 @@
 
                     <li>
                         <span class="nf-legenda-marca nf-fc-event--ordem"></span>
-                        Ordem com janela marcada — somente leitura
+                        Ordem de serviço agendada — somente leitura
                     </li>
                 </ul>
 
-                <p class="nf-text-muted-2 small mb-0 mt-2">
-                    Um compromisso concluído ou cancelado continua no quadro: a agenda é o diário da
-                    escala, e o que passou é o que responde “o que foi feito naquele dia”.
+                <p class="nf-text-muted-2 small mb-0 mt-3">
+                    Compromissos concluídos ou cancelados permanecem no calendário para manter o histórico completo da operação.
                 </p>
             </x-ui.card>
         </div>
 
         <div class="col-12 col-lg-7">
-            <x-ui.card title="Como a agenda é lida" subtitle="Nenhum número aqui é escrito na tela: todos saem da mesma consulta do calendário.">
-                <ul class="nf-fact-list mb-0">
-                    <li>
-                        <span>Janela</span>
-                        <strong class="nf-mono">início e fim gravados no banco, no relógio da operação</strong>
-                    </li>
-                    <li>
-                        <span>Dono da janela</span>
-                        <strong class="nf-mono">técnico da escala, ou ninguém — e aí ela aparece só no escritório</strong>
-                    </li>
-                    <li>
-                        <span>Ordem agendada</span>
-                        <strong class="nf-mono">lida de scheduled_starts_at / scheduled_ends_at da própria ordem</strong>
-                    </li>
-                    <li>
-                        <span>Arraste</span>
-                        <strong class="nf-mono">manda a nova janela ao servidor, que confere alcance e estado antes de gravar</strong>
-                    </li>
-                </ul>
+            <x-ui.card class="h-100" title="Como a agenda é lida" subtitle="Todos os dados exibidos são consultados diretamente do banco de dados em tempo real.">
+                <dl class="nf-dl mb-0">
+                    <div class="pb-2 border-bottom">
+                        <dt>Janela</dt>
+                        <dd class="nf-text-muted-2 small">Início e fim registrados no banco de dados no horário oficial da operação.</dd>
+                    </div>
+                    <div class="py-2 border-bottom">
+                        <dt>Responsável</dt>
+                        <dd class="nf-text-muted-2 small">Técnico escalado no atendimento; sem técnico definido, o compromisso fica visível apenas para o escritório.</dd>
+                    </div>
+                    <div class="py-2 border-bottom">
+                        <dt>Ordem agendada</dt>
+                        <dd class="nf-text-muted-2 small">Exibida automaticamente a partir da data e hora previstas na própria ordem de serviço.</dd>
+                    </div>
+                    <div class="pt-2">
+                        <dt>Reagendamento</dt>
+                        <dd class="nf-text-muted-2 small">Ao arrastar um compromisso, a nova janela é enviada ao servidor, que valida alcance e situação antes de gravar.</dd>
+                    </div>
+                </dl>
             </x-ui.card>
         </div>
     </div>
