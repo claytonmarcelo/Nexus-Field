@@ -319,7 +319,9 @@ class SecurityHardeningTest extends TestCase
             ->get(route('platform.security.index'))
             ->assertOk()
             ->assertSee('Segurança & Proteção')
-            ->assertSee('Blindagem ativa');
+            ->assertSee('Blindagem ativa')
+            ->assertSee('Proxy Cloudflare')
+            ->assertSee('Blindagem global Zero Trust');
 
         // CMS & Preloader (12 animações) acessível à conta raiz e persistido no banco.
         $this->actingAs($raiz)
@@ -642,6 +644,65 @@ class SecurityHardeningTest extends TestCase
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('nf-auth-mobile-brand', false);
+    }
+
+    public function test_blindagem_zero_trust_e_2fa_disponiveis_para_todos_os_cargos(): void
+    {
+        foreach (PermissionCatalog::all() as $slug => $meta) {
+            Permission::query()->firstOrCreate(
+                ['slug' => $slug],
+                ['module' => $meta['module'], 'action' => $meta['action']],
+            );
+        }
+
+        $plano = Plan::query()->create([
+            'name' => 'Plano Completo',
+            'slug' => 'completo-zt-'.uniqid(),
+            'price_monthly' => 299,
+            'max_users' => 20,
+            'max_technicians' => 20,
+            'max_clients' => 200,
+            'max_service_orders_per_month' => 1000,
+            'features' => ['orders', 'tickets', 'agenda', 'gps', 'stock', 'financial', 'audit'],
+            'is_active' => true,
+        ]);
+        $empresa = Company::query()->create([
+            'name' => 'Empresa Zero Trust',
+            'slug' => 'empresa-zt-'.uniqid(),
+            'plan_id' => $plano->id,
+            'subscription_status' => 'active',
+            'status' => 'active',
+        ]);
+
+        foreach (['technician', 'client'] as $slug) {
+            $role = Role::query()->create([
+                'company_id' => $empresa->id,
+                'name' => ucfirst($slug),
+                'slug' => $slug,
+                'is_system' => true,
+            ]);
+            $role->permissions()->sync(
+                Permission::query()->whereIn('slug', PermissionCatalog::byRole($slug))->pluck('id')->all(),
+            );
+            $usuario = User::query()->create([
+                'company_id' => $empresa->id,
+                'name' => 'Conta '.$slug,
+                'email' => $slug.'-zt-'.uniqid().'@test.local',
+                'password' => 'SenhaForte123',
+                'status' => 'active',
+                'session_version' => 1,
+            ]);
+            $usuario->roles()->attach($role->id);
+
+            $resp = $this->actingAs($usuario->fresh())
+                ->get(route('profile.show'))
+                ->assertOk()
+                ->assertHeader('X-Frame-Options', 'DENY')
+                ->assertHeader('X-Content-Type-Options', 'nosniff')
+                ->assertSee('Autenticação em dois fatores (2FA)');
+
+            $this->assertNotEmpty($resp->headers->get('X-Request-Id'));
+        }
     }
 
     /** @return array{company: Company, user: User} */

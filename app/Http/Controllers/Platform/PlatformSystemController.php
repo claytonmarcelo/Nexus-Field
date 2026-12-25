@@ -162,8 +162,18 @@ class PlatformSystemController extends Controller
 
     public function security(): View
     {
+        $cfAtivo = (bool) config('deploy.cloudflare.enabled', false);
+        $cfSegredo = filled(config('deploy.cloudflare.origin_secret'));
+        $cfEstado = match (true) {
+            $cfAtivo && $cfSegredo => 'Ativo ('.config('deploy.cloudflare.origin_header', 'X-CF-Origin-Verify').')',
+            $cfAtivo => 'Ativo (TRUSTED_PROXIES)',
+            default => 'Pronto (aguardando domínio próprio)',
+        };
+
         $defesas = [
             ['nome' => 'Headers HTTP (DENY, CSP, HSTS, Permissions‑Policy)', 'estado' => 'Ativo'],
+            ['nome' => 'Proxy Cloudflare anti‑spoofing (CF‑Connecting‑IP)', 'estado' => $cfEstado],
+            ['nome' => 'Blindagem global Zero Trust (todos os cargos)', 'estado' => 'Ativo (Raiz, Admin, Gestor, Técnico e Cliente)'],
             ['nome' => 'Isolamento multiempresa (CompanyScope + ResolveCompany)', 'estado' => 'Ativo'],
             ['nome' => 'Revogação global de sessões (session_version)', 'estado' => 'Ativo'],
             ['nome' => 'Criptografia versionada (AES‑256‑GCM / CryptoVault)', 'estado' => (string) config('security.crypto.key_version', 'v1')],

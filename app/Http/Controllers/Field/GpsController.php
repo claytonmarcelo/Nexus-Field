@@ -56,7 +56,7 @@ class GpsController extends Controller
             'resumoAlertas' => $resumoAlertas,
             'garantiaMensal' => $garantiaMensal,
             'comPartilhar' => $usuario->technician !== null,
-            'podeEnviarMensagem' => true,
+            'podeEnviarMensagem' => ! ($usuario->client_id !== null && $usuario->technician === null),
             'rotaCompartilhamento' => route('gps.localizacao'),
             'rotaAoVivo' => route('gps.live'),
             'rotaAlertasMensais' => route('gps.monthly-alerts'),
@@ -242,6 +242,14 @@ class GpsController extends Controller
     public function storeMessage(Request $request): JsonResponse
     {
         $usuario = $request->user();
+        if ($usuario->client_id !== null && $usuario->technician === null) {
+            SecurityLogger::event('rbac.idor_attempt', [
+                'resource' => 'field_message',
+                'action' => 'field.messages.store',
+            ], 'warning', $request);
+            abort(403, 'A comunicação operacional de campo é restrita à central e aos técnicos.');
+        }
+
         $validado = $request->validate([
             'message' => ['required', 'string', 'min:3', 'max:1000'],
             'technician_id' => ['nullable', 'integer'],
@@ -822,9 +830,18 @@ class GpsController extends Controller
             return response()->json(['evidencias' => []]);
         }
 
-        $evidencias = DeliveryEvidence::query()
+        $evidenciasQuery = DeliveryEvidence::query()
             ->with('serviceOrder:id,number,title')
-            ->where('technician_id', $tecnico->id)
+            ->where('technician_id', $tecnico->id);
+
+        if ($usuario->client_id !== null && $usuario->technician === null) {
+            $evidenciasQuery->whereHas(
+                'serviceOrder',
+                fn (Builder $q) => $q->where('client_id', $usuario->client_id),
+            );
+        }
+
+        $evidencias = $evidenciasQuery
             ->latest('captured_at')
             ->limit(20)
             ->get()

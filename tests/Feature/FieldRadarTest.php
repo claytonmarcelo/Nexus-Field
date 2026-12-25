@@ -8,6 +8,7 @@ use App\Models\CompanySetting;
 use App\Models\DeliveryEvidence;
 use App\Models\FieldRouteAlert;
 use App\Models\ServiceOrder;
+use App\Models\ServiceOrderCheckin;
 use App\Models\Technician;
 use App\Models\TechnicianLocation;
 use App\Models\User;
@@ -710,6 +711,89 @@ class FieldRadarTest extends TestCase
             ->assertSee('nf-field-app-logo', false)
             ->assertSee('nf-mobile-nav', false)
             ->assertSee('Técnico de Campo');
+    }
+
+    public function test_cliente_nao_envia_alerta_campo_nem_ve_evidencias_de_outro_cliente(): void
+    {
+        $this->seedPermissions();
+        $empresa = $this->makeCompany('radar-cli-idor');
+        $tecnico = Technician::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Técnico Compartilhado',
+            'status' => 'available',
+        ]);
+        $clienteA = Client::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente Alpha',
+            'status' => 'active',
+        ]);
+        $clienteB = Client::query()->create([
+            'company_id' => $empresa->id,
+            'name' => 'Cliente Beta',
+            'status' => 'active',
+        ]);
+
+        $ordemA = $this->ordem($empresa, $clienteA, $tecnico, 'OS-CLI-A', -22.9068, -43.1729, now()->addHour());
+        $ordemB = $this->ordem($empresa, $clienteB, $tecnico, 'OS-CLI-B', -22.9100, -43.1800, now()->addHours(2));
+
+        // Vincula check-in do técnico à ordem do cliente A para que o técnico seja visível na carteira dele.
+        ServiceOrderCheckin::query()->create([
+            'company_id' => $empresa->id,
+            'service_order_id' => $ordemA->id,
+            'technician_id' => $tecnico->id,
+            'checkin_at' => now(),
+            'status' => 'checked_in',
+        ]);
+
+        DeliveryEvidence::query()->create([
+            'company_id' => $empresa->id,
+            'technician_id' => $tecnico->id,
+            'service_order_id' => $ordemA->id,
+            'receiver_name' => 'Recebedor Alpha',
+            'receiver_role' => DeliveryEvidence::ROLE_OWNER,
+            'facade_photo_data' => self::FOTO_PIXEL,
+            'product_photo_data' => self::FOTO_PIXEL,
+            'latitude' => -22.9068,
+            'longitude' => -43.1729,
+            'geofence_radius_meters' => 50,
+            'captured_at' => now(),
+            'server_recorded_at' => now(),
+        ]);
+
+        DeliveryEvidence::query()->create([
+            'company_id' => $empresa->id,
+            'technician_id' => $tecnico->id,
+            'service_order_id' => $ordemB->id,
+            'receiver_name' => 'Recebedor Sigiloso Beta',
+            'receiver_role' => DeliveryEvidence::ROLE_EMPLOYEE,
+            'facade_photo_data' => self::FOTO_PIXEL,
+            'product_photo_data' => self::FOTO_PIXEL,
+            'latitude' => -22.9100,
+            'longitude' => -43.1800,
+            'geofence_radius_meters' => 50,
+            'captured_at' => now(),
+            'server_recorded_at' => now(),
+        ]);
+
+        $usuarioClienteA = $this->makeUser('client', $empresa, 'cli-alpha@test.local');
+        $usuarioClienteA->forceFill(['client_id' => $clienteA->id])->save();
+
+        // Cliente não pode disparar alertas ou mensagens operacionais de campo (403).
+        $this->actingAs($usuarioClienteA->fresh())
+            ->postJson(route('field.messages.store'), [
+                'technician_id' => $tecnico->id,
+                'message' => 'Tentativa de cliente enviar alerta operacional.',
+            ])
+            ->assertForbidden();
+
+        // Cliente vê apenas evidências pertencentes às próprias ordens (nunca do Cliente Beta).
+        $resp = $this->actingAs($usuarioClienteA->fresh())
+            ->getJson(route('gps.evidences', $tecnico))
+            ->assertOk();
+
+        $nomes = collect($resp->json('evidencias'))->pluck('receiver_name')->all();
+        $this->assertSame(['Recebedor Alpha'], $nomes);
+        $this->assertStringNotContainsString('Recebedor Sigiloso Beta', $resp->getContent());
     }
 
     private function ordem(
