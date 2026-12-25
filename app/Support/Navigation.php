@@ -7,20 +7,25 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
- * Mapa unificado do menu lateral em 3 grupos:
+ * Mapa unificado e hierarquizado do menu lateral por ordem de acesso diário:
  * 1. Visão Geral
- * 2. Comercial & Operação (com cadeado nos módulos fora do plano contratado)
- * 3. Administração & Sistema (incluindo CMS & Preloader e telas da conta raiz)
+ * 2. Operação & Campo
+ * 3. Financeiro & Estoque
+ * 4. Cadastros & Catálogo
+ * 5. Administração & Sistema
+ * 6. Plataforma (Raiz) — visível apenas à conta raiz
+ * 7. Minha Conta
  */
 class Navigation
 {
     /**
-     * @return array<int, array{label: string, items: array<int, array{label: string, route: string, permission: string|null, icon: string, feature?: string, root?: bool}>}>
+     * @return array<int, array{key: string, label: string, items: array<int, array{label: string, route: string, permission: string|null, icon: string, feature?: string, root?: bool, keywords?: string}>}>
      */
     public static function sections(): array
     {
         return [
             [
+                'key' => 'visao-geral',
                 'label' => 'Visão Geral',
                 'items' => [
                     [
@@ -28,17 +33,20 @@ class Navigation
                         'route' => 'dashboard',
                         'permission' => 'dashboard.view',
                         'icon' => 'fa-solid fa-gauge-high',
+                        'keywords' => 'inicio resumo indicadores kpi painel',
                     ],
                     [
                         'label' => 'Notificações',
                         'route' => 'notifications.index',
                         'permission' => 'notifications.view',
                         'icon' => 'fa-regular fa-bell',
+                        'keywords' => 'avisos alertas mensagens sino pendencias',
                     ],
                 ],
             ],
             [
-                'label' => 'Comercial & Operação',
+                'key' => 'operacao',
+                'label' => 'Operação & Campo',
                 'items' => [
                     [
                         'label' => 'Ordens de serviço',
@@ -46,6 +54,7 @@ class Navigation
                         'permission' => 'orders.view',
                         'feature' => 'orders',
                         'icon' => 'fa-solid fa-clipboard-list',
+                        'keywords' => 'os atendimento execucao fila',
                     ],
                     [
                         'label' => 'Chamados',
@@ -53,6 +62,7 @@ class Navigation
                         'permission' => 'tickets.view',
                         'feature' => 'tickets',
                         'icon' => 'fa-solid fa-headset',
+                        'keywords' => 'suporte sla tickets solicitacao',
                     ],
                     [
                         'label' => 'Agenda',
@@ -60,6 +70,7 @@ class Navigation
                         'permission' => 'agenda.view',
                         'feature' => 'agenda',
                         'icon' => 'fa-solid fa-calendar-days',
+                        'keywords' => 'calendario escala janelas compromissos',
                     ],
                     [
                         'label' => 'Visitas de campo',
@@ -67,6 +78,7 @@ class Navigation
                         'permission' => 'orders.view',
                         'feature' => 'orders',
                         'icon' => 'fa-solid fa-route',
+                        'keywords' => 'checkin checkout passagem deslocamento',
                     ],
                     [
                         'label' => 'Mapa GPS',
@@ -74,6 +86,7 @@ class Navigation
                         'permission' => 'orders.view',
                         'feature' => 'gps',
                         'icon' => 'fa-solid fa-map-location-dot',
+                        'keywords' => 'rastreamento radar localizacao satelite rota ao vivo',
                     ],
                     [
                         'label' => 'Aplicativo de Campo',
@@ -81,13 +94,21 @@ class Navigation
                         'permission' => 'orders.view',
                         'feature' => 'gps',
                         'icon' => 'fa-solid fa-mobile-screen-button',
+                        'keywords' => 'app celular pwa tecnico entregas evidencia foto',
                     ],
+                ],
+            ],
+            [
+                'key' => 'financeiro',
+                'label' => 'Financeiro & Estoque',
+                'items' => [
                     [
                         'label' => 'Estoque',
                         'route' => 'movements.index',
                         'permission' => 'stock.view',
                         'feature' => 'stock',
                         'icon' => 'fa-solid fa-right-left',
+                        'keywords' => 'movimentacao saldo pecas entrada saida carga',
                     ],
                     [
                         'label' => 'Financeiro',
@@ -95,6 +116,7 @@ class Navigation
                         'permission' => 'financial.view',
                         'feature' => 'financial',
                         'icon' => 'fa-solid fa-sack-dollar',
+                        'keywords' => 'caixa cobranca recebiveis pix pagamento contas',
                     ],
                     [
                         'label' => 'Relatórios',
@@ -102,58 +124,67 @@ class Navigation
                         'permission' => 'reports.view',
                         'feature' => 'reports',
                         'icon' => 'fa-solid fa-chart-column',
+                        'keywords' => 'exportar csv excel pdf fechamento metricas',
                     ],
+                ],
+            ],
+            [
+                'key' => 'cadastros',
+                'label' => 'Cadastros & Catálogo',
+                'items' => [
                     [
                         'label' => 'Clientes',
                         'route' => 'clients.index',
                         'permission' => 'clients.view',
                         'icon' => 'fa-solid fa-building-user',
+                        'keywords' => 'carteira contatos enderecos empresas',
                     ],
                     [
                         'label' => 'Técnicos',
                         'route' => 'technicians.index',
                         'permission' => 'technicians.view',
                         'icon' => 'fa-solid fa-user-gear',
+                        'keywords' => 'colaboradores funcionarios campo celular',
                     ],
                     [
                         'label' => 'Equipes',
                         'route' => 'teams.index',
                         'permission' => 'teams.view',
                         'icon' => 'fa-solid fa-users-rectangle',
+                        'keywords' => 'grupos times membros',
                     ],
                     [
                         'label' => 'Especialidades',
                         'route' => 'specialties.index',
                         'permission' => 'technicians.view',
                         'icon' => 'fa-solid fa-certificate',
+                        'keywords' => 'competencias habilidades certificacao',
                     ],
                     [
                         'label' => 'Serviços',
                         'route' => 'services.index',
                         'permission' => 'services.view',
                         'icon' => 'fa-solid fa-screwdriver-wrench',
-                    ],
-                    [
-                        'label' => 'Produtos',
-                        'route' => 'products.index',
-                        'permission' => 'products.view',
-                        'icon' => 'fa-solid fa-boxes-stacked',
+                        'keywords' => 'catalogo manutencao precos',
                     ],
                     [
                         'label' => 'Categorias de serviço',
                         'route' => 'categories.index',
                         'permission' => 'services.view',
                         'icon' => 'fa-solid fa-layer-group',
+                        'keywords' => 'grupos servicos classificacao',
                     ],
                     [
-                        'label' => 'Assinatura & Planos',
-                        'route' => 'billing.index',
-                        'permission' => 'settings.view',
-                        'icon' => 'fa-solid fa-crown',
+                        'label' => 'Produtos',
+                        'route' => 'products.index',
+                        'permission' => 'products.view',
+                        'icon' => 'fa-solid fa-boxes-stacked',
+                        'keywords' => 'catalogo itens pecas codigo barras qrcode',
                     ],
                 ],
             ],
             [
+                'key' => 'administracao',
                 'label' => 'Administração & Sistema',
                 'items' => [
                     [
@@ -161,12 +192,14 @@ class Navigation
                         'route' => 'users.index',
                         'permission' => 'users.view',
                         'icon' => 'fa-solid fa-user-shield',
+                        'keywords' => 'contas acessos login equipe permissoes',
                     ],
                     [
-                        'label' => 'Papéis',
+                        'label' => 'Papéis e permissões',
                         'route' => 'roles.index',
                         'permission' => 'roles.view',
                         'icon' => 'fa-solid fa-key',
+                        'keywords' => 'rbac cargos perfil acesso matriz',
                     ],
                     [
                         'label' => 'Organização',
@@ -174,18 +207,28 @@ class Navigation
                         'permission' => 'organization.view',
                         'feature' => 'organization',
                         'icon' => 'fa-solid fa-sitemap',
+                        'keywords' => 'filiais setores cargos estrutura',
                     ],
                     [
                         'label' => 'Empresas',
                         'route' => 'cadastro.create',
                         'permission' => 'organization.create',
                         'icon' => 'fa-solid fa-building-columns',
+                        'keywords' => 'cnpj filial novo cadastro',
+                    ],
+                    [
+                        'label' => 'Assinatura & Planos',
+                        'route' => 'billing.index',
+                        'permission' => 'settings.view',
+                        'icon' => 'fa-solid fa-crown',
+                        'keywords' => 'fatura pagamento mensalidade upgrade checkout',
                     ],
                     [
                         'label' => 'Configurações',
                         'route' => 'settings.index',
                         'permission' => 'settings.view',
                         'icon' => 'fa-solid fa-sliders',
+                        'keywords' => 'smtp email notificacoes empresa raio geofence bateria alerta',
                     ],
                     [
                         'label' => 'Auditoria',
@@ -193,13 +236,21 @@ class Navigation
                         'permission' => 'audit.view',
                         'feature' => 'audit',
                         'icon' => 'fa-solid fa-shield-halved',
+                        'keywords' => 'logs historico trilha acoes alteracoes',
                     ],
+                ],
+            ],
+            [
+                'key' => 'plataforma',
+                'label' => 'Plataforma (Raiz)',
+                'items' => [
                     [
                         'label' => 'CMS & Site Público',
                         'route' => 'platform.cms.index',
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-wand-magic-sparkles',
+                        'keywords' => 'preloader logo aparencia boas-vindas precos rodape acesso preview',
                     ],
                     [
                         'label' => 'Gerenciar planos',
@@ -207,6 +258,7 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-tags',
+                        'keywords' => 'precos limites modulos pacotes',
                     ],
                     [
                         'label' => 'Assinaturas',
@@ -214,6 +266,7 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-building-circle-check',
+                        'keywords' => 'clientes pagamentos webhooks status',
                     ],
                     [
                         'label' => 'Mapa de rotas',
@@ -221,6 +274,7 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-diagram-project',
+                        'keywords' => 'endpoints urls rbac permissoes',
                     ],
                     [
                         'label' => 'Status, Cron & Backups',
@@ -228,12 +282,7 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-heart-pulse',
-                    ],
-                    [
-                        'label' => 'E-mail & SMTP',
-                        'route' => 'settings.index',
-                        'permission' => 'settings.view',
-                        'icon' => 'fa-solid fa-envelope-open-text',
+                        'keywords' => 'saude banco latencia tls tarefas cache',
                     ],
                     [
                         'label' => 'Segurança & Proteção',
@@ -241,23 +290,20 @@ class Navigation
                         'permission' => 'settings.manage',
                         'root' => true,
                         'icon' => 'fa-solid fa-user-lock',
+                        'keywords' => 'zero trust cloudflare waf aes 2fa blindagem',
                     ],
                 ],
             ],
             [
+                'key' => 'conta',
                 'label' => 'Minha Conta',
                 'items' => [
                     [
-                        'label' => 'Meu Perfil',
+                        'label' => 'Meu Perfil & 2FA',
                         'route' => 'profile.show',
                         'permission' => null,
                         'icon' => 'fa-regular fa-id-badge',
-                    ],
-                    [
-                        'label' => 'Editar dados & segurança',
-                        'route' => 'profile.show',
-                        'permission' => null,
-                        'icon' => 'fa-solid fa-user-pen',
+                        'keywords' => 'senha email seguranca 2fa editar dados tema sino',
                     ],
                 ],
             ],
@@ -265,7 +311,7 @@ class Navigation
     }
 
     /**
-     * @return array<int, array{label: string, items: array<int, array{label: string, url: string, icon: string, active: bool, locked?: bool}>}>
+     * @return array<int, array{key: string, label: string, has_active: bool, items: array<int, array{label: string, url: string, icon: string, active: bool, locked?: bool, badge?: int|null, keywords: string}>}>
      */
     public static function for(User $user): array
     {
@@ -275,51 +321,63 @@ class Navigation
             $restrito = [];
 
             if (Route::has('billing.index')) {
+                $active = request()->routeIs('billing.*');
                 $restrito[] = [
                     'label' => 'Assinatura & Planos',
                     'url' => route('billing.index'),
                     'icon' => 'fa-solid fa-crown',
-                    'active' => request()->routeIs('billing.*'),
+                    'active' => $active,
+                    'keywords' => 'acesso inicial assinatura planos pagamento checkout',
                 ];
             }
 
             if (Route::has('profile.show')) {
+                $active = request()->routeIs('profile.*');
                 $restrito[] = [
-                    'label' => 'Meu perfil',
+                    'label' => 'Meu Perfil & 2FA',
                     'url' => route('profile.show'),
                     'icon' => 'fa-regular fa-id-badge',
-                    'active' => request()->routeIs('profile.*'),
+                    'active' => $active,
+                    'keywords' => 'acesso inicial meu perfil 2fa senha email seguranca',
                 ];
             }
 
-            return $restrito === [] ? [] : [['label' => 'Acesso inicial', 'items' => $restrito]];
+            return $restrito === [] ? [] : [[
+                'key' => 'acesso-inicial',
+                'label' => 'Acesso inicial',
+                'has_active' => collect($restrito)->contains('active', true),
+                'items' => $restrito,
+            ]];
         }
 
         // Navegação exclusiva para Técnico / Funcionário de Campo (sem menus administrativos).
         if (self::isFieldOnly($user)) {
             return self::buildScopedSections($user, [
                 [
+                    'key' => 'minha-rota',
                     'label' => 'Minha Rota',
                     'items' => [
-                        ['label' => 'Aplicativo de Campo', 'route' => 'field.app', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-mobile-screen-button'],
-                        ['label' => 'Visitas de campo', 'route' => 'checkins.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-route'],
-                        ['label' => 'Mapa GPS', 'route' => 'gps.index', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-map-location-dot'],
-                        ['label' => 'Notificações', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell'],
+                        ['label' => 'Aplicativo de Campo', 'route' => 'field.app', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-mobile-screen-button', 'keywords' => 'app gps entregas foto'],
+                        ['label' => 'Visitas de campo', 'route' => 'checkins.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-route', 'keywords' => 'checkin checkout passagem'],
+                        ['label' => 'Mapa GPS', 'route' => 'gps.index', 'permission' => 'orders.view', 'feature' => 'gps', 'icon' => 'fa-solid fa-map-location-dot', 'keywords' => 'mapa radar rota'],
+                        ['label' => 'Notificações', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell', 'keywords' => 'avisos alertas mensagens'],
                     ],
                 ],
                 [
+                    'key' => 'meus-atendimentos',
                     'label' => 'Meus Atendimentos',
                     'items' => [
-                        ['label' => 'Ordens de serviço', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
-                        ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset'],
-                        ['label' => 'Agenda', 'route' => 'agenda.index', 'permission' => 'agenda.view', 'feature' => 'agenda', 'icon' => 'fa-solid fa-calendar-days'],
-                        ['label' => 'Estoque', 'route' => 'movements.index', 'permission' => 'stock.view', 'feature' => 'stock', 'icon' => 'fa-solid fa-right-left'],
+                        ['label' => 'Ordens de serviço', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list', 'keywords' => 'os fila'],
+                        ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset', 'keywords' => 'suporte sla'],
+                        ['label' => 'Agenda', 'route' => 'agenda.index', 'permission' => 'agenda.view', 'feature' => 'agenda', 'icon' => 'fa-solid fa-calendar-days', 'keywords' => 'calendario escala'],
+                        ['label' => 'Estoque', 'route' => 'movements.index', 'permission' => 'stock.view', 'feature' => 'stock', 'icon' => 'fa-solid fa-right-left', 'keywords' => 'pecas carga'],
                     ],
                 ],
                 [
+                    'key' => 'conta',
                     'label' => 'Minha Conta',
                     'items' => [
-                        ['label' => 'Meu Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-id-badge'],
+                        ['label' => 'Meu Perfil & 2FA', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-id-badge', 'keywords' => 'senha email seguranca 2fa'],
                     ],
                 ],
             ]);
@@ -329,18 +387,20 @@ class Navigation
         if (self::isClientOnly($user)) {
             return self::buildScopedSections($user, [
                 [
+                    'key' => 'portal-cliente',
                     'label' => 'Portal do Cliente',
                     'items' => [
-                        ['label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'icon' => 'fa-solid fa-gauge-high'],
-                        ['label' => 'Ordens de serviço', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list'],
-                        ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset'],
-                        ['label' => 'Notificações', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell'],
+                        ['label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'icon' => 'fa-solid fa-gauge-high', 'keywords' => 'inicio resumo'],
+                        ['label' => 'Ordens de serviço', 'route' => 'orders.index', 'permission' => 'orders.view', 'feature' => 'orders', 'icon' => 'fa-solid fa-clipboard-list', 'keywords' => 'os atendimento'],
+                        ['label' => 'Chamados', 'route' => 'tickets.index', 'permission' => 'tickets.view', 'feature' => 'tickets', 'icon' => 'fa-solid fa-headset', 'keywords' => 'suporte sla'],
+                        ['label' => 'Notificações', 'route' => 'notifications.index', 'permission' => 'notifications.view', 'icon' => 'fa-regular fa-bell', 'keywords' => 'avisos alertas'],
                     ],
                 ],
                 [
+                    'key' => 'conta',
                     'label' => 'Minha Conta',
                     'items' => [
-                        ['label' => 'Meu Perfil', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-id-badge'],
+                        ['label' => 'Meu Perfil & 2FA', 'route' => 'profile.show', 'permission' => null, 'icon' => 'fa-regular fa-id-badge', 'keywords' => 'senha email seguranca 2fa'],
                     ],
                 ],
             ]);
@@ -350,7 +410,7 @@ class Navigation
     }
 
     /**
-     * Abas inferiores exclusivas do celular (`< 992px`), estritamente filtradas
+     * Abas inferiores exclusivas do celular/tablet (`< 992px`), estritamente filtradas
      * pela função do usuário (Zero Trust RBAC).
      *
      * @return list<array{label: string, url: string, icon: string, active: bool}>
@@ -438,8 +498,8 @@ class Navigation
     }
 
     /**
-     * @param  array<int, array{label: string, items: array<int, array{label: string, route: string, permission: string|null, icon: string, feature?: string, root?: bool}>}>  $sections
-     * @return array<int, array{label: string, items: array<int, array{label: string, url: string, icon: string, active: bool, locked?: bool}>}>
+     * @param  array<int, array{key: string, label: string, items: array<int, array{label: string, route: string, permission: string|null, icon: string, feature?: string, root?: bool, keywords?: string}>}>  $sections
+     * @return array<int, array{key: string, label: string, has_active: bool, items: array<int, array{label: string, url: string, icon: string, active: bool, locked?: bool, badge?: int|null, keywords: string}>}>
      */
     private static function buildScopedSections(User $user, array $sections): array
     {
@@ -447,6 +507,7 @@ class Navigation
 
         foreach ($sections as $section) {
             $items = [];
+            $hasActive = false;
 
             foreach ($section['items'] as $item) {
                 if (! Route::has($item['route'])) {
@@ -462,6 +523,14 @@ class Navigation
                 }
 
                 $bloqueadoPeloPlano = isset($item['feature']) && ! PlanCatalog::allowsFeature($user, $item['feature']);
+                $ativo = ! $bloqueadoPeloPlano && (request()->routeIs($item['route'])
+                    || request()->routeIs(static::familia($item['route'])));
+
+                if ($ativo) {
+                    $hasActive = true;
+                }
+
+                $keywords = mb_strtolower(trim($item['label'].' '.$section['label'].' '.($item['keywords'] ?? '')));
 
                 $items[] = [
                     'label' => $item['label'],
@@ -471,13 +540,18 @@ class Navigation
                     'icon' => $item['icon'],
                     'locked' => $bloqueadoPeloPlano,
                     'badge' => $item['route'] === 'notifications.index' ? (NotificationBadge::para($user)['pendentes'] ?? 0) : null,
-                    'active' => ! $bloqueadoPeloPlano && (request()->routeIs($item['route'])
-                        || request()->routeIs(static::familia($item['route']))),
+                    'active' => $ativo,
+                    'keywords' => $keywords,
                 ];
             }
 
             if ($items !== []) {
-                $visible[] = ['label' => $section['label'], 'items' => $items];
+                $visible[] = [
+                    'key' => $section['key'],
+                    'label' => $section['label'],
+                    'has_active' => $hasActive,
+                    'items' => $items,
+                ];
             }
         }
 

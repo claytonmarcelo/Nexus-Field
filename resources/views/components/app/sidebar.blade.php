@@ -7,6 +7,7 @@
 
 @php
     $secoes = \App\Support\Navigation::for($user);
+    $roleBadge = \App\Support\Navigation::roleBadge($user);
     $marca = $user->company?->logo_path ? asset('storage/'.mb_substr($user->company->logo_path, strlen('storage/'))) : null;
 @endphp
 
@@ -29,17 +30,30 @@
         </button>
     </div>
 
-    <div class="px-3 pt-2">
-        <input type="search" class="form-control form-control-sm" id="nf-menu-busca" placeholder="Buscar no menu (Ctrl+K)" aria-label="Buscar no menu">
+    <div class="nf-sidebar-role">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+        <span>{{ $roleBadge }}</span>
     </div>
+
+    <div class="nf-sidebar-search">
+        <i class="fa-solid fa-magnifying-glass nf-sidebar-search-icon" aria-hidden="true"></i>
+        <input type="search" class="form-control form-control-sm" id="nf-menu-busca" placeholder="Buscar módulo…" aria-label="Buscar no menu">
+        <kbd class="nf-sidebar-kbd">Ctrl+K</kbd>
+    </div>
+
     <div class="sidebar-wrapper">
         <nav id="navigation" class="mt-2" aria-label="Menu principal">
             <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" data-accordion="false">
                 @foreach ($secoes as $secao)
-                    <li class="nav-header">{{ $secao['label'] }}</li>
+                    <li class="nav-header nf-sidebar-group" data-nf-group="{{ $secao['key'] }}" data-nf-group-active="{{ $secao['has_active'] ? '1' : '0' }}">
+                        <button type="button" class="nf-sidebar-group-btn" aria-expanded="true" data-nf-group-toggle="{{ $secao['key'] }}">
+                            <span>{{ $secao['label'] }}</span>
+                            <i class="fa-solid fa-chevron-down nf-sidebar-group-chevron" aria-hidden="true"></i>
+                        </button>
+                    </li>
 
                     @foreach ($secao['items'] as $item)
-                        <li class="nav-item" data-nf-menu-item="{{ mb_strtolower($item['label']) }}">
+                        <li class="nav-item" data-nf-group-items="{{ $secao['key'] }}" data-nf-menu-search="{{ $item['keywords'] ?? mb_strtolower($item['label']) }}">
                             <a href="{{ $item['url'] }}" class="nav-link{{ $item['active'] ? ' active' : '' }}{{ ! empty($item['locked']) ? ' opacity-75' : '' }}"
                                 @if ($item['active']) aria-current="page" @endif
                                 @if (! empty($item['locked'])) title="Recurso disponível em plano superior — clique para ver planos" @endif>
@@ -50,19 +64,106 @@
                                         <i class="fa-solid fa-lock small" aria-label="Bloqueado no plano atual"></i>
                                     @endif
                                     @if (! empty($item['badge']))
-                                        <span class="badge text-bg-success">{{ $item['badge'] }}</span>
+                                        <span class="nf-sidebar-badge">{{ $item['badge'] }}</span>
                                     @endif
                                 </p>
                             </a>
                         </li>
                     @endforeach
                 @endforeach
+
+                <li class="nf-sidebar-empty" id="nf-menu-vazio" hidden>
+                    <i class="fa-regular fa-compass" aria-hidden="true"></i>
+                    <span>Nenhum módulo encontrado</span>
+                </li>
             </ul>
         </nav>
     </div>
 </aside>
 <script>
-(function(){const i=document.getElementById('nf-menu-busca');if(!i)return;
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();i.focus();}});
-i.addEventListener('input',()=>{const q=i.value.toLowerCase();document.querySelectorAll('[data-nf-menu-item]').forEach(li=>{li.style.display=li.dataset.nfMenuItem.includes(q)?'':'none';});});})();
+(function(){
+    const STORAGE_KEY = 'nf_sidebar_collapsed_groups';
+    const input = document.getElementById('nf-menu-busca');
+    const empty = document.getElementById('nf-menu-vazio');
+    const groups = Array.from(document.querySelectorAll('[data-nf-group]'));
+    const items = Array.from(document.querySelectorAll('[data-nf-menu-search]'));
+
+    const loadCollapsed = () => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            return new Set(Array.isArray(raw) ? raw : []);
+        } catch {
+            return new Set();
+        }
+    };
+
+    const saveCollapsed = (set) => {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(set)));
+        } catch {}
+    };
+
+    const collapsed = loadCollapsed();
+
+    const applyGroups = () => {
+        const query = input ? input.value.trim().toLowerCase() : '';
+        const searching = query !== '';
+        let totalVisible = 0;
+
+        groups.forEach((header) => {
+            const key = header.dataset.nfGroup;
+            const hasActive = header.dataset.nfGroupActive === '1';
+            const btn = header.querySelector('[data-nf-group-toggle]');
+            const groupItems = items.filter((el) => el.dataset.nfGroupItems === key);
+            const isExpanded = searching || hasActive || !collapsed.has(key);
+
+            if (btn) btn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+
+            let visibleInGroup = 0;
+            groupItems.forEach((li) => {
+                const match = !searching || (li.dataset.nfMenuSearch || '').includes(query);
+                const show = match && isExpanded;
+                li.hidden = !show;
+                if (match) visibleInGroup++;
+            });
+
+            header.hidden = searching && visibleInGroup === 0;
+            totalVisible += visibleInGroup;
+        });
+
+        if (empty) empty.hidden = !searching || totalVisible > 0;
+    };
+
+    groups.forEach((header) => {
+        const key = header.dataset.nfGroup;
+        const btn = header.querySelector('[data-nf-group-toggle]');
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+            if (collapsed.has(key)) {
+                collapsed.delete(key);
+            } else {
+                collapsed.add(key);
+            }
+            saveCollapsed(collapsed);
+            applyGroups();
+        });
+    });
+
+    if (input) {
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                input.focus();
+                input.select();
+            } else if (e.key === 'Escape' && document.activeElement === input && input.value !== '') {
+                input.value = '';
+                applyGroups();
+                input.blur();
+            }
+        });
+        input.addEventListener('input', applyGroups);
+    }
+
+    applyGroups();
+})();
 </script>
